@@ -24,7 +24,7 @@ from parsemaxxing.auth.policy import (
     SESSION_COOKIE,
     Account,
     AdminSession,
-    AnySession,
+    Peek,
     Pending,
     SignedIn,
     StoreDep,
@@ -42,6 +42,7 @@ from parsemaxxing.auth.service import (
     public_user,
     revoke_directory_sessions,
 )
+from parsemaxxing.ledger import store as db
 from parsemaxxing.secrets import Vault, VaultError
 from parsemaxxing.settings import (
     PLATFORM,
@@ -157,20 +158,23 @@ def setup(body: SetupBody, request: Request, response: Response, store: StoreDep
 
 
 @router.post("/auth/login")
-async def login(body: LoginBody, request: Request, response: Response, store: StoreDep) -> dict:
+async def login(body: LoginBody, request: Request, response: Response) -> dict:
     def work() -> dict:  # database and Argon2: in a worker thread
-        auth = auth_for(request, store)
-        raw, user, stage = auth.login(
-            body.username, body.password, client_ip(request), user_agent(request), pad=False
-        )
-        # Session fixation: the new id is always fresh; any session the browser brought ends.
-        auth.revoke_raw(request.cookies.get(SESSION_COOKIE, ""), "replaced at sign-in")
-        return _signed_in(response, auth, raw, stage, user)
+        # Its own connection, closed before any padding wait: a padded failure holds no
+        # thread and no database connection (appsec M4).
+        with db.connect(request.app.state.dsn) as conn:
+            auth = auth_for(request, db.Store(conn))
+            raw, user, stage = auth.login(
+                body.username, body.password, client_ip(request), user_agent(request), pad=False
+            )
+            # Session fixation: the new id is always fresh; any session the browser brought ends.
+            auth.revoke_raw(request.cookies.get(SESSION_COOKIE, ""), "replaced at sign-in")
+            return _signed_in(response, auth, raw, stage, user)
 
     try:
         return await run_in_threadpool(work)
     except AuthError as e:
-        await pad_failure(e)  # on the event loop: holds no worker thread
+        await pad_failure(e)  # on the event loop: holds no worker thread, no connection
         raise
 
 
@@ -200,10 +204,19 @@ def logout(request: Request, response: Response, store: StoreDep) -> dict:
 
 
 @router.get("/auth/me")
-def me(p: AnySession, request: Request, store: StoreDep) -> dict:
+def me(p: Peek, request: Request, store: StoreDep) -> dict:
+    """Not counted as activity (`Peek`): the idle-timeout banner polls it."""
     auth = auth_for(request, store)
     user = auth.user(p.user_id)
-    return _me(p, user, auth.mfa_required(user))
+    return _me(p, user, auth.mfa_required(user)) | auth.session_times(p.credential_id)
+
+
+@router.post("/auth/session/extend")
+def extend_session(p: SignedIn, request: Request, store: StoreDep) -> dict:
+    """Stay signed in (WCAG 2.2.1): restarts the idle timer, never the absolute one."""
+    auth = auth_for(request, store)
+    auth.extend_session(p.credential_id)
+    return auth.session_times(p.credential_id)
 
 
 # --- own account -------------------------------------------------------------------------
@@ -340,7 +353,10 @@ def revoke_token(token_id: Id, p: SignedIn, request: Request, store: StoreDep) -
 
 @router.get("/auth/users")
 def users(p: AdminSession, request: Request, store: StoreDep) -> list[dict]:
-    return [public_user(u) for u in auth_for(request, store).users()]
+    auth = auth_for(request, store)
+    rows = auth.users()
+    locked = auth.locked_ids(rows)
+    return [public_user(u) | {"locked": str(u["id"]) in locked} for u in rows]
 
 
 @router.post("/auth/users", status_code=201)
@@ -378,6 +394,17 @@ def sign_user_out(user_id: Id, p: AdminSession, request: Request, store: StoreDe
     n = auth.revoke_all(user_id, "revoked by an admin")
     auth.audit("session_revoke", "success", p.username, user_id, client_ip(request), all=True)
     return {"revoked": n}
+
+
+@router.post("/auth/users/{user_id}/mfa/reset")
+def reset_user_mfa(user_id: Id, p: AdminSession, request: Request, store: StoreDep) -> dict:
+    return public_user(auth_for(request, store).mfa_reset(p, user_id, client_ip(request)))
+
+
+@router.post("/auth/users/{user_id}/unlock")
+def unlock_user(user_id: Id, p: AdminSession, request: Request, store: StoreDep) -> dict:
+    auth = auth_for(request, store)
+    return public_user(auth.unlock(p, user_id, client_ip(request))) | {"locked": False}
 
 
 # --- audit log (read-only for everyone; nobody can edit it) ------------------------------

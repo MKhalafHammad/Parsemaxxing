@@ -20,6 +20,9 @@ from parsemaxxing.ledger import store as db
 from parsemaxxing.settings import PLATFORM, AuthSettings, SettingsService
 
 SESSION_COOKIE = "__Host-pmx_session"
+# A GET carrying this header ("1") is a background poll: not session activity, so a page left
+# open goes idle (WCAG 2.2.1 banner, appsec M3). Ignored on other methods.
+BACKGROUND_HEADER = "X-Pmx-Background"
 # The only routes reachable without signing in. Exact (method, path): none has a path parameter.
 PUBLIC: frozenset[tuple[str, str]] = frozenset(
     {
@@ -95,11 +98,19 @@ def authenticate(request: Request, auth: Auth, touch: bool = True) -> Principal:
     return principal
 
 
-def require(role: Role, *, session_only: bool = False, stages: tuple[Stage, ...] = ("full",)):
-    """A dependency that admits callers with at least `role`, returning the Principal."""
+def require(
+    role: Role,
+    *,
+    session_only: bool = False,
+    stages: tuple[Stage, ...] = ("full",),
+    touch: bool = True,
+):
+    """A dependency that admits callers with at least `role`, returning the Principal.
+    `touch=False`: the request does not count as session activity (polling /auth/me)."""
 
     def dependency(request: Request, store: StoreDep) -> Principal:
-        principal = authenticate(request, auth_for(request, store))
+        background = request.method == "GET" and request.headers.get(BACKGROUND_HEADER) == "1"
+        principal = authenticate(request, auth_for(request, store), touch and not background)
         if principal.stage not in stages:
             if principal.stage == "mfa":
                 raise AuthError(401, "Enter your MFA code to finish signing in.")
@@ -119,6 +130,8 @@ VIEWER = require(Role.VIEWER)
 ADMIN = require(Role.ADMIN)
 Viewer = Annotated[Principal, Depends(VIEWER)]
 Admin = Annotated[Principal, Depends(ADMIN)]
+# Not counted as activity: the browser reopens the run stream on its own (EventSource).
+QuietViewer = Annotated[Principal, Depends(require(Role.VIEWER, touch=False))]
 # Own account: any stage that has passed the password (enrolment must be reachable).
 Account = Annotated[
     Principal, Depends(require(Role.VIEWER, session_only=True, stages=("enrol", "full")))
@@ -126,6 +139,11 @@ Account = Annotated[
 Pending = Annotated[Principal, Depends(require(Role.VIEWER, session_only=True, stages=("mfa",)))]
 AnySession = Annotated[
     Principal, Depends(require(Role.VIEWER, session_only=True, stages=ALL_STAGES))
+]
+# Any stage, and not counted as activity: GET /auth/me is polled by the idle-timeout banner.
+Peek = Annotated[
+    Principal,
+    Depends(require(Role.VIEWER, session_only=True, stages=ALL_STAGES, touch=False)),
 ]
 SignedIn = Annotated[Principal, Depends(require(Role.VIEWER, session_only=True))]
 AdminSession = Annotated[Principal, Depends(require(Role.ADMIN, session_only=True))]

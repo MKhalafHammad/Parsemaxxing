@@ -486,6 +486,29 @@ class Auth:
             (user_id, self.s.idle_timeout_minutes),
         ).fetchall()
 
+    def session_times(self, session_id: str) -> dict:
+        """When the session ends if nothing else counts as activity, and at the latest. Idle
+        is measured from `last_seen_at`, which moves at most every 30 s, so it may read up to
+        30 s early (the banner warns a little sooner, never later)."""
+        row = self.conn.execute(
+            "SELECT least(last_seen_at + make_interval(mins => %s), expires_at) AS idle,"
+            " expires_at FROM sessions WHERE id = %s",
+            (self.s.idle_timeout_minutes, session_id),
+        ).fetchone()
+        if row is None:
+            raise AuthError(401, "Your session ended. Sign in again.")
+        return {
+            "idle_expires_at": row["idle"].isoformat(),
+            "absolute_expires_at": row["expires_at"].isoformat(),
+        }
+
+    def extend_session(self, session_id: str) -> None:
+        """Restart the idle timer (Stay signed in). The absolute expiry never moves."""
+        self.conn.execute(
+            "UPDATE sessions SET last_seen_at = now() WHERE id = %s AND revoked_at IS NULL",
+            (session_id,),
+        )
+
     def reissue(self, p: Principal, reason: str, ip: str, ua: str) -> str:
         """After a password or MFA change: every session of the user is revoked and the caller
         gets a fresh one (rotation)."""
@@ -691,6 +714,54 @@ class Auth:
                 ip,
                 tokens_revoked=n,
             )
+        return self.user(user_id)
+
+    def throttle_keys(self, user: dict) -> list[str]:
+        """The lockout keys that name this account: its user name, its MFA step and, for a
+        directory user, its entry's identity. Client-IP keys are not the account's."""
+        keys = [_key("user", user["username"]), _key("mfa", str(user["id"]))]
+        if user.get("directory_id"):
+            keys.append(_key("dir", user["directory_id"]))
+        return keys
+
+    def locked_ids(self, users: list[dict]) -> set[str]:
+        """Ids of the users with an active lockout on one of their keys."""
+        locked = {
+            r["key"]
+            for r in self.conn.execute(
+                "SELECT key FROM auth_throttle WHERE locked_until > now()"
+            ).fetchall()
+        }
+        return {str(u["id"]) for u in users if locked.intersection(self.throttle_keys(u))}
+
+    def unlock(self, p: Principal, user_id: str, ip: str) -> dict:
+        """Admin: clear the account's lockouts (sign-in, MFA step, directory identity)."""
+        user = self.user(user_id)
+        cur = self.conn.execute(
+            "DELETE FROM auth_throttle WHERE key = ANY(%s)", (self.throttle_keys(user),)
+        )
+        self.audit("user_unlock", "success", p.username, user_id, ip, cleared=cur.rowcount)
+        return user
+
+    def mfa_reset(self, p: Principal, user_id: str, ip: str) -> dict:
+        """Admin: remove another user's MFA (lost device). Their sessions end; at the next
+        sign-in they enrol again when MFA is required for them. Own MFA goes through the
+        password-checked account routes."""
+        if user_id == p.user_id:
+            raise AuthError(409, "Change your own MFA from your account page.")
+        self.user(user_id)  # 404 for an unknown id
+        with self.conn.transaction():
+            row = self.conn.execute(
+                "DELETE FROM user_mfa WHERE user_id = %s RETURNING secret_id", (user_id,)
+            ).fetchone()
+            if row is None:
+                raise AuthError(409, "This user has no MFA to reset.")
+            self.conn.execute("DELETE FROM recovery_codes WHERE user_id = %s", (user_id,))
+            # the vault keeps no deletes: overwrite the old secret with noise
+            self._vault().put(PLATFORM, f"auth.totp.{user_id}", secrets.token_hex(32), p.username)
+            self.clear(_key("mfa", user_id))
+            n = self.revoke_all(user_id, "mfa reset by an admin")
+            self.audit("mfa_reset", "success", p.username, user_id, ip, sessions_revoked=n)
         return self.user(user_id)
 
     def _check_password(self, p: Principal, password: str, ip: str) -> dict:
