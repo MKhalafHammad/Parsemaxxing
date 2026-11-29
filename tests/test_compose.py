@@ -164,3 +164,73 @@ def test_python_lock_covers_every_runtime_dependency() -> None:
             f"{name} missing from engine/requirements.lock: run make lock"
         )
     assert "--require-hashes" in (ROOT / "engine/Dockerfile").read_text()
+
+
+def test_engine_image_carries_the_git_commit() -> None:
+    dockerfile = (ROOT / "engine/Dockerfile").read_text()
+    assert "ARG PARSEMAXXING_GIT_COMMIT=unknown" in dockerfile
+    assert "ENV PARSEMAXXING_GIT_COMMIT=$PARSEMAXXING_GIT_COMMIT" in dockerfile
+    assert "org.opencontainers.image.revision=$PARSEMAXXING_GIT_COMMIT" in dockerfile
+    args = SERVICES["engine"]["build"]["args"]
+    assert args["PARSEMAXXING_GIT_COMMIT"] == "${PARSEMAXXING_GIT_COMMIT:-unknown}"
+    assert "export PARSEMAXXING_GIT_COMMIT" in (ROOT / "scripts/up.sh").read_text()
+    assert (
+        "PARSEMAXXING_GIT_COMMIT=$(git rev-parse"
+        in (ROOT / ".github/workflows/ci.yml").read_text()
+    )
+
+
+def test_images_ship_the_third_party_notices() -> None:
+    for dockerfile in ("engine/Dockerfile", "web/Dockerfile"):
+        assert (
+            "COPY --from=repo LICENSE NOTICE THIRD_PARTY_NOTICES.md ./"
+            in (ROOT / dockerfile).read_text()
+        )
+    allowed = [
+        line
+        for line in (ROOT / ".dockerignore").read_text().splitlines()
+        if line and line[0] != "#"
+    ]
+    assert allowed == ["*", "!LICENSE", "!NOTICE", "!THIRD_PARTY_NOTICES.md"]
+
+
+def test_engine_sees_only_the_backup_index_read_only() -> None:
+    """backups/ (0700, encrypted dumps) never reaches a container; the engine gets the empty
+    name markers in backups/index, read-only, and no other service gets either."""
+    (mount,) = [v for v in SERVICES["engine"]["volumes"] if isinstance(v, dict)]
+    assert mount["source"] == "${PMX_BACKUP_DIR:-./backups}/index"
+    assert mount["target"] == "/app/backups"
+    assert mount["read_only"] is True and mount["bind"]["create_host_path"] is False
+    assert (
+        SERVICES["engine"]["environment"]["PARSEMAXXING_BACKUPS_DIR"] == "/app/backups"
+    )
+    for name, svc in SERVICES.items():
+        for v in svc.get("volumes", []):
+            src = v["source"] if isinstance(v, dict) else v.split(":")[0]
+            if "backups" in src:
+                assert (name, src) == ("engine", "${PMX_BACKUP_DIR:-./backups}/index")
+
+
+def test_backup_index_holds_only_empty_markers(tmp_path: Path) -> None:
+    import subprocess
+
+    backups = tmp_path / "b"
+    backups.mkdir()
+    keep, gone = "pmx-20261101T000000Z.dump.age", "pmx-20261001T000000Z.dump.age"
+    (backups / keep).write_bytes(b"age-encryption.org/v1 secret")
+    (backups / f"{keep}.sha256").write_text("x")
+    (backups / "notes.txt").write_text("x")
+    (backups / "index").mkdir()
+    (backups / "index" / gone).touch()  # its backup was pruned
+    script = ROOT / "scripts/backup_index.sh"
+    subprocess.run([str(script), str(backups)], check=True)
+    index = backups / "index"
+    assert [p.name for p in index.iterdir()] == [keep]
+    assert (index / keep).stat().st_size == 0
+    assert (index / keep).stat().st_mode & 0o777 == 0o644
+    assert (
+        index.stat().st_mode & 0o777 == 0o755
+        and backups.stat().st_mode & 0o777 == 0o700
+    )
+    assert "scripts/backup_index.sh" in (ROOT / "scripts/backup.sh").read_text()
+    assert "scripts/backup_index.sh" in (ROOT / "scripts/up.sh").read_text()

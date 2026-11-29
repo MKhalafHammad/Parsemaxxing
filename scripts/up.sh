@@ -80,6 +80,13 @@ unset tokens
 wait_healthy splunk 300 # the CIM install restarts splunkd, and the engine depends on its health
 
 echo "starting the engine and the web UI"
+# Baked into the engine image (About, Security health); compose passes it as a build arg.
+PARSEMAXXING_GIT_COMMIT=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)
+export PARSEMAXXING_GIT_COMMIT
+# Before the engine starts, so Docker does not create the bind-mount source as root.
+# The shell value wins, then .env (compose reads it there for the index mount).
+backup_dir=${PMX_BACKUP_DIR-$(grep -sE '^PMX_BACKUP_DIR=' .env | tail -n1 | cut -d= -f2- | tr -d "\"'" || true)}
+scripts/backup_index.sh "${backup_dir:-backups}"
 compose up -d --build
 wait_healthy engine 300
 

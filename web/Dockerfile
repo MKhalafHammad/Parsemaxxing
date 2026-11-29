@@ -17,8 +17,8 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-# LICENSE and NOTICE come from the repo root (compose additional context "repo").
-COPY --from=repo LICENSE NOTICE ./
+# LICENSE, NOTICE and THIRD_PARTY_NOTICES.md come from the repo root (additional context "repo").
+COPY --from=repo LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

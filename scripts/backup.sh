@@ -19,7 +19,8 @@ cd "$(dirname "$0")/.."
 DOCKER=${DOCKER:-docker}
 IMAGE=parsemaxxing-engine:local # built by `make up`; has age and the PostgreSQL 17 client
 recipients_file=${PMX_BACKUP_RECIPIENTS:-secrets/backup_recipients.txt}
-out_dir=${PMX_BACKUP_DIR:-backups}
+out_dir=${PMX_BACKUP_DIR-$(grep -sE '^PMX_BACKUP_DIR=' .env | tail -n1 | cut -d= -f2- | tr -d "\"'" || true)}  # shell, then .env (as compose)
+out_dir=${out_dir:-backups}
 
 [ -f "$recipients_file" ] || {
   echo "no backup recipients: put an age public key (age1...) in $recipients_file" >&2
@@ -59,3 +60,4 @@ trap - EXIT
 echo "backup written to $out (checksum and ledger head in $out.sha256)"
 find "$out_dir" -maxdepth 1 -type f \( -name 'pmx-*.dump.age' -o -name 'pmx-*.dump.age.sha256' \) \
   -mtime +30 -print -delete | sed 's/^/pruned (older than 30 days): /'
+scripts/backup_index.sh "$out_dir" # the engine's read-only view: names only (backups/index)

@@ -19,8 +19,8 @@ WORKDIR /app
 COPY requirements.lock ./
 RUN pip install --require-hashes --no-deps -r requirements.lock
 COPY pyproject.toml README.md ./
-# LICENSE and NOTICE come from the repo root (compose additional context "repo").
-COPY --from=repo LICENSE NOTICE ./
+# LICENSE, NOTICE and THIRD_PARTY_NOTICES.md come from the repo root (additional context "repo").
+COPY --from=repo LICENSE NOTICE THIRD_PARTY_NOTICES.md ./
 COPY parsemaxxing ./parsemaxxing
 # --no-deps: nothing outside the lock; --no-build-isolation: the locked hatchling builds it.
 RUN pip install --no-deps --no-build-isolation . \
@@ -29,6 +29,12 @@ RUN pip install --no-deps --no-build-isolation . \
     # (T5.9); Splunk reads it read-only through the shared volume.
     && install -d -o parsemaxxing -g parsemaxxing -m 0755 /opt/parsemaxxing/packages \
     && install -d -o parsemaxxing -g parsemaxxing -m 0700 /app/.runs
+
+# The commit shown in the UI's About and Security health (scripts/up.sh and CI pass it). Last,
+# so a new commit rebuilds only these layers.
+ARG PARSEMAXXING_GIT_COMMIT=unknown
+LABEL org.opencontainers.image.revision=$PARSEMAXXING_GIT_COMMIT
+ENV PARSEMAXXING_GIT_COMMIT=$PARSEMAXXING_GIT_COMMIT
 
 USER parsemaxxing
 ENV PARSEMAXXING_PACKAGES_DIR=/opt/parsemaxxing/packages PARSEMAXXING_RUNS_DIR=/app/.runs
