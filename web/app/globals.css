@@ -1,61 +1,79 @@
 @import "tailwindcss";
 
-/* Design tokens: one dark "glass" theme. Panels are translucent over a deep background with
-   soft colour glows; every text and status pair still meets WCAG AA on the darkest and the
-   lightest panel. Status colours always travel with an icon and a word (WCAG 1.4.1). */
+/* Design tokens, light and dark (docs/ux/accessibility.md "Theme tokens"). Each token is
+   light-dark(<light>, <dark>): `color-scheme` picks the side. With no data-theme on <html> the
+   system preference decides; data-theme="light" or "dark" (the user's choice, a cookie read by
+   app/layout.tsx, or the platform's ui.default_theme) forces one. Dark keeps the v1 glass look;
+   light is solid panels. Every text and status pair meets WCAG AA in both
+   (e2e/theme.spec.ts checks the pairs). Status colours always travel with an icon and a word. */
 :root {
-  color-scheme: dark;
-  --bg: #060914;
-  --surface: rgb(22 28 48 / 0.62);
-  --surface-solid: #121829;
-  --surface-2: rgb(255 255 255 / 0.06);
-  --border: rgb(255 255 255 / 0.1);
-  --border-strong: rgb(255 255 255 / 0.2);
-  --text: #eef1f8;
-  --text-muted: #b9c1d4;
-  --text-subtle: #a3abc0;
-  --focus: #7dd3fc;
+  color-scheme: light dark;
+  --bg: light-dark(#f7f8fb, #060914);
+  --surface: light-dark(#ffffff, rgb(22 28 48 / 0.62));
+  --surface-solid: light-dark(#ffffff, #121829);
+  --surface-2: light-dark(#eef1f6, rgb(255 255 255 / 0.06));
+  --border: light-dark(#d9dee8, rgb(255 255 255 / 0.1));
+  --border-strong: light-dark(#7c869a, rgb(255 255 255 / 0.38)); /* 3:1 for input edges (1.4.11) */
+  --text: light-dark(#0f172a, #eef1f8);
+  --text-muted: light-dark(#475569, #b9c1d4);
+  --text-subtle: light-dark(#4f5d71, #a3abc0);
+  --focus: light-dark(#0369a1, #7dd3fc);
 
-  --good: #4ade80;
-  --good-bg: rgb(74 222 128 / 0.12);
-  --warn: #fbbf24;
-  --warn-bg: rgb(251 191 36 / 0.12);
-  --bad: #fd8a9b;
-  --bad-bg: rgb(251 113 133 / 0.13);
-  --run: #7dd3fc;
-  --run-bg: rgb(125 211 252 / 0.12);
+  --good: light-dark(#166534, #4ade80);
+  --good-bg: light-dark(#e8f5ec, rgb(74 222 128 / 0.12));
+  --warn: light-dark(#8a5300, #fbbf24);
+  --warn-bg: light-dark(#fdf4e3, rgb(251 191 36 / 0.12));
+  --bad: light-dark(#b91c1c, #fd8a9b);
+  --bad-bg: light-dark(#fdecec, rgb(251 113 133 / 0.13));
+  --run: light-dark(#0369a1, #7dd3fc);
+  --run-bg: light-dark(#e6f2fa, rgb(125 211 252 / 0.12));
 
   /* Actor accents (web/lib/actors.ts). None is green or red. */
-  --a-profiler: #b9a6fc;
-  --a-router: #22d3ee;
-  --a-index-time: #38bdf8;
-  --a-extraction: #a5b4fc;
-  --a-cim-mapper: #e879f9;
-  --a-drift-analyst: #c084fc;
-  --a-gate: #a5b4c8;
-  --a-orchestrator: #cbd5e1;
-  --a-validator: #60a5fa;
-  --a-human: #fcd34d;
+  --a-profiler: light-dark(#6d28d9, #b9a6fc);
+  --a-router: light-dark(#0e7490, #22d3ee);
+  --a-index-time: light-dark(#0369a1, #38bdf8);
+  --a-extraction: light-dark(#4338ca, #a5b4fc);
+  --a-cim-mapper: light-dark(#a21caf, #e879f9);
+  --a-drift-analyst: light-dark(#7e22ce, #c084fc);
+  --a-gate: light-dark(#475569, #a5b4c8);
+  --a-orchestrator: light-dark(#334155, #cbd5e1);
+  --a-validator: light-dark(#1d4ed8, #60a5fa);
+  --a-human: light-dark(#8a5300, #fcd34d);
 
   /* Field colours for raw vs parsed (web/lib/field-colors.ts): a tint and a swatch. */
-  --f0: rgb(250 204 21 / 0.28); --f0-s: #facc15;
-  --f1: rgb(56 189 248 / 0.28); --f1-s: #38bdf8;
-  --f2: rgb(167 139 250 / 0.3); --f2-s: #a78bfa;
-  --f3: rgb(244 114 182 / 0.28); --f3-s: #f472b6;
-  --f4: rgb(251 146 60 / 0.28); --f4-s: #fb923c;
-  --f5: rgb(34 211 238 / 0.26); --f5-s: #22d3ee;
-  --f6: rgb(192 132 252 / 0.28); --f6-s: #c084fc;
-  --f7: rgb(129 140 248 / 0.3); --f7-s: #818cf8;
+  --f0: light-dark(rgb(250 204 21 / 0.3), rgb(250 204 21 / 0.28)); --f0-s: light-dark(#a16207, #facc15);
+  --f1: light-dark(rgb(56 189 248 / 0.25), rgb(56 189 248 / 0.28)); --f1-s: light-dark(#0369a1, #38bdf8);
+  --f2: light-dark(rgb(167 139 250 / 0.25), rgb(167 139 250 / 0.3)); --f2-s: light-dark(#6d28d9, #a78bfa);
+  --f3: light-dark(rgb(244 114 182 / 0.25), rgb(244 114 182 / 0.28)); --f3-s: light-dark(#be185d, #f472b6);
+  --f4: light-dark(rgb(251 146 60 / 0.25), rgb(251 146 60 / 0.28)); --f4-s: light-dark(#c2410c, #fb923c);
+  --f5: light-dark(rgb(34 211 238 / 0.25), rgb(34 211 238 / 0.26)); --f5-s: light-dark(#0e7490, #22d3ee);
+  --f6: light-dark(rgb(192 132 252 / 0.25), rgb(192 132 252 / 0.28)); --f6-s: light-dark(#7e22ce, #c084fc);
+  --f7: light-dark(rgb(129 140 248 / 0.25), rgb(129 140 248 / 0.3)); --f7-s: light-dark(#4338ca, #818cf8);
 
   /* The configuration editor (components/run/config-view.tsx). */
-  --ed-bg: #0b1020;
-  --ed-gutter: #6f7895;
-  --ed-stanza: #fbbf24;
-  --ed-key: #7dd3fc;
-  --ed-op: #8792ad;
-  --ed-value: #e6e9f2;
-  --ed-comment: #8b95ad;
+  --ed-bg: light-dark(#f8fafc, #0b1020);
+  --ed-gutter: light-dark(#5b6476, #7a83a0);
+  --ed-stanza: light-dark(#8a5300, #fbbf24);
+  --ed-key: light-dark(#0369a1, #7dd3fc);
+  --ed-op: light-dark(#5b6476, #8792ad);
+  --ed-value: light-dark(#0f172a, #e6e9f2);
+  --ed-comment: light-dark(#57606a, #8b95ad);
+
+  /* Glass, glows and the product name. */
+  --glass-strong: light-dark(rgb(255 255 255 / 0.94), rgb(18 24 41 / 0.88));
+  --glass-inset: light-dark(rgb(255 255 255 / 0), rgb(255 255 255 / 0.06));
+  --glass-shadow: light-dark(rgb(15 23 42 / 0.08), rgb(0 0 0 / 0.55));
+  --bubble-top: light-dark(#ffffff, rgb(255 255 255 / 0.1));
+  --bubble-bottom: light-dark(#f1f4f9, rgb(255 255 255 / 0.03));
+  --glow-1: light-dark(rgb(124 58 237 / 0.07), rgb(124 58 237 / 0.28));
+  --glow-2: light-dark(rgb(14 165 233 / 0.06), rgb(14 165 233 / 0.2));
+  --glow-3: light-dark(rgb(192 38 211 / 0.05), rgb(192 38 211 / 0.16));
+  --brand-1: light-dark(#6d28d9, #c4b5fd);
+  --brand-2: light-dark(#0369a1, #7dd3fc);
+  --brand-3: light-dark(#a21caf, #f0abfc);
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 @theme inline {
   --color-bg: var(--bg);
@@ -89,9 +107,9 @@ body {
   line-height: 1.5;
   min-height: 100vh;
   background:
-    radial-gradient(60rem 40rem at 8% -10%, rgb(124 58 237 / 0.28), transparent 60%),
-    radial-gradient(50rem 36rem at 100% 0%, rgb(14 165 233 / 0.2), transparent 60%),
-    radial-gradient(48rem 40rem at 60% 110%, rgb(192 38 211 / 0.16), transparent 60%),
+    radial-gradient(60rem 40rem at 8% -10%, var(--glow-1), transparent 60%),
+    radial-gradient(50rem 36rem at 100% 0%, var(--glow-2), transparent 60%),
+    radial-gradient(48rem 40rem at 60% 110%, var(--glow-3), transparent 60%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -111,21 +129,35 @@ body {
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 10px 40px -12px rgb(0 0 0 / 0.55);
+    inset 0 1px 0 var(--glass-inset),
+    0 10px 40px -12px var(--glass-shadow);
 }
 .glass-strong {
-  background: rgb(18 24 41 / 0.88);
+  background: var(--glass-strong);
   border: 1px solid var(--border);
   backdrop-filter: blur(22px) saturate(150%);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
 }
 /* A soft "bubble" for pills and chips. */
 .bubble {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03));
+  background: linear-gradient(180deg, var(--bubble-top), var(--bubble-bottom));
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 var(--glass-inset);
 }
+/* The product name: a gradient in the theme's accent colours (AA in both). */
+.brand {
+  background-image: linear-gradient(to right, var(--brand-1), var(--brand-2), var(--brand-3));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+/* Glass is dark-theme only, and off when the system asks for less transparency. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .glass-strong { backdrop-filter: none; -webkit-backdrop-filter: none; background: var(--surface-solid); }
+}
+/* Sticky top bar: a focused element is never hidden under it (WCAG 2.4.11). */
+html { scroll-padding-top: 5rem; }
+
 /* The primary action: a glowing gradient. Text stays near-black for contrast. */
 .btn-primary {
   background: linear-gradient(135deg, #a78bfa, #7dd3fc);

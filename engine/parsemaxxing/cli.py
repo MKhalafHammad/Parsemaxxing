@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None, api_send=None) -> int:
     ar = ad_sub.add_parser("reset", help="new password, MFA cleared, sessions revoked")
     ar.add_argument("user")
     bk = sub.add_parser("backup", help="encrypted database backup (pg_dump | age)")
-    bk.add_argument("--out-dir", type=Path, default=REPO / "backups")
+    bk.add_argument("--out-dir", type=Path, default=None)  # config.backups_dir()
     rs = sub.add_parser("restore", help="restore an encrypted backup into a database")
     rs.add_argument("file", type=Path)
     rs.add_argument("--identity", type=Path, required=True, help="age identity (private key) file")
@@ -426,7 +426,8 @@ def backup_or_restore(args) -> int:
         if not recipient.age_recipient:
             print("refused: set backup.age_recipient (an age public key) first", file=sys.stderr)
             return 4
-        path = backup.backup(dsn, recipient.age_recipient, args.out_dir, config.environ(), head)
+        out_dir = args.out_dir or config.backups_dir()
+        path = backup.backup(dsn, recipient.age_recipient, out_dir, config.environ(), head)
     except (backup.BackupError, OSError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 4

@@ -25,7 +25,7 @@ Every flow obeys:
 
 Decision points: skip LLM provider (allowed, blocks runs); skip production environment (allowed). Resumable: closing the browser after step 3 resumes at the first incomplete step after sign-in.
 What can go wrong: two people open `/setup` at once (the second sees "Setup is already complete" once the first admin exists); token file missing (explain where it is written and how to restart the engine).
-Acceptance (Phase 15): a new admin completes F1 without docs; the walkthrough is recorded in `docs/ux/reviews/phase-15.md`.
+Acceptance (Phase 15): a new admin completes F1 without docs; the walkthrough is recorded in [`docs/ux/reviews/15.md`](reviews/15.md#f1-walkthrough-acceptance-a-new-admin-completes-setup-without-docs). Decision, Phase 15: after sign-in a returning admin lands on Overview, whose "Continue setup" button and checklist resume at the first open step.
 
 ## F2. Sign in, MFA and recovery (Phase 13)
 

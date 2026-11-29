@@ -9,7 +9,7 @@ test("keyboard-only: upload, confirm the profile, approve", async ({ page }) => 
     return r.fulfill({ status: 201, json: { job: "e2e00001", duplicate: false, events: 300, estimated_tokens: 50000 } });
   });
 
-  await page.goto("/");
+  await page.goto("/runs");
   await page.getByRole("button", { name: "New run" }).click();
   // A file chooser cannot be driven by keys in a headless browser; the file is attached, then
   // everything else is reached with Tab in document order.
@@ -191,7 +191,7 @@ test("API errors show the envelope's message and request id", async ({ page }) =
 
   // Through the real proxy (closed engine): the proxy's own envelope reaches the board.
   await page.unroute("**/api/engine/tas");
-  await page.goto("/");
+  await page.goto("/runs");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("the engine is not reachable");
   await expect(page.getByRole("main").getByRole("alert")).toContainText(/Request id [0-9a-f-]{36}/);
 });

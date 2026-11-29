@@ -112,6 +112,7 @@ def _path(path: str) -> str:
         .replace("{token_id}", str(uuid.uuid4()))
         .replace("{session_id}", str(uuid.uuid4()))
         .replace("{app_name}", "TA-parsemaxxing-acme-firewall")
+        .replace("{group}", "run")
     )
 
 
@@ -803,6 +804,24 @@ def test_an_open_event_stream_stays_while_valid_and_is_not_activity(pg, pg_dsn, 
     assert not _stream_until_closed(pg, pg_dsn, _stream_request(app, cookie=raw), lambda: None, 3)
     after = pg.conn.execute("SELECT last_seen_at FROM sessions").fetchone()["last_seen_at"]
     assert after == before  # the re-check does not hold the idle timeout off
+
+
+@pytest.mark.parametrize(
+    "path, counts", [("/runs/nojob001/stream", False), ("/runs/nojob001", True)]
+)
+def test_opening_the_run_stream_is_not_activity(app, pg, path, counts):
+    """The browser reopens an EventSource by itself; only a page load holds the idle timeout off."""
+    auth = Auth(pg.conn, AuthSettings())
+    user = make_user(pg.conn, "stream-open", "viewer")
+    raw = auth.new_session(user["id"], "full", "t", "t")
+    pg.conn.execute("UPDATE sessions SET last_seen_at = now() - interval '5 minutes'")
+    with api_client(app) as c:
+        c.cookies.set(SESSION_COOKIE, raw)
+        assert c.get(path).status_code == 404  # authenticated first, then the job is missing
+    moved = pg.conn.execute(
+        "SELECT now() - last_seen_at < interval '1 minute' AS moved FROM sessions"
+    ).fetchone()["moved"]
+    assert moved is counts
 
 
 def test_engine_workers_share_one_setup_token(pg, pg_dsn, tmp_path):

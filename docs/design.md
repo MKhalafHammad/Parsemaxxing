@@ -699,9 +699,9 @@ Each was tested against the real Meta Model API and Splunk; details and evidence
 | [v2 target architecture](#v2-target-architecture) | 12 to 23 | Planned |
 | [7.1 Environments, customers and topology](#71-environments-customers-and-topology) | 17 | Planned |
 | [7.2 Deployment pipeline](#72-deployment-pipeline-build-and-deploy-are-separate) | 18 | Planned |
-| [7.3 Authentication and authorization](#73-authentication-and-authorization) | 13 | Built (Phase 13, in review), except Reset MFA and Unlock routes and the idle-timeout banner (15), and raw-sample audit and masking for viewers (with customers, 17 and 21); LDAP is 7.4 |
+| [7.3 Authentication and authorization](#73-authentication-and-authorization) | 13 | Built (Phase 13, in review); Reset MFA and Unlock routes and the idle-timeout banner built in Phase 15 (in review); not built: an MFA QR code, raw-sample audit and masking for viewers (with customers, 17 and 21); LDAP is 7.4 |
 | [7.4 LDAP](#74-ldap) | 14 | Built (Phase 14, in review); the `ad_nested` group mode is tested against a mock only |
-| [7.5 Settings and the secrets vault](#75-settings-from-the-ui-and-the-secrets-vault) | 12 (environment and client scopes with 17) | Partly built (Phase 12: settings service, vault, v1 import, database backups; UI, per-job snapshots, expiry tracking and package-store backups planned) |
+| [7.5 Settings and the secrets vault](#75-settings-from-the-ui-and-the-secrets-vault) | 12 (environment and client scopes with 17) | Partly built (Phase 12: settings service, vault, v1 import, database backups; Phase 15: settings API and screens, export and import in the UI; per-job snapshots, the removable `.env` keys list, expiry tracking and package-store backups planned) |
 | [7.6 LLM providers and per-agent models](#76-llm-providers-and-per-agent-models) | 16 | Planned |
 | [7.7 Security baseline](#77-security-baseline) | 11 (document), every phase, verified in 24 | Partly built (Phase 12 rows of A02, A03, A04, A08, A10; see the baseline doc) |
 | [7.8 Analytics](#78-analytics) | 19 | Planned |
@@ -709,7 +709,7 @@ Each was tested against the real Meta Model API and Splunk; details and evidence
 | [7.10 Drift pipeline and masking](#710-drift-pipeline-multi-environment-and-masking) | Masking 21, drift 22 | Planned |
 | [7.11 Mixed-feed routing](#711-mixed-feed-routing-topology-aware) | 23 | Planned |
 | [7.12 Knowledge base (RAG)](#712-knowledge-base-rag) | 20 (spec key table in 17c) | Planned |
-| [7.13 UX, navigation and the platform UI](#713-ux-navigation-and-the-platform-ui) | 15 (Docker part 12, Add-ons screens 17b, environment screens 17) | Docker part built (Phase 12); the rest planned |
+| [7.13 UX, navigation and the platform UI](#713-ux-navigation-and-the-platform-ui) | 15 (Docker part 12, Add-ons screens 17b, environment screens 17) | Docker part built (Phase 12); shell, wizard, settings screens and themes built (Phase 15, in review); customer switcher, Add-ons and environment screens planned (17, 17b) |
 | [7.14 Data onboarding governance](#714-data-onboarding-governance-design-only) | 25 (design only, no code) | Planned |
 | [7.15 Add-on version control](#715-add-on-version-control) | 17b (per environment once 18 lands) | Planned |
 | [7.16 CIM data models and data model selection](#716-cim-data-models-from-each-environment-and-data-model-selection) | 17c | Planned |
@@ -1037,7 +1037,7 @@ Produces a deployment bundle: the `.tgz`, a `SHA256SUMS` file, and a numbered ru
 
 ## 7.3 Authentication and authorization
 
-**Status: built (Phase 13, in review).** Closes residual risks R1 and R10; exposure beyond localhost is still refused by `make up` (see 7.4). Code: `engine/parsemaxxing/auth/` ([README](../engine/parsemaxxing/auth/README.md)). Not built: Reset MFA and Unlock routes for admins (Phase 15; `parsemaxxing admin reset` covers both today), the idle-timeout warning banner (Phase 15, WCAG 2.2.1), a QR code at MFA enrolment (Phase 15), the audit of viewers' raw-sample views and "mask raw samples for viewers" (no production customers before Phase 17; masking 21). LDAP is 7.4 (Phase 14).
+**Status: built (Phase 13, in review).** Closes residual risks R1 and R10; exposure beyond localhost is still refused by `make up` (see 7.4). Code: `engine/parsemaxxing/auth/` ([README](../engine/parsemaxxing/auth/README.md)). Built in Phase 15 (in review): admin Reset MFA and Unlock routes and screens, the idle-timeout warning banner with `POST /auth/session/extend` (WCAG 2.2.1; background polls, `GET /auth/me` and the open run stream do not count as activity). Not built: a QR code at MFA enrolment, the audit of viewers' raw-sample views and "mask raw samples for viewers" (no production customers before Phase 17; masking 21). LDAP is 7.4 (Phase 14).
 
 What Phase 13 built, beyond the table below:
 - The common-password list is the project's own, 672 entries: smaller than a published top-10k list. Lockout: 5 failures per user name and 20 per client IP, 60 s doubling to 900 s; unknown user names lock like known ones.
@@ -1106,7 +1106,7 @@ Design as written in Phase 11:
 
 ## 7.5 Settings from the UI, and the secrets vault
 
-**Status: partly built (Phase 12).** Built: the settings service (`engine/parsemaxxing/settings/`: groups, versions, history, snapshots by hash, environment overrides read-only, export and import with a diff, explicit scopes), the vault (`engine/parsemaxxing/secrets/`, `rotate-kek`), the bootstrap slim-down with `parsemaxxing settings import-env`, and encrypted database backups with a restore tested in CI. Planned: settings and vault screens and the wizard listing removable `.env` keys (Phase 15); job snapshots wired into each job (today settings are read at process start); environments and clients beyond the one v1 environment `lab` (Phase 17); expiry tracking (Phase 17); relay SSH keys (Phase 18); the package store in backups (Phase 17b).
+**Status: partly built (Phase 12).** Built: the settings service (`engine/parsemaxxing/settings/`: groups, versions, history, snapshots by hash, environment overrides read-only, export and import with a diff, explicit scopes), the vault (`engine/parsemaxxing/secrets/`, `rotate-kek`), the bootstrap slim-down with `parsemaxxing settings import-env`, and encrypted database backups with a restore tested in CI. Built in Phase 15 (in review): the settings API (`engine/parsemaxxing/api/settings_api.py`: secret fields write-only into the vault, `expected_version` on every write, the `auth` group needs the admin's password, import applied only with the reviewed plan hash) and the General, LLM provider, Sandbox Splunk and Settings history screens. Planned: the list of removable `.env` keys, public URL and allowed origins in the UI (needs an engine API); job snapshots wired into each job (today settings are read at process start); environments and clients beyond the one v1 environment `lab` (Phase 17); expiry tracking (Phase 17); relay SSH keys (Phase 18); the package store in backups (Phase 17b).
 
 ### Bootstrap `.env`
 
@@ -1341,7 +1341,7 @@ As in the v1 [Mixed feeds and sourcetype assignment](#mixed-feeds-and-sourcetype
 
 ## 7.13 UX, navigation and the platform UI
 
-**Status: planned (Phase 15).** The Docker part is built (Phase 12); the Add-ons screens Phase 17b; the environment screens Phase 17. The `ux` agent writes the specs first in `docs/ux/` (information architecture, flows, screens, copy).
+**Status: partly built (Phase 15, in review).** Built: the app shell (sidebar, top bar, environment switcher with the one sandbox `lab`, search over runs and add-ons with `Ctrl K` / `Cmd K`, "Needs you" bell and Overview list, user menu with theme), Overview with the setup checklist, the first-run wizard (LLM provider, sandbox Splunk, KEK backup acknowledgement; production shown as planned), Settings (General, LLM provider, Sandbox Splunk, Authentication and LDAP, Users, API tokens, Audit log, Security health, Settings history, About), `<AdminOnly>`, light and dark themes, and the v1 run screens rehomed. Not built: the customer switcher and environment screens (Phase 17), the Add-ons screens (Phase 17b), LLM presets and per-agent models (Phase 16), Budgets and Data policies, list filters and CSV export on Audit log and API tokens, a Profile page, an MFA QR code. Security health is admin-only (owner decision whether viewers may read it). The Docker part is built (Phase 12). The `ux` agent writes the specs first in `docs/ux/` (information architecture, flows, screens, copy).
 
 - **App shell:** collapsible left sidebar; top bar with a customer → environment context switcher, global search over runs, TAs and environments, a user menu (profile, MFA, API tokens, sign out), and notifications ("Needs you": profile reviews, approvals, failed deployments, drift jobs, expiring tokens). The context switcher filters every list, chart and action; the selected environment always shows in the top bar and in every deploy, revert and approve dialog.
 - **Navigation:** Overview · Runs · Discovery · Add-ons · Deployments · Drift · Environments · Knowledge · Analytics · Settings (General, LLM providers and agents, Budgets, Authentication and LDAP, Users, API tokens, Data policies, Security health, Audit log, About).

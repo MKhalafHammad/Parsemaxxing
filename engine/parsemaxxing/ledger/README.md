@@ -2,7 +2,7 @@
 
 PostgreSQL models for the job queue and the append-only run ledger, written on every state transition.
 
-Status: built: `migrations/` (001 jobs and ledger, 002 final states and the limited app role, 003–004 the TA registry, 005 rename, 006 settings, vault and the ledger hash chain), `store.py` (queue, leases, guarded transitions, append-only ledger with NOTIFY, usage, kill switch, advisory locks, `verify_ledger`), `backup.py` (encrypted backups). See [docs/design.md](../../../docs/design.md), section "Concurrency and continuous operation".
+Status: built: `migrations/` (001 jobs and ledger, 002 final states and the limited app role, 003–004 the TA registry, 005 rename, 006 settings, vault and the ledger hash chain, 007–008 auth and directory users, 009 the app shell: SELECT on `schema_migrations` for the app role and an `auth_events (event, id)` index), `store.py` (queue, leases, guarded transitions, append-only ledger with NOTIFY, usage, kill switch, advisory locks, `verify_ledger`), `backup.py` (encrypted backups). See [docs/design.md](../../../docs/design.md), section "Concurrency and continuous operation".
 
 ## Hash chain (migration 006, section 5)
 

@@ -33,17 +33,20 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from parsemaxxing import config
 from parsemaxxing.api import intake
+from parsemaxxing.api.settings_api import router as settings_router
+from parsemaxxing.api.shell import router as shell_router
 from parsemaxxing.auth import events as audit
 from parsemaxxing.auth import policy
 from parsemaxxing.auth.model import AuthError
-from parsemaxxing.auth.policy import Admin, StoreDep, Viewer, client_ip
+from parsemaxxing.auth.policy import Admin, QuietViewer, StoreDep, Viewer, client_ip
 from parsemaxxing.auth.routes import router as auth_router
 from parsemaxxing.auth.service import issue_setup_token
 from parsemaxxing.config import REPO, Settings, load_env_file
 from parsemaxxing.ledger import store as db
 from parsemaxxing.orchestrator import promote
 from parsemaxxing.orchestrator.worker import apply_corrections
-from parsemaxxing.secrets import Kek
+from parsemaxxing.secrets import Kek, VaultError
+from parsemaxxing.settings import SettingsError
 from parsemaxxing.tools.splunk_client import SplunkClient, SplunkError
 
 log = logging.getLogger("parsemaxxing.api")
@@ -53,6 +56,7 @@ TaName = Annotated[
 ]
 CSRF_HEADER = "X-Parsemaxxing"
 MAX_BODY = 31 * 1024 * 1024  # 10 MB sample + 20 MB manifest + form overhead
+MAX_SETTINGS_BODY = 1024 * 1024  # a settings write or an import document
 MAX_STREAMS = 20
 RECHECK_S = 15  # an open event stream re-checks its session or token this often
 STREAMS = asyncio.Semaphore(MAX_STREAMS)
@@ -128,6 +132,10 @@ def create_app(
     app.state.kek = (lambda: kek) if kek is not None else _kek_loader()
     app.state.trusted_proxies = [ipaddress.ip_network(n) for n in config.trusted_proxies()]
     app.state.setup_token_path = promote.runs_root(settings.runs_dir) / "setup-token"
+    app.state.settings = settings
+    app.state.kek_path = config.kek_path()
+    app.state.backups_dir = config.backups_dir()
+    app.state.commit = config.build_commit()
     with db.connect(dsn) as conn:
         if issue_setup_token(conn, app.state.setup_token_path):
             # The path only, never the token (design 7.3 "First run").
@@ -137,10 +145,13 @@ def create_app(
             )
     app.add_middleware(BodyLimit, limit=MAX_BODY, paths=("/uploads",))
     app.add_middleware(
+        BodyLimit, limit=MAX_SETTINGS_BODY, paths=("/settings",), require_length=False
+    )
+    app.add_middleware(
         CORSMiddleware,
         allow_origins=web_origins,
         allow_methods=["GET", "POST", "PUT"],
-        allow_headers=["Content-Type", "Last-Event-ID", CSRF_HEADER],
+        allow_headers=["Content-Type", "Last-Event-ID", CSRF_HEADER, policy.BACKGROUND_HEADER],
     )
 
     @app.exception_handler(StarletteHTTPException)
@@ -152,6 +163,16 @@ def create_app(
     async def auth_error(request: Request, exc: AuthError) -> JSONResponse:
         retry = {"Retry-After": str(exc.retry_after)} if exc.retry_after else None
         return error(exc.status, exc.message, _request_id(request), retry)
+
+    @app.exception_handler(VaultError)
+    async def vault_error(request: Request, exc: VaultError) -> JSONResponse:
+        log.warning("request %s: vault refused (%s)", _request_id(request), type(exc).__name__)
+        return error(503, "The engine cannot open the vault.", _request_id(request))
+
+    @app.exception_handler(SettingsError)
+    async def settings_error(request: Request, exc: SettingsError) -> JSONResponse:
+        # stored or environment values that no longer validate: names fields, never values
+        return error(409, str(exc), _request_id(request))
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -221,6 +242,8 @@ def create_app(
         return row
 
     app.include_router(auth_router)
+    app.include_router(settings_router)
+    app.include_router(shell_router)
 
     @app.get("/health")
     def health(store: StoreDep) -> dict:
@@ -458,7 +481,7 @@ def create_app(
     # --- live stream ---------------------------------------------------------------------
 
     @app.get("/runs/{job}/stream")
-    async def stream(job: JobId, _: Viewer, request: Request) -> StreamingResponse:
+    async def stream(job: JobId, _: QuietViewer, request: Request) -> StreamingResponse:
         with connection() as s:
             job_or_404(s, job)
         start = request.headers.get("last-event-id", "0")
@@ -519,14 +542,20 @@ class BodyLimit:
     """Refuse oversized request bodies before they are parsed or spooled to disk (appsec M4):
     Content-Length is required on the limited paths, and the bytes received are counted."""
 
-    def __init__(self, app, limit: int, paths: tuple[str, ...]):
+    def __init__(self, app, limit: int, paths: tuple[str, ...], require_length: bool = True):
         self.app, self.limit, self.paths = app, limit, paths
+        self.require_length = require_length
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or not scope["path"].startswith(self.paths):
+        if (
+            scope["type"] != "http"
+            or scope["method"] in ("GET", "HEAD", "OPTIONS")
+            or not scope["path"].startswith(self.paths)
+        ):
             return await self.app(scope, receive, send)
         length = dict(scope["headers"]).get(b"content-length", b"")
-        if not length.isdigit() or int(length) > self.limit:
+        too_big = length.isdigit() and int(length) > self.limit
+        if too_big or (self.require_length and not length.isdigit()):
             rid = scope.get("state", {}).get("request_id", "")
             response = error(413, "request body too large or of unknown size", rid)
             return await response(scope, receive, send)

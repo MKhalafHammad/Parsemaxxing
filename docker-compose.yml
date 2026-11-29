@@ -139,6 +139,9 @@ services:
       context: ./engine
       additional_contexts:
         repo: .
+      args:
+        # Set by scripts/up.sh and CI (git rev-parse --short HEAD); "unknown" otherwise.
+        PARSEMAXXING_GIT_COMMIT: ${PARSEMAXXING_GIT_COMMIT:-unknown}
     <<: *hardened
     command: ["parsemaxxing", "--env-file", "/dev/null", "migrate"]
     environment:
@@ -173,6 +176,14 @@ services:
     volumes:
       - packages:/opt/parsemaxxing/packages
       - runs:/app/.runs
+      # Only empty pmx-<UTC>.dump.age markers (scripts/backup_index.sh), read-only, for the
+      # Security health backup age: backups/ itself is 0700 and holds the encrypted dumps.
+      # scripts/up.sh creates it; never Docker (it would make backups/ root-owned).
+      - type: bind
+        source: ${PMX_BACKUP_DIR:-./backups}/index
+        target: /app/backups
+        read_only: true
+        bind: { create_host_path: false, selinux: z }
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
@@ -181,6 +192,7 @@ services:
       PARSEMAXXING_KEK_FILE: /run/secrets/pmx_kek
       PARSEMAXXING_TEST_INDEX: ${PARSEMAXXING_TEST_INDEX:-pmx_test}
       PARSEMAXXING_RUN_TOKEN_CEILING: ${PARSEMAXXING_RUN_TOKEN_CEILING:-300000}
+      PARSEMAXXING_BACKUPS_DIR: /app/backups
       ALLOWED_HOSTS: localhost,127.0.0.1,engine
       # The browser origins allowed to send the session cookie; the same list as web's (anchor).
       WEB_ORIGINS: &web-origins http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000},https://${PMX_PUBLIC_HOST:-localhost}:${HTTPS_PORT:-8443},https://${PMX_PUBLIC_HOST:-localhost}

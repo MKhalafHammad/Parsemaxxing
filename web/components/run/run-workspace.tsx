@@ -4,7 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { ErrorText } from "@/components/ui/error-text";
-import { api, type LedgerEvent, type RunDetail } from "@/lib/api";
+import { api, BACKGROUND, type LedgerEvent, type RunDetail } from "@/lib/api";
 import { obj, str, toEntries, type Entry, type PhaseId } from "@/lib/events";
 import { budget, currentPhase, describeNow, isUpdate, phases as phasesOf, railOf } from "@/lib/phases";
 
@@ -32,8 +32,9 @@ export function RunWorkspace({ id }: { id: string }) {
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const params = useSearchParams();
 
-  const refresh = useCallback(() => {
-    api<RunDetail>(`/runs/${id}`)
+  // A refresh the stream triggers is background (not the person's activity: idle timeout).
+  const refresh = useCallback((background = false) => {
+    api<RunDetail>(`/runs/${id}`, background ? BACKGROUND : {})
       .then(setRun)
       .catch((e: Error) => setError(e));
   }, [id]);
@@ -52,7 +53,7 @@ export function RunWorkspace({ id }: { id: string }) {
       setEvents((prev) => (prev.some((p) => p.id === e.id) ? prev : [...prev, e].slice(-MAX_ROWS)));
       if (e.event !== "log" || ["human_wait", "check_pass", "budget"].includes(str(obj(e.data).kind))) {
         if (pending.current) clearTimeout(pending.current);
-        pending.current = setTimeout(refresh, 200);
+        pending.current = setTimeout(() => refresh(true), 200);
       }
     });
     return () => source.close();
@@ -77,7 +78,7 @@ export function RunWorkspace({ id }: { id: string }) {
 
   let view: React.ReactNode;
   if (selected === "profile_review" && run.status === "profile_review" && run.profile) {
-    view = <ProfileReview job={run.job} profile={run.profile} onDone={refresh} needsTimezone={Boolean(run.needs_timezone)} />;
+    view = <ProfileReview job={run.job} profile={run.profile} onDone={() => refresh()} needsTimezone={Boolean(run.needs_timezone)} />;
   } else if (selected === "profile" || selected === "profile_review") {
     const own = entries.filter((e) => e.phase === selected);
     view = (
@@ -124,11 +125,11 @@ export function RunWorkspace({ id }: { id: string }) {
         <section aria-labelledby="phase-title" className="glass min-w-0 p-5">
           {view}
         </section>
-        <div className="xl:sticky xl:top-4">
+        <div className="xl:sticky xl:top-20">
           <ActivityFeed job={run.job} entries={entries} />
         </div>
       </div>
-      {report && (run.status === "awaiting_approval" || selected === "approval") && <DecisionBar run={run} onDone={refresh} />}
+      {report && (run.status === "awaiting_approval" || selected === "approval") && <DecisionBar run={run} onDone={() => refresh()} />}
     </div>
   );
 }

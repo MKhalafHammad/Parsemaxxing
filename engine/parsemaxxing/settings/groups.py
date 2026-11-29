@@ -24,11 +24,34 @@ from pydantic import (
 
 from parsemaxxing.settings.model import SecretRef, SettingsGroup, setting
 
+METADATA_NAMES = {"metadata.google.internal", "metadata", "instance-data"}
+METADATA_NETS = [
+    ipaddress.ip_network(n)
+    for n in ("169.254.0.0/16", "fe80::/10", "fd00:ec2::254/128", "100.100.100.200/32")
+]
+
+
+def not_metadata(host: str) -> str:
+    """Refuse cloud metadata and link-local endpoints: a key or token sent there by a
+    connection test would reach the instance metadata service (appsec H1)."""
+    name = host.strip("[]").rstrip(".").lower()
+    if name in METADATA_NAMES:
+        raise ValueError("cloud metadata endpoints are refused")
+    try:
+        ip = ipaddress.ip_address(name)
+    except ValueError:
+        return host
+    ip = getattr(ip, "ipv4_mapped", None) or ip
+    if any(ip in net for net in METADATA_NETS if net.version == ip.version):
+        raise ValueError("link-local and cloud metadata addresses are refused")
+    return host
+
 
 def _no_userinfo(url: AnyHttpUrl) -> AnyHttpUrl:
     # Credentials belong in the vault; a user:pass@ URL would store and show one in clear.
     if url.username or url.password:
         raise ValueError("a URL must not contain a user name or password")
+    not_metadata(url.host or "")
     return url
 
 
@@ -58,6 +81,12 @@ class SplunkSettings(SettingsGroup):
         pattern=r"^[A-Za-z0-9.:-]+$",
     )
     port: int = setting(8089, scopes=("platform", "environment"), env="SPLUNK_PORT", ge=1, le=65535)
+
+    @field_validator("host")
+    @classmethod
+    def _host(cls, v: str | None) -> str | None:
+        return not_metadata(v) if v else v
+
     search_token: SecretRef | None = setting(
         None, scopes=("environment",), env="SPLUNK_SEARCH_TOKEN", secret=True
     )
@@ -115,6 +144,14 @@ class AuthSettings(SettingsGroup):
     # Every failed sign-in (local or directory) is held until this long after it started, so
     # which step failed, or whether a name is local, does not show in the timing.
     failure_min_seconds: float = setting(1.0, ge=0, le=5)
+
+
+class UiSettings(SettingsGroup):
+    """Web UI defaults (design 7.13). Platform scope only; each user may still switch."""
+
+    GROUP = "ui"
+    VERSION = 1
+    default_theme: Literal["system", "light", "dark"] = setting("system")
 
 
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")

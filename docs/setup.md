@@ -1,8 +1,8 @@
 # Setup
 
-Every step from an empty machine to an approved add-on, then configuration, usage, tests and troubleshooting. Steps 1 to 7 were tested on a fresh Ubuntu 26.04 VM with v1; the Phase 12 additions (Docker secrets, the KEK, settings import, backups, the `https` profile) the Phase 13 additions (the first admin, sign-in, MFA, API tokens) and the Phase 14 LDAP sign-in are described from the code and its tests. The commands are for Ubuntu; on other systems, install the same tools your usual way.
+Every step from an empty machine to an approved add-on, then configuration, usage, tests and troubleshooting. Steps 1 to 7 were tested on a fresh Ubuntu 26.04 VM with v1; the Phase 12 additions (Docker secrets, the KEK, settings import, backups, the `https` profile) the Phase 13 additions (the first admin, sign-in, MFA, API tokens) the Phase 14 LDAP sign-in and the Phase 15 setup wizard and settings screens are described from the code and its tests. The commands are for Ubuntu; on other systems, install the same tools your usual way.
 
-A first-run setup wizard in the web UI is **planned** (Phase 15). Until then, setup is the command line below.
+The command line gets the stack running (Steps 1 to 5 and the setup token). After you create the first admin and enrol MFA, the web UI's setup wizard takes over: LLM provider, sandbox Splunk and the KEK backup ([Finish setup in the wizard](#finish-setup-in-the-wizard)).
 
 **Contents**
 
@@ -14,6 +14,8 @@ A first-run setup wizard in the web UI is **planned** (Phase 15). Until then, se
 - [Step 5: Start everything](#step-5-start-everything)
 - [Back up the KEK](#back-up-the-kek)
 - [Create the first admin](#create-the-first-admin)
+- [Finish setup in the wizard](#finish-setup-in-the-wizard)
+- [Where settings live](#where-settings-live)
 - [API token for the CLI](#api-token-for-the-cli)
 - [Step 6: Start the first run](#step-6-start-the-first-run)
 - [Step 7: Review and approve](#step-7-review-and-approve)
@@ -208,7 +210,7 @@ There are no default accounts. The first admin is created with a one-time setup 
 1. Run `make setup-token`. It prints a new token, valid for 60 minutes and usable once. Every run of it replaces the previous token. The engine also keeps the token in `/app/.runs/setup-token` inside its container (mode 0600) and logs only that path.
 2. Open http://localhost:3000. With no admin yet, the UI opens the setup page.
 3. Paste the token, choose a user name and a password (12 to 128 characters; common passwords are refused), and create the admin.
-4. Enrol MFA: add the key shown on the page to an authenticator app (there is no QR code yet, Phase 15), then enter the 6-digit code. Admins must use MFA by default.
+4. Enrol MFA: add the key shown on the page to an authenticator app (there is no QR code yet; type the key, or use Copy), then enter the 6-digit code. Admins must use MFA by default.
 5. **Save the 10 recovery codes now, somewhere off this server (a password manager).** Each works once, in place of an authenticator code. They are shown only once.
 
 Use Chromium, Chrome, Edge or Firefox on this machine. They treat `http://localhost` as a secure context, so the `__Host-pmx_session` cookie works over plain http. Safari does not keep it; use the [`https` profile](#https) with Safari.
@@ -222,7 +224,47 @@ docker compose --profile cli up -d postgres-cli
 .venv/bin/parsemaxxing admin reset <user name>
 ```
 
-It asks for a new password twice without echo, clears MFA (the user enrols again at the next sign-in), enables and unlocks the account, revokes all of its sessions and API tokens, and writes an audit row. Reset MFA and Unlock from the Users screen are planned (Phase 15).
+It asks for a new password twice without echo, clears MFA (the user enrols again at the next sign-in), enables and unlocks the account, revokes all of its sessions and API tokens, and writes an audit row.
+
+While another admin can still sign in, they can do part of this from **Users** (`/settings/users`): **Unlock…** clears a lockout, and **Reset MFA…** removes a user's MFA (not your own) and ends their sessions; their API tokens keep working. Both ask for confirmation and are audited.
+
+## Finish setup in the wizard
+
+After MFA enrolment the UI opens the setup wizard (`/setup/continue`). The steps already done (setup token, first admin, MFA) show as Done. Your progress is saved; if you leave, Overview shows a setup checklist with **Continue setup**, and the wizard resumes at the first open step.
+
+| Step | What you do | Needed to finish |
+| --- | --- | --- |
+| LLM provider | Base URL, model and API key, **Save**, then **Test** (one tiny completion, 15 s at most) | Yes (you can **Skip for now** and come back) |
+| Sandbox Splunk | Host, port, the search token and the deploy token, **Save**, then **Test** (each token, the Splunk version, whether the CIM add-on is installed) | Yes |
+| KEK backup | Copy the KEK off the server as in [Back up the KEK](#back-up-the-kek), then tick the box. The wizard never asks for the key itself | Yes |
+| Production environment | Nothing yet: shown as **planned** (Phase 17) | No |
+
+With the bundled stack, `make up` passes the LLM settings and the Splunk tokens from `.env`, so those fields show **Managed by environment variable** and are read-only; only **Test** is needed there. A Test counts on the checklist only while the settings it tested are unchanged.
+
+**The KEK step: print the key with `sudo cat secrets/pmx_kek`, store it in a password manager or an offline place, then clear the terminal and its scrollback (for example `clear && printf '\033[3J'`). Never paste the KEK into Parsemaxxing, a chat or a ticket.** The acknowledgement is tied to the KEK in use: after `rotate-kek` the checklist asks again.
+
+API keys and tokens you type are write-only: after **Save** they go into the vault and the page shows only "Set" and when it was last changed.
+
+## Where settings live
+
+| Page | Holds | Who changes it |
+| --- | --- | --- |
+| Settings > General | Every settings group from the engine (run limits, ingest caps, backup recipient, sign-in and session times, the default theme), each with its source: default, set here, or managed by an environment variable (read-only, with the variable's name) | Admins; the sign-in group also asks for your password |
+| Settings > LLM provider | Base URL, model, API key, Test | Admins |
+| Settings > Sandbox Splunk | Host, port, search and deploy tokens, Test; an environment setting for `lab`, not a platform one | Admins |
+| Settings > Authentication | LDAP ([LDAP](#ldap)) | Admins |
+| Settings > Users, API tokens, Audit log | Accounts, tokens, the audit trail | Admins (viewers read the audit log) |
+| Settings > Security health | Checks: KEK file and vault, MFA for admins, local break-glass admins, ledger and audit chains, backup age, TLS, expiring tokens, placeholder values, debug logging; **Verify integrity now** | Admins only (viewers cannot open it) |
+| Settings > Settings history | Every change, newest first; secret changes show as "value not shown" | Read by everyone; viewers do not see sign-in, LDAP or vault rows |
+| Settings > About | Version, commit, applied migrations, licence, supported Splunk versions | Read by everyone |
+
+Each section is saved on its own. If someone else saved the same section after you opened it, Save is refused and offers **Reload**. Viewers see every value with Save shown as "Admin only".
+
+**Export and import** (Settings > General): export downloads the non-secret settings as JSON. Import first shows every change as a row and applies nothing until **Apply changes**; the apply is refused if the settings changed since you reviewed them. Secrets, the LLM base URL and the Splunk host and port are never changed by an import.
+
+**Theme.** Choose light, dark, system or the platform default in the user menu (top right). The choice is a cookie in your browser only; the platform default is `ui.default_theme` on General.
+
+**Idle sign-out.** After 30 minutes without activity (`auth.idle_timeout_minutes`) you are signed out. Two minutes before, a banner says so with **Stay signed in**. Background refreshes do not count as activity, so an open tab still times out. The 12-hour absolute limit cannot be extended.
 
 ## API token for the CLI
 
@@ -340,7 +382,7 @@ Nothing else changes, and sample logs never leave your network. Put the key in `
 
 ## Settings and secrets
 
-The engine reads its runtime settings (LLM endpoint and model, Splunk host and port, test index, budgets, ingest caps, backup recipient) from the settings store in PostgreSQL, and its secrets (the LLM key, the Splunk search and deploy tokens) from the vault, encrypted with AES-256-GCM under the KEK. Settings are read when a process starts: a change applies after a restart. There is no settings screen yet (Phase 15, **planned**); today the store is filled once from your v1-style `.env`:
+The engine reads its runtime settings (LLM endpoint and model, Splunk host and port, test index, budgets, ingest caps, backup recipient) from the settings store in PostgreSQL, and its secrets (the LLM key, the Splunk search and deploy tokens) from the vault, encrypted with AES-256-GCM under the KEK. Settings are read when a process starts: a change applies after a restart (the Test buttons read the saved values at once). Admins change them in the web UI under **Settings** ([Where settings live](#where-settings-live)). An existing v1-style `.env` can be imported once from the command line:
 
 ```bash
 docker compose --profile cli up -d postgres-cli     # PostgreSQL on 127.0.0.1 for the host CLI
@@ -354,7 +396,7 @@ sudo PARSEMAXXING_KEK_FILE=secrets/pmx_kek .venv/bin/parsemaxxing settings impor
 
 To keep the LLM key only in the vault, remove `LLM_API_KEY` from `.env` (or leave it empty) after the import; `make up` then warns and goes on, and runs fail if the vault has no key either. A value in `.env` sits in the engine container's environment, where `docker inspect` and `/proc` can show it.
 
-A setup wizard that lists the removable `.env` keys is **planned** (Phase 15). `SPLUNK_DRIFT_TOKEN` is no longer read by the engine; the drift pipeline (Phase 22) will use it.
+Listing the removable `.env` keys in the web UI is **planned** (it needs an engine API). `SPLUNK_DRIFT_TOKEN` is no longer read by the engine; the drift pipeline (Phase 22) will use it.
 
 **Ledger check.** Every ledger row is chained to the one before by SHA-256. With the `cli` profile up:
 
@@ -392,6 +434,8 @@ make up
 `make restore` prints the recorded head; after `make up`, check the restored ledger with `.venv/bin/parsemaxxing ledger verify --expect-head <id>:<hash>` (`cli` profile up). On a fresh database volume, run `docker compose run --rm migrate` first, so the app role exists. `make restore-test` runs the whole round trip in a separate compose project and leaves your stack alone; CI runs it on every pull request.
 
 `parsemaxxing restore <file> --identity <key> --target-dsn <dsn> --yes` does the same from the host CLI and then verifies the restored ledger against the recorded head.
+
+`make up` and `make backup` also keep `backups/index/`: one empty file per backup, named like the backup, which the engine reads (read-only) to show the backup age in Security health. It holds no data. To keep backups elsewhere, set `PMX_BACKUP_DIR=/path` in `.env` (a value exported in your shell wins); `make up`, `make backup` and the engine's index mount all read it.
 
 What a backup does not hold: the KEK ([back it up separately](#back-up-the-kek)) and the add-on package store (**planned**, Phase 17b). **Do not keep backups longer than 30 days**; both backup commands delete their own backups (and `.sha256` files) older than 30 days in the backup folder after each new one.
 

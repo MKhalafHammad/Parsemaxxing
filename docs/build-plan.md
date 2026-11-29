@@ -25,7 +25,7 @@ Updated at the end of every phase.
 | 12 | Hardened runtime, settings store and vault | — | Built, in review (deferred items listed in the phase) | |
 | 13 | Authentication and RBAC | — | Built, in review (deferred items listed in the phase) | |
 | 14 | LDAP | — | Built, in review (deferred items listed in the phase) | |
-| 15 | App shell and UX architecture | — | Planned | |
+| 15 | App shell and UX architecture | — | Built, in review (deferred items listed in the phase) | |
 | 16 | LLM providers and per-agent models | — | Planned | |
 | 17 | Customers, environments and topology | — | Planned | |
 | 17b | Add-on version control | — | Planned | |
@@ -815,7 +815,7 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 | Supply chain: images by digest (test), `engine/requirements.lock` with `--require-hashes`, `npm audit signatures`, CycloneDX SBOM (Syft) and Trivy scan in CI | Built. The `pgvector/pgvector` image switch moves to Phase 20 (the collation change needs a REINDEX plan); the CIM package checksum stays with Phase 17c |
 | Settings service: groups, versions, history, snapshots by hash, environment overrides read-only, export and import with a diff | Built. Settings are read at process start; wiring a snapshot into each job (the snapshot function exists) is deferred |
 | Vault: AES-256-GCM envelope encryption, AAD binding, KEK file (`make secrets`, also run by `make setup` and `make up`), `rotate-kek`, redaction in `repr` | Built. Relay SSH key generation and expiry tracking come later (Phases 18, 17) |
-| Bootstrap slim-down and `parsemaxxing settings import-env` | Built. The wizard listing removable `.env` keys is Phase 15 |
+| Bootstrap slim-down and `parsemaxxing settings import-env` | Built. The wizard listing removable `.env` keys was not built in Phase 15 (needs an engine API) |
 | Ledger hash chain and `parsemaxxing ledger verify` | Built. No external anchor yet (threat model R20) |
 | Backups: `parsemaxxing backup` / `restore`, `make backup` / `restore`, `restore-test` in CI | Built for the database. The package store joins backups in Phase 17b |
 | Error envelope with request id and security headers | Built |
@@ -875,12 +875,12 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 | Deliverable | Status |
 | --- | --- |
 | Local users, Argon2id, common-password list, lockout | Built. The list is the project's own, 672 entries (smaller than a published top-10k list). 5 failures per user name, 20 per IP, 60 s doubling to 900 s |
-| TOTP MFA, recovery codes, "require MFA for admins" | Built: on by default, replay guard, 10 single-use codes. No QR code at enrolment (Phase 15); Reset MFA from the UI deferred (Phase 15; `parsemaxxing admin reset` today) |
-| Sessions and cookie | Built: `__Host-pmx_session`, idle 30 min and absolute 12 h as settings, rotation, revocation, sign out everywhere. The idle-timeout warning banner is deferred and must ship with the Phase 15 shell (WCAG 2.2.1) |
+| TOTP MFA, recovery codes, "require MFA for admins" | Built: on by default, replay guard, 10 single-use codes. No QR code at enrolment (still open after Phase 15); Reset MFA from the UI built in Phase 15 |
+| Sessions and cookie | Built: `__Host-pmx_session`, idle 30 min and absolute 12 h as settings, rotation, revocation, sign out everywhere. The idle-timeout warning banner shipped with the Phase 15 shell (WCAG 2.2.1) |
 | `Origin` check | Built against the `WEB_ORIGINS` list, plus `X-Parsemaxxing: 1` |
 | API tokens, CLI through the API, break-glass | Built: `pmxt_`, hashed, 1 to 90 days, role at most the creator's, effective role the lower of token and owner, revoked on password change, role change, disable and admin reset. `run`, `update`, `approve`, `reject`, `promote`, `rollback` and `kill` use the API, so `run`, `update` and `promote` need `serve` running. New admin route `POST /tas/{app}/rollback` (sandbox only; production needs Phase 18's approval rule) |
 | Setup token | Built: one token across engine workers; `make setup-token` issues a new one |
-| Route policy, `auth_events`, audit log screen | Built: checked at startup and in tests; `auth_events` hash-chained and checked by `ledger verify`; the audit log is readable by viewers (7.3) and shows sign-in IPs (owner decision to confirm, threat model R24). Unlock route deferred (Phase 15) |
+| Route policy, `auth_events`, audit log screen | Built: checked at startup and in tests; `auth_events` hash-chained and checked by `ledger verify`; the audit log is readable by viewers (7.3) and shows sign-in IPs (owner decision to confirm, threat model R24). Unlock route built in Phase 15 |
 | `jobs.created_by` | Built |
 | Screens | Built: sign in, MFA, recovery code, setup, MFA enrolment, account security, API tokens, users, audit log, `<AdminOnly>`. UX review must-fixes (Turn off MFA hidden while MFA is required, "Sign in as someone else" on the MFA, recovery and enrolment steps, times with a named zone) are in the working tree; the kill-switch control is Phase 16 |
 | Trusted proxy | Built: the engine trusts `X-Forwarded-For` only from the web container; the web container forwards it only when the `https` proxy's `X-Pmx-Hop` secret matches |
@@ -979,6 +979,20 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 
 **Goal:** a real platform UI: shell, navigation, setup wizard and the settings screens, with the v1 screens rehomed (7.13).
 **Owners:** `ux` (specs and walkthrough), `frontend`.
+
+### Status (Nov 29, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| App shell: sidebar, top bar, environment switcher, global search, user menu, "Needs you" | Built: sidebar (drawer below 1024 px, planned sections listed but not links), environment switcher (one sandbox, `lab`, in the URL), search over runs and add-ons (`Ctrl K` / `Cmd K` only, at most 50 results), "Needs you" bell shared with Overview, user menu with theme and sign out. No customer switcher (no customers before Phase 17) |
+| Idle-timeout warning (WCAG 2.2.1, from Phase 13) | Built: a banner 2 minutes before the idle end with "Stay signed in" (`POST /auth/session/extend`), sticky so it stays in view; polls (`X-Pmx-Background: 1`), `GET /auth/me` and the open run stream are not activity. The banner uses the browser clock (a clock offset from the server is a follow-up) |
+| Settings screens | Built: General (every group from its schema, source badges, environment-managed values read-only), LLM provider, Sandbox Splunk, Users (Locked, Unlock, Reset MFA), Security health, Settings history, About; export and import (plan, review, apply bound to the plan hash). Secret fields are write-only into the vault. General lacks the public URL, allowed origins and the removable `.env` keys (needs an engine API). No LLM presets (Phase 16). Audit log and API tokens rehomed without filters or CSV export (API tokens has a "Mine" filter; the rest in Phase 17). Security health is admin-only (owner decision whether viewers may read it) |
+| First-run setup wizard | Built: setup token, first admin and MFA (public pages), then `/setup/continue`: LLM provider (test), sandbox Splunk (test), KEK backup acknowledgement, production environment shown as planned (Phase 17); a checklist on Overview until done; resumable. No QR code at MFA enrolment yet |
+| `<AdminOnly>`, light and dark themes | Built: viewers see admin actions disabled with "Admin only"; themes from tokens, chosen in the user menu (a cookie, nothing in local storage), platform default in the `ui` settings group |
+| v1 screens rehomed | Built: runs board at `/runs`, run workspace, profile review, approval report and TA registry inside the shell |
+| Engine routes | Built: `api/settings_api.py` (groups, values, `PUT` per group with `expected_version`, history, export, import plan and apply, LLM and Splunk tests) and `api/shell.py` (`/setup/status`, KEK backup acknowledgement, `/security/health` and verify, `/about`, `/needs-you`, `/search`); admin Reset MFA and Unlock; migration 009 |
+| MFA QR code at enrolment | Deferred (follow-up): no QR library is in the tree and none was added; the key is shown in groups of 4 with Copy |
+| Owner walkthrough on a clean install | Not done yet. The `ux` walkthrough against the mocked engine is in `docs/ux/reviews/15.md` |
 
 ### Deliverables
 - App shell: sidebar, top bar with the customer → environment context switcher, global search, user menu, "Needs you" notifications.

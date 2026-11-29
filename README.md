@@ -108,10 +108,10 @@ Built is what the code does today; the full list is in [docs/features.md](docs/f
 | Web UI: live run workspace, raw vs parsed, approval bound to the package's SHA-256, TA registry | **Built** |
 | Parser updates: find what broke with no model call, patch only that, keep every version for rollback | **Built** |
 | One-command setup (`make up`) that starts and prepares its own Splunk | **Built** |
-| Hardened Docker runtime, settings service, encrypted secrets vault, ledger hash chain, encrypted database backups | **Built** (Phase 12, in review); settings screens planned (Phase 15) |
+| Hardened Docker runtime, settings service, encrypted secrets vault, ledger hash chain, encrypted database backups | **Built** (Phase 12, in review); settings screens built in Phase 15 (in review) |
 | Sign-in with `viewer` and `admin` roles, TOTP MFA, API tokens, audit log; CLI changes through the API | **Built** (Phase 13, in review) |
 | LDAP sign-in: LDAPS or StartTLS, directory groups mapped to `viewer` or `admin`, local break-glass admins | **Built** (Phase 14, in review); AD nested groups tested against a mock only |
-| App shell with navigation and a setup wizard | Planned (Phase 15) |
+| App shell with navigation, search, "Needs you", a first-run setup wizard, settings screens and light and dark themes | **Built** (Phase 15, in review); customer switcher planned (Phase 17) |
 | Any LLM provider and model, chosen per agent | Planned (Phase 16) |
 | Customers, environments and topology detection | Planned (Phase 17) |
 | Add-on version control: view, download, compare and revert any version | Planned (Phase 17b) |

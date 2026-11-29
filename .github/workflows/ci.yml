@@ -70,7 +70,10 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the engine and web images
-        run: docker compose --env-file .env.example build engine web
+        run: |
+          PARSEMAXXING_GIT_COMMIT=$(git rev-parse --short HEAD)
+          export PARSEMAXXING_GIT_COMMIT
+          docker compose --env-file .env.example build engine web
       - run: scripts/image_check.sh sbom
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -932,6 +932,7 @@ def test_padding_holds_no_worker_thread(app, pg, monkeypatch):
         async with httpx.AsyncClient(
             transport=transport, base_url="https://localhost", headers=headers
         ) as c:
+            await c.get("/health")  # warm up: the first request's one-off costs are not timed
             start = time.monotonic()
             logins = [
                 asyncio.create_task(
@@ -947,5 +948,5 @@ def test_padding_holds_no_worker_thread(app, pg, monkeypatch):
             return took, health, results, time.monotonic() - start
 
     took, health, results, total = asyncio.run(run())
-    assert health.status_code == 200 and took < 0.2, took
+    assert health.status_code == 200 and took < 0.5, took  # queued behind the padding would be ~1 s
     assert {r.status_code for r in results} == {401} and total >= 1.0

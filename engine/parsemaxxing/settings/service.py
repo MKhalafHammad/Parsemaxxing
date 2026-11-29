@@ -107,16 +107,31 @@ class SettingsService:
         return dict(row["value"]), int(row["version"])
 
     def history(
-        self, scope: Scope | None = None, group: str | None = None, limit: int = 100
+        self,
+        scope: Scope | None = None,
+        group: str | None = None,
+        limit: int = 100,
+        before: int | None = None,
+        exclude: tuple[str, ...] = (),
     ) -> list[dict]:
-        """Newest first; filtered to one scope and/or group when given."""
+        """Newest first; filtered to one scope and/or group when given; `before`: ids below it
+        (the next page); `exclude`: groups left out."""
         env, client = (scope.environment, scope.client) if scope else (None, None)
         return self.conn.execute(
             "SELECT id, at, actor, environment, client, grp, field, action, old_value, new_value,"
             " redacted FROM settings_history"
             " WHERE (%(env)s::text IS NULL OR (environment = %(env)s AND client = %(client)s))"
-            " AND (%(grp)s::text IS NULL OR grp = %(grp)s) ORDER BY id DESC LIMIT %(limit)s",
-            {"env": env, "client": client, "grp": group, "limit": min(max(limit, 1), 1000)},
+            " AND (%(grp)s::text IS NULL OR grp = %(grp)s)"
+            " AND (%(before)s::bigint IS NULL OR id < %(before)s)"
+            " AND NOT (grp = ANY(%(exclude)s)) ORDER BY id DESC LIMIT %(limit)s",
+            {
+                "exclude": list(exclude),
+                "env": env,
+                "client": client,
+                "grp": group,
+                "before": before,
+                "limit": min(max(limit, 1), 1000),
+            },
         ).fetchall()
 
     # --- writes --------------------------------------------------------------------------
@@ -130,13 +145,17 @@ class SettingsService:
         *,
         unset: tuple[str, ...] = (),
         expected_version: int | None = None,
+        rotated: tuple[str, ...] = (),
     ) -> int:
-        """Set fields at `scope` and reset `unset` ones to inherited. Returns the new version."""
+        """Set fields at `scope` and reset `unset` ones to inherited. Returns the new version.
+        `rotated`: secret fields whose vault value was replaced under the same id; they count
+        as a change (new version, a redacted history row), so concurrent rotations conflict."""
         with self.conn.transaction():
             old, version, new = self._prepare(group, scope, values, unset)
             if expected_version is not None and expected_version != version:
                 raise ConflictError(f"group {group.GROUP} changed (version {version})")
-            if new == old:
+            rotated = tuple(n for n in rotated if old.get(n, _MISSING) == new.get(n, _MISSING))
+            if new == old and not rotated:
                 return version
             if version == 0:
                 cur = self.conn.execute(
@@ -188,6 +207,12 @@ class SettingsService:
                         None if redacted or name not in new else Jsonb(new[name]),
                         redacted,
                     ),
+                )
+            for name in rotated:
+                self.conn.execute(
+                    "INSERT INTO settings_history (actor, environment, client, grp, field,"
+                    " action, redacted) VALUES (%s, %s, %s, %s, %s, 'secret_changed', true)",
+                    (actor, scope.environment, scope.client, group.GROUP, name),
                 )
             return version + 1
 

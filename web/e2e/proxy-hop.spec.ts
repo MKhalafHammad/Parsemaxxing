@@ -43,3 +43,17 @@ test("with the right hop secret the last X-Forwarded-For hop is forwarded, the s
   expect(h["x-forwarded-for"]).toBe("203.0.113.7");
   expect(h["x-pmx-hop"]).toBeUndefined();
 });
+
+test("X-Pmx-Background passes only on a GET and only as exactly 1", async ({ request }) => {
+  expect((await forwarded(request, { "X-Pmx-Background": "1" }))["x-pmx-background"]).toBe("1");
+  for (const v of ["0", "true", "1, 1", " 1x"]) {
+    expect((await forwarded(request, { "X-Pmx-Background": v }))["x-pmx-background"], v).toBeUndefined();
+  }
+  seen = {};
+  const post = await request.post("http://localhost:3101/api/engine/auth/session/extend", {
+    headers: { Origin: "http://localhost:3101", "X-Parsemaxxing": "1", "X-Pmx-Background": "1" },
+    data: {},
+  });
+  expect(post.status()).toBe(200);
+  expect(seen["x-pmx-background"]).toBeUndefined(); // a state change is always activity
+});

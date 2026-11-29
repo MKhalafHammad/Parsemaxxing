@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { DIFF_MARKERS, expect, LEDGER, ldapCert, ldapView, mockRun, run, signedInAs, test, user, XSS } from "./fixtures";
+import { mockShell, VIEWS } from "./shell-fixtures";
 
 function watchDialogs(page: Page): string[] {
   const dialogs: string[] = [];
@@ -47,7 +48,7 @@ test("the board and profile review render log-derived text as text", async ({ pa
   const dialogs = watchDialogs(page);
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [{ ...run("profile_review"), source_key: XSS }] }));
   await page.route("**/api/engine/runs/e2e00001/events*", (r) => r.fulfill({ json: [] }));
-  await page.goto("/");
+  await page.goto("/runs");
   await expect(page.getByRole("table", { name: "Jobs" })).toContainText("<script>alert(1)</script>");
   await expect(page.getByRole("region", { name: "Needs you" })).toContainText(XSS);
 
@@ -207,7 +208,7 @@ test("account, users, tokens and audit strings render as text", async ({ page })
   );
 
   await page.goto("/me/security");
-  await expect(page.getByRole("navigation", { name: "Main" })).toContainText(XSS);
+  await expect(page.getByRole("banner")).toContainText(XSS); // the user menu
   await expect(page.getByRole("table", { name: "Active sessions" })).toContainText(XSS);
   await nothingInjected(page, dialogs);
   await page.goto("/settings/users");
@@ -281,4 +282,70 @@ test("sign-in and MFA errors from the engine render as text", async ({ page }) =
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.locator("#token-error")).toContainText(XSS);
   await nothingInjected(page, dialogs);
+});
+
+test("shell and settings strings from the engine render as text", async ({ page }) => {
+  const dialogs = watchDialogs(page);
+  await mockShell(page, {
+    needs: {
+      items: [
+        { kind: "profile_review", job: "e2e00001", status: "profile_review", file_name: XSS, at: XSS, actionable: true },
+        { kind: "run_failed", job: "e2e00003", status: XSS, file_name: XSS, at: null, actionable: false },
+        { kind: "token_expiring", token_id: "t1", name: XSS, expires_at: XSS, days_left: 2, actionable: true },
+        { kind: XSS, actionable: true },
+      ],
+      count: 4,
+    },
+    setup: { complete: false, items: [{ id: "llm_tested", done: false, blocked: true, optional: false, planned: false, reason: XSS, last_test_at: XSS }, { id: XSS, done: false, blocked: false, optional: false, planned: false, reason: XSS }] },
+  });
+  await page.route("**/api/engine/search*", (r) =>
+    r.fulfill({ json: { results: [{ kind: "run", job: "e2e00001", status: XSS, file_name: XSS, sourcetype: XSS, at: XSS }, { kind: "addon", app: XSS, sourcetype: XSS, version: XSS }], truncated: false } }),
+  );
+  await page.route("**/api/engine/security/health", (r) => r.fulfill({ json: { status: "warn", checks: [{ id: XSS, status: "warn", detail: `${XSS} \`${XSS}\``, fix: `Run \`${XSS}\`.`, checked_at: XSS }] } }));
+  await page.route("**/api/engine/about", (r) => r.fulfill({ json: { version: XSS, commit: XSS, migrations: { applied: [XSS], pending: [XSS] }, licence: XSS, third_party_notices: XSS, splunk_supported: XSS } }));
+  await page.route("**/api/engine/settings/history*", (r) =>
+    r.fulfill({ json: [{ id: 1, at: XSS, actor: XSS, environment: XSS, client: "", group: XSS, field: XSS, action: XSS, old: XSS, new: { x: XSS }, redacted: false }] }),
+  );
+  await page.route(/\/api\/engine\/settings\/run$/, (r) =>
+    r.fulfill({ json: { ...VIEWS.run, fields: { max_attempts: { source: "environment variable", read_only: true, secret: false, set_here: false, settable_here: true, value: XSS }, daily_token_budget: { source: XSS, read_only: false, secret: false, set_here: false, settable_here: true, value: 5 } } } }),
+  );
+  await page.route(/\/api\/engine\/settings\/ui$/, (r) => r.fulfill({ status: 422, json: { error: { code: "e", message: XSS, request_id: XSS } } }));
+  await page.route("**/api/engine/settings/llm/test", (r) => r.fulfill({ json: { ok: false, reason: XSS, message: XSS, latency_ms: 1, tokens: null, model: XSS } }));
+  await page.route("**/api/engine/settings/splunk/test", (r) =>
+    r.fulfill({ json: { ok: false, tokens: { search: { ok: false, reason: XSS, message: XSS, latency_ms: 1 }, deploy: { ok: true, reason: null, message: XSS, latency_ms: 1 } }, version: XSS, version_supported: false, cim_installed: null, tls_verify: false, host: XSS, port: 1 } }),
+  );
+  await page.route("**/api/engine/settings/import/plan", (r) => r.fulfill({ json: { changes: [{ group: XSS, field: XSS, old: XSS, new: { v: XSS } }], plan: XSS } }));
+
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "Needs you (4)" })).toContainText(XSS);
+  await expect(page.getByRole("list", { name: "Setup checklist" })).toContainText(XSS);
+  await page.getByRole("button", { name: "Needs you, 4 items" }).click();
+  await expect(page.getByRole("banner")).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  await page.getByRole("combobox", { name: "Search runs and add-ons" }).fill("x");
+  await expect(page.getByRole("listbox", { name: "Search results" })).toContainText(XSS);
+  await page.goto("/search?q=x");
+  await expect(page.getByRole("main")).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  await page.goto("/settings/security-health");
+  await expect(page.getByRole("list", { name: "Checks" })).toContainText(XSS);
+  await page.goto("/settings/about");
+  await expect(page.getByRole("main")).toContainText(XSS);
+  await page.goto("/settings/history");
+  await expect(page.getByRole("table", { name: "Settings history" })).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  await page.goto("/settings/general");
+  await expect(page.getByRole("form", { name: "Runs settings" })).toContainText(XSS);
+  await expect(page.getByRole("main").getByRole("alert").first()).toContainText(XSS);
+  await page.getByLabel("Settings file to import").setInputFiles({ name: "s.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+  await expect(page.getByRole("table", { name: "Import changes" })).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  await page.goto("/settings/llm");
+  await page.getByRole("button", { name: "Test" }).click();
+  await expect(page.getByRole("group", { name: "LLM test result" })).toContainText(XSS);
+  await page.goto("/settings/sandbox");
+  await page.getByRole("button", { name: "Test" }).click();
+  await expect(page.getByRole("group", { name: "Sandbox test result" })).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  expect(await page.locator("header script, header img, nav script, nav img").count()).toBe(0);
 });

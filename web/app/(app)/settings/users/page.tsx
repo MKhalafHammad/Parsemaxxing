@@ -1,6 +1,6 @@
 "use client";
 
-import { Circle, CircleCheck, CircleX, Plus } from "lucide-react";
+import { Circle, CircleCheck, CircleX, Lock, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { Field, FormError, formValues, PasswordField } from "@/components/auth/fields";
@@ -14,8 +14,25 @@ import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { api, postJson, type User } from "@/lib/api";
 import { when } from "@/lib/utils";
 
-type Action = { kind: "role" | "disable" | "enable" | "signout"; user: User };
+type Action = { kind: "role" | "disable" | "enable" | "signout" | "mfa" | "unlock"; user: User };
 const SELECT = "h-9 rounded-md border border-line-strong bg-surface-solid px-2 text-sm";
+const TITLE: Record<Action["kind"], (n: string) => string> = {
+  role: (n) => `Change the role of ${n}?`,
+  disable: (n) => `Disable ${n}?`,
+  enable: (n) => `Enable ${n}?`,
+  signout: (n) => `Sign ${n} out everywhere?`,
+  mfa: (n) => `Reset MFA for ${n}?`,
+  unlock: (n) => `Unlock ${n}?`,
+};
+const CONFIRM: Record<Action["kind"], string> = { role: "Change role", disable: "Disable user", enable: "Enable user", signout: "Sign out everywhere", mfa: "Reset MFA", unlock: "Unlock user" };
+const BODY: Record<Action["kind"], string> = {
+  role: "Signs them out everywhere.",
+  disable: "Signs them out everywhere. Their approvals and history stay.",
+  enable: "They can sign in again.",
+  signout: "Signs them out everywhere.",
+  mfa: "Removes their authenticator and recovery codes and signs them out everywhere. Their API tokens keep working. If their role needs MFA, they set it up again at their next sign-in.",
+  unlock: "Clears the lockout from failed sign-ins for this account, so they can try again at once. Lockouts by client IP stay.",
+};
 const roleWord = (r: string) => (r === "admin" ? "Admin" : "Viewer");
 
 export default function UsersPage() {
@@ -156,6 +173,10 @@ export default function UsersPage() {
                       <Badge variant="bad">
                         <CircleX aria-hidden className="h-3.5 w-3.5" /> Disabled
                       </Badge>
+                    ) : u.locked ? (
+                      <Badge variant="waiting">
+                        <Lock aria-hidden className="h-3.5 w-3.5" /> Locked
+                      </Badge>
                     ) : (
                       <Badge variant="good">
                         <CircleCheck aria-hidden className="h-3.5 w-3.5" /> Active
@@ -179,6 +200,26 @@ export default function UsersPage() {
                           Change role… <span className="sr-only">{u.username}</span>
                         </Button>
                       )}
+                      {u.locked && (
+                        <Button size="sm" variant="outline" onClick={() => act("unlock", u)}>
+                          Unlock… <span className="sr-only">{u.username}</span>
+                        </Button>
+                      )}
+                      {u.mfa &&
+                        (u.id === me?.user.id ? (
+                          <span className="inline-flex flex-wrap items-center gap-2">
+                            <Button size="sm" variant="outline" aria-disabled aria-describedby="own-mfa" className="cursor-not-allowed opacity-50">
+                              Reset MFA… <span className="sr-only">{u.username}</span>
+                            </Button>
+                            <span id="own-mfa" className="text-[13px] text-muted">
+                              Change your own MFA in Account security.
+                            </span>
+                          </span>
+                        ) : (
+                          <Button size="sm" variant="outline" onClick={() => act("mfa", u)}>
+                            Reset MFA… <span className="sr-only">{u.username}</span>
+                          </Button>
+                        ))}
                       <Button size="sm" variant="outline" onClick={() => act("signout", u)}>
                         Sign out everywhere… <span className="sr-only">{u.username}</span>
                       </Button>
@@ -236,15 +277,17 @@ export default function UsersPage() {
         open={action !== null}
         onClose={() => setAction(null)}
         title={
-          action?.kind === "role" ? `Change the role of ${name}?` : action?.kind === "disable" ? `Disable ${name}?` : action?.kind === "enable" ? `Enable ${name}?` : `Sign ${name} out everywhere?`
+          action ? TITLE[action.kind](name) : ""
         }
-        confirm={action?.kind === "role" ? "Change role" : action?.kind === "disable" ? "Disable user" : action?.kind === "enable" ? "Enable user" : "Sign out everywhere"}
-        destructive={action?.kind === "disable"}
+        confirm={action ? CONFIRM[action.kind] : ""}
+        destructive={action?.kind === "disable" || action?.kind === "mfa"}
         disabled={action?.kind === "role" && newRole === action.user.role}
         onConfirm={async (f) => {
           const a = action!;
-          const path = { role: "role", disable: "disable", enable: "enable", signout: "sessions/revoke" }[a.kind];
+          const path = { role: "role", disable: "disable", enable: "enable", signout: "sessions/revoke", mfa: "mfa/reset", unlock: "unlock" }[a.kind];
           await postJson(`/auth/users/${a.user.id}/${path}`, a.kind === "role" ? { role: f.get("role") } : {});
+          if (a.kind === "mfa") setMessage(`Reset MFA for ${a.user.username}. They set it up again at their next sign-in.`);
+          if (a.kind === "unlock") setMessage(`Unlocked ${a.user.username}. They can sign in again now.`);
           load();
         }}
       >
@@ -258,7 +301,7 @@ export default function UsersPage() {
           </div>
         )}
         <p className="text-sm">
-          {action?.kind === "enable" ? "They can sign in again." : action?.kind === "disable" ? "Signs them out everywhere. Their approvals and history stay." : "Signs them out everywhere."}
+          {action ? BODY[action.kind] : ""}
         </p>
       </Confirm>
     </div>

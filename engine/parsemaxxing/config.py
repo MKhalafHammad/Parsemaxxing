@@ -36,6 +36,7 @@ ENV_KEYS = (
     # bootstrap keys
     "PARSEMAXXING_PACKAGES_DIR",
     "PARSEMAXXING_RUNS_DIR",
+    "PARSEMAXXING_BACKUPS_DIR",
     "PARSEMAXXING_KEK_FILE",
     "PARSEMAXXING_LOG_LEVEL",
     "PARSEMAXXING_BACKUP_RECIPIENT",
@@ -201,6 +202,21 @@ def api_token(token_file: Path | None = None) -> str:
 def runs_dir() -> Path:
     """The engine's data volume (runs, uploads, the setup token)."""
     return Path(os.environ.get("PARSEMAXXING_RUNS_DIR") or REPO / ".runs")
+
+
+def backups_dir() -> Path:
+    """Where `parsemaxxing backup` writes by default, and where Security health looks for the
+    newest backup (the engine container sees it only when it is mounted)."""
+    return Path(os.environ.get("PARSEMAXXING_BACKUPS_DIR") or REPO / "backups")
+
+
+COMMIT = re.compile(r"[0-9a-f]{7,40}")
+
+
+def build_commit() -> str:
+    """The git commit baked in at image build (`PARSEMAXXING_GIT_COMMIT`), else "unknown"."""
+    value = os.environ.get("PARSEMAXXING_GIT_COMMIT", "").strip().lower()
+    return value if COMMIT.fullmatch(value) else "unknown"
 
 
 def secret_env(name: str) -> str:
