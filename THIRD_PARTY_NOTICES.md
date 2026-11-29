@@ -36,7 +36,7 @@ The common-password list in `engine/parsemaxxing/auth/common_passwords.txt` is n
 
 ## Container images
 
-The Docker images are built on `python:3.12-slim` and `node:24-slim`, pinned by digest. Their packages keep their own licences. The engine image adds two Debian packages for encrypted backups: `age` (BSD-3-Clause) and `postgresql-client-17` (PostgreSQL Licence). The database runs the unmodified `postgres:17.11-alpine` image (PostgreSQL Licence). The optional `https` profile runs the unmodified `caddy` image (Apache-2.0). The Splunk Enterprise image (`splunk/splunk`) and the Splunk CIM add-on are not part of this repository; you accept Splunk's licence when you set the terms in `.env`.
+The Docker images are built on `python:3.12-slim` and `node:24-trixie-slim`, pinned by digest. Their packages keep their own licences. The engine image adds two Debian packages for encrypted backups: `age` (BSD-3-Clause) and `postgresql-client-17` (PostgreSQL Licence). The database runs the unmodified `postgres:17.11-alpine` image (PostgreSQL Licence). The optional `https` profile runs the unmodified `caddy` image (Apache-2.0). The Splunk Enterprise image (`splunk/splunk`) and the Splunk CIM add-on are not part of this repository; you accept Splunk's licence when you set the terms in `.env`.
 
 ## Build and CI tools (not shipped)
 
