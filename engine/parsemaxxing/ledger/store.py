@@ -264,8 +264,8 @@ class Store:
 
     def jobs(self, limit: int = 100) -> list[dict]:
         return self.conn.execute(
-            "SELECT id, status, source_key, form, tokens, created_at, updated_at FROM jobs"
-            " ORDER BY created_at DESC LIMIT %s",
+            "SELECT id, status, source_key, form, tokens, cost_usd, created_at, updated_at"
+            " FROM jobs ORDER BY created_at DESC LIMIT %s",
             (limit,),
         ).fetchall()
 
@@ -295,6 +295,41 @@ class Store:
                 " ON CONFLICT (day) DO UPDATE SET tokens = usage.tokens + EXCLUDED.tokens",
                 (datetime.now(UTC).date(), n),
             )
+
+    def add_cost(self, job: str, usd: float) -> None:
+        """A model call's cost (USD), on the job and on the day across every provider."""
+        if usd <= 0:
+            return
+        with self.conn.transaction():
+            self.conn.execute("UPDATE jobs SET cost_usd = cost_usd + %s WHERE id = %s", (usd, job))
+            self.conn.execute(
+                "INSERT INTO usage (day, cost_usd) VALUES (%s, %s)"
+                " ON CONFLICT (day) DO UPDATE SET cost_usd = usage.cost_usd + EXCLUDED.cost_usd",
+                (datetime.now(UTC).date(), usd),
+            )
+
+    def add_day_usage(self, tokens: int, usd: float) -> None:
+        """Model use outside any job (a provider test): the day's budgets only."""
+        self.conn.execute(
+            "INSERT INTO usage (day, tokens, cost_usd) VALUES (%s, %s, %s)"
+            " ON CONFLICT (day) DO UPDATE SET tokens = usage.tokens + EXCLUDED.tokens,"
+            " cost_usd = usage.cost_usd + EXCLUDED.cost_usd",
+            (datetime.now(UTC).date(), tokens, usd),
+        )
+
+    def cost_today(self) -> float:
+        row = self.conn.execute(
+            "SELECT cost_usd FROM usage WHERE day = %s", (datetime.now(UTC).date(),)
+        ).fetchone()
+        return float(row["cost_usd"]) if row else 0.0
+
+    def budget_hits(self, days: int = 7) -> int:
+        """Runs stopped by a budget in the last `days` (ledger log events of kind budget)."""
+        return self.conn.execute(
+            "SELECT count(*) AS n FROM ledger WHERE event = 'log' AND data->>'kind' = 'budget'"
+            " AND at > now() - make_interval(days => %s)",
+            (days,),
+        ).fetchone()["n"]
 
     def tokens_today(self) -> int:
         row = self.conn.execute(
@@ -401,16 +436,45 @@ class Store:
             self.conn.execute("SELECT pg_advisory_unlock(hashtext(%s))", (f"ta:{app}",))
 
     @contextmanager
-    def llm_slot(self, slots: int) -> Iterator[None]:
-        """One of `slots` model-call slots across every worker process."""
+    def llm_slot(
+        self, slots: int, provider: str | None = None, concurrency: int = 1
+    ) -> Iterator[None]:
+        """One of `slots` model-call slots across every worker process and, with `provider`,
+        one of that provider's `concurrency` slots too. All or nothing: a caller waiting for
+        one pool holds no slot of the other."""
+        pools = [
+            [
+                ("SELECT pg_try_advisory_lock(%s) AS ok", k, "SELECT pg_advisory_unlock(%s)")
+                for k in range(LLM_SLOT_BASE, LLM_SLOT_BASE + slots)
+            ]
+        ]
+        if provider is not None:
+            pools.append(
+                [
+                    (
+                        "SELECT pg_try_advisory_lock(hashtext(%s)) AS ok",
+                        f"llm:{provider}:{k}",
+                        "SELECT pg_advisory_unlock(hashtext(%s))",
+                    )
+                    for k in range(concurrency)
+                ]
+            )
         while True:
-            for k in range(LLM_SLOT_BASE, LLM_SLOT_BASE + slots):
-                if self.conn.execute("SELECT pg_try_advisory_lock(%s) AS ok", (k,)).fetchone()[
-                    "ok"
-                ]:
-                    try:
-                        yield
-                    finally:
-                        self.conn.execute("SELECT pg_advisory_unlock(%s)", (k,))
-                    return
+            held = []
+            for pool in pools:
+                got = next(
+                    (s for s in pool if self.conn.execute(s[0], (s[1],)).fetchone()["ok"]), None
+                )
+                if got is None:
+                    break
+                held.append(got)
+            if len(held) == len(pools):
+                try:
+                    yield
+                finally:
+                    for _, key, unlock in held:
+                        self.conn.execute(unlock, (key,))
+                return
+            for _, key, unlock in held:
+                self.conn.execute(unlock, (key,))
             self.conn.execute("SELECT pg_sleep(0.5)")
