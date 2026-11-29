@@ -559,3 +559,22 @@ One entry per completed phase, appended at the end of the phase (see CLAUDE.md, 
 **Cut or deferred**
 - `ad_nested` is tested against a mock only (R27). `ldap3` is unmaintained since 2021 and `pyasn1` is pinned `<0.7` (R28; replace with `python-ldap` if `pyasn1` 0.7 lands or a CVE appears). Test connection can probe ports on the engine's network (admin-only, audited; R26).
 - Exposure beyond localhost is still refused by `make up` (R1). The owner's test against the lab directory is not done yet.
+
+## 2026-11-29 — Phase 15: App shell and UX architecture (in review)
+
+**Done**
+- Engine: `api/settings_api.py` (settings groups with schemas, values with their source, `PUT` per group with `expected_version`, history, export, import plan and apply bound to the plan hash, LLM and sandbox Splunk tests). Secret fields are write-only into the vault; the `auth` group needs the admin's password; changing the LLM base URL or the Splunk host and port needs the stored secrets again and is never done by an import. `api/shell.py` (`/setup/status` checklist with `unknown`, KEK backup acknowledgement tied to the KEK in use, `/security/health` and verify, `/about`, `/needs-you`, `/search`), migration 009, the `ui` settings group, admin Reset MFA and Unlock, `POST /auth/session/extend`.
+- Activity rules: `GET /auth/me`, GETs with `X-Pmx-Background: 1` and the open run stream do not count as session activity, so an open tab still reaches the idle timeout; failed sign-ins wait out their padding on the event loop after closing their database connection.
+- Web: app shell (sidebar, top bar, environment switcher, search with `Ctrl K` / `Cmd K` only, "Needs you" bell, user menu with theme, idle banner in the sticky header), Overview with the setup checklist, runs board at `/runs`, first-run wizard at `/setup/continue` (LLM provider, sandbox Splunk, KEK backup, production shown as planned), Settings: General, LLM provider, Sandbox Splunk, Users (Locked, Unlock, Reset MFA), Security health, Settings history, About, export and import; light and dark themes; the v1 run screens rehomed, `/tas` headed "Add-ons", API tokens with a "Mine" filter.
+- Devops: the engine image records its git commit (About); `scripts/backup_index.sh` keeps empty name markers in `backups/index`, mounted read-only into the engine for the backup age; the web image carries `THIRD_PARTY_NOTICES.md`.
+
+**Test results**
+- `make test` (pytest, engine and repo): 975 passed, 1 skipped, 23 deselected (the OpenLDAP tests). `make ldap-test`: 23 passed.
+- Playwright (mocked engine): 108 passed, including axe on 22 screens plus the open bell, menu and search as admin and viewer in light and dark, and the contrast of every text and status token pair in both themes.
+- `make lint` clean; `make security`: bandit no issues, semgrep clean, pip-audit and npm audit no known vulnerabilities, gitleaks over 128 commits no leaks.
+- `ux` review (`docs/ux/reviews/15.md`): three blocking items (idle banner out of view on a scrolled page, single-key shortcuts, run workspace sticky offset), all fixed. appsec web review: no High or Medium; three Lows (run stream reopen counted as activity, backup index ignored `PMX_BACKUP_DIR`, KEK step without the scrollback warning), all fixed.
+
+**Cut or deferred**
+- MFA QR code at enrolment (no QR library in the tree, none added), customer switcher (Phase 17), LLM presets (Phase 16), public URL, allowed origins and removable `.env` keys on General (needs an engine API), filters and CSV export on Audit log and API tokens beyond "Mine", a Profile page, the `ux` follow-ups listed in the review.
+- The idle banner uses the browser clock (R25 open for that part). Security health is admin-only (owner decision whether viewers may read it). The owner's walkthrough on a clean install is not done yet.
+- R25 closed except the browser clock; R23 and R21 updated; the Splunk Test as a port oracle accepted under R26. Exposure beyond localhost is still refused by `make up`.

@@ -31,6 +31,17 @@ A route with no policy and not in `policy.PUBLIC` makes `create_app` raise.
   read without echo, MFA cleared, account enabled and unlocked (login and MFA throttles), every
   session and API token revoked, audited.
 - API tokens are also revoked on a password change, a role change and disable.
+- Admin (session only): `POST /auth/users/{id}/mfa/reset` removes another user's MFA (local or
+  directory; not your own), ends their sessions (API tokens stay), audited `mfa_reset`; replayed
+  it is 409. `POST /auth/users/{id}/unlock` clears the account's lockouts (user name, MFA step,
+  directory identity; never a client-IP key), audited `user_unlock`. `GET /auth/users` adds
+  `locked`.
+- Session expiry (WCAG 2.2.1): `GET /auth/me` adds `idle_expires_at` and `absolute_expires_at`
+  (ISO 8601) and is **not** activity (`Peek`, `touch=False`), so polling it never keeps a
+  session alive. `POST /auth/session/extend` (full session, not a token) restarts the idle
+  timer; the absolute expiry never moves. Activity is every other authenticated request
+  (moving `last_seen_at` at most every 30 s), except a GET with `X-Pmx-Background: 1` (the
+  web UI's background polls) and the open event stream's 15 s re-checks.
 - `POST /auth/mfa/enrol` takes `{"password": "..."}` (required on a "full" session; a session in
   stage "enrol" may send no body). `GET /auth/me` returns `mfa_required` (admin and
   `require_mfa_admins` on).
@@ -81,8 +92,8 @@ the RFC 4515-escaped name; exactly one entry or fail; bind as that entry's DN; r
 highest role in `group_roles`; no mapped group, no access. Every failure is the same "Sign-in
 failed" with the same Argon2 work as a local one, is held until `auth.failure_min_seconds`
 (1 s) after it started (local and directory names, and each failure step, take the same time;
-`POST /auth/login` is async and waits out the padding on the event loop, so failed sign-ins
-hold no worker thread),
+`POST /auth/login` is async and waits out the padding on the event loop, after closing its
+own database connection, so failed sign-ins hold no worker thread and no connection),
 and counts towards lockout per typed name, per client IP and per directory identity (several
 typed names for one entry share its lockout; a locked identity is refused before the user
 bind). The reason (`not_found`, `ambiguous`, `bad_password`, `bind_refused:<result>`,

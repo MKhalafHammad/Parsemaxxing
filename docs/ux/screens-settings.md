@@ -60,6 +60,7 @@ Common to all Settings pages:
 - **Content:** configuration checks (TLS verify off anywhere, MFA not required, OpenAPI docs exposed, debug on, HTTPS profile off on a non-localhost URL), ledger integrity (last `ledger verify` result and time, "Verify now"), package store integrity (last check, failures listed with the version), KEK backup reminder, tokens and keys expiring, audit forwarding status.
 - Each row: result word and icon, why it matters (one line), how to fix (link).
 - **Acceptance:** with a fixture where an environment has TLS verify off, a Warning row names that environment and links to its Connection tab.
+- **Viewer (exception to "every page read-only", Phase 15):** the engine serves Security health to admins only, so viewers see "Verify integrity now" disabled with "Admin only" and "Only admins can see Security health. Ask an admin if a check needs attention." Owner to decide whether viewers (auditors) may read it.
 
 ## Audit log (Phase 15)
 
