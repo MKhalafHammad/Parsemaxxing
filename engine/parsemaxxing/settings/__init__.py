@@ -8,6 +8,7 @@ from parsemaxxing.settings.groups import (
     LlmSettings,
     RunSettings,
     SplunkSettings,
+    UiSettings,
 )
 from parsemaxxing.settings.model import (
     PLATFORM,
@@ -36,5 +37,6 @@ __all__ = [
     "SettingsGroup",
     "SettingsService",
     "SplunkSettings",
+    "UiSettings",
     "setting",
 ]

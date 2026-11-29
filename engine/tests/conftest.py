@@ -288,3 +288,16 @@ def _no_failure_padding(monkeypatch):
 
     monkeypatch.setattr(service, "_sleep", lambda seconds: None)
     monkeypatch.setattr(service, "_asleep", no_wait)
+
+
+@pytest.fixture(autouse=True)
+def _no_network_connection_tests(monkeypatch):
+    """The settings connection tests (POST /settings/llm/test, /settings/splunk/test) never
+    leave the test process; tests that need a result replace these again."""
+    from parsemaxxing.api import settings_api
+
+    def refuse(*_args, **_kwargs):
+        raise OSError("no network in tests")
+
+    monkeypatch.setattr(settings_api, "llm_call", refuse)
+    monkeypatch.setattr(settings_api, "splunk_call", refuse)
