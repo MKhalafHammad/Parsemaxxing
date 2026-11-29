@@ -46,7 +46,7 @@ test.describe("without a session cookie", () => {
     await expect(page.getByRole("main").getByRole("alert")).toContainText("The two passwords don't match");
     await page.getByRole("textbox", { name: "Password again" }).fill("a long enough password");
     await page.getByRole("button", { name: "Continue" }).click();
-    await expect(page).toHaveURL(/\/mfa\/enrol\?next=%2F$/);
+    await expect(page).toHaveURL(/\/mfa\/enrol\?next=%2Fsetup%2Fcontinue$/); // then the setup wizard
     expect(body).toEqual({ token: "tok-123", username: "avery", display_name: "", password: "a long enough password" });
   });
 });
@@ -166,7 +166,7 @@ test("next refuses anything that is not a same-origin path", async ({ page }) =>
   for (const next of ["https://evil.example.com/x", "//evil.example.com/x", "/\\evil.example.com", "javascript:alert(1)", "/\r\n//evil.example.com"]) {
     await login(page, "full", `?next=${encodeURIComponent(next)}`);
     await expect(page, next).toHaveURL("http://localhost:3100/");
-    await expect(page.getByRole("heading", { name: "Runs", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
   }
 });
 
@@ -189,7 +189,8 @@ test("sign out ends the session and returns to sign-in", async ({ page }) => {
   await page.route("**/api/engine/setup", (r) => r.fulfill({ json: { needed: false } }));
   await page.goto("/tas");
   await expect(page.getByText("Admin", { exact: true })).toBeVisible(); // role badge
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: /^Account: / }).click(); // the user menu
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   expect(out).toBe(1);
 });
@@ -198,7 +199,7 @@ test("a viewer sees every admin action disabled with Admin only", async ({ page 
   await signedInAs(page, "viewer");
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
-  await page.goto("/");
+  await page.goto("/runs");
   await expect(page.getByText("Viewer", { exact: true })).toBeVisible();
   const newRun = page.getByRole("button", { name: "New run" });
   await expect(newRun).toHaveAttribute("aria-disabled", "true");
@@ -515,6 +516,6 @@ test("a viewer's empty runs list says an admin starts runs", async ({ page }) =>
   await signedInAs(page, "viewer");
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
-  await page.goto("/");
+  await page.goto("/runs");
   await expect(page.getByText("No runs yet. An admin starts runs.")).toBeVisible();
 });

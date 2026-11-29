@@ -18,7 +18,7 @@ export default function Registry() {
   return (
     <div className="grid gap-4">
       <div>
-        <h1 className="text-xl font-semibold">TA registry</h1>
+        <h1 className="text-xl font-semibold">Add-ons</h1>
         <p className="text-sm text-muted">Add-ons Parsemaxxing promoted. Start a parser update from “New run” on the Runs page.</p>
       </div>
       {error && (

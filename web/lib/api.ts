@@ -15,9 +15,11 @@ export type User = {
   disabled: boolean;
   last_login_at: string | null;
   created_at: string;
+  locked?: boolean; // GET /auth/users only
 };
 export type Stage = "mfa" | "enrol" | "full";
-export type Me = { user: User; stage: Stage; via: string; mfa_required?: boolean };
+export type SessionTimes = { idle_expires_at?: string | null; absolute_expires_at?: string | null };
+export type Me = { user: User; stage: Stage; via: string; mfa_required?: boolean } & SessionTimes;
 export type SignedIn = { stage: Stage; user: User; recovery_codes_left?: number };
 export type Session = { id: string; created_at: string; last_seen_at: string; expires_at: string; ip: string; user_agent: string; current: boolean };
 export type ApiToken = { id: string; name: string; role: Role; owner: string; created_at: string; expires_at: string; last_used_at: string | null; status: "active" | "expired" | "revoked" };
@@ -57,6 +59,42 @@ export type LdapStep = { step: string; ok: boolean; detail: string; certificate_
 export type LdapConnection = { ok: boolean; servers: { url: string; ok: boolean; steps: LdapStep[] }[] };
 export type LdapLookup = { ok: boolean; found: number; dn: string | null; matched_groups: string[]; role: Role | null; message: string };
 export type AuditEvent = { id: number; at: string; actor: string; user_id: string | null; event: string; outcome: string; ip: string; detail: Record<string, unknown> };
+
+// Phase 15 app shell (engine api/shell.py, api/settings_api.py).
+export type SetupItem = { id: string; done: boolean; blocked: boolean; optional: boolean; planned: boolean; reason: string; unknown?: boolean; [k: string]: unknown };
+export type SetupStatus = { complete: boolean; items: SetupItem[] };
+export type NeedsYouItem = {
+  kind: "profile_review" | "awaiting_approval" | "run_failed" | "token_expiring" | "setup_incomplete" | string;
+  actionable: boolean;
+  job?: string;
+  status?: string;
+  file_name?: string | null;
+  at?: string | null;
+  token_id?: string;
+  name?: string;
+  expires_at?: string;
+  days_left?: number;
+  open?: string[];
+};
+export type NeedsYou = { items: NeedsYouItem[]; count: number };
+export type SearchResult =
+  | { kind: "run"; job: string; status: string; file_name: string | null; sourcetype: string | null; at: string | null }
+  | { kind: "addon"; app: string; sourcetype: string | null; version: string | null };
+export type SearchResults = { results: SearchResult[]; truncated: boolean };
+export type HealthCheck = { id: string; status: "ok" | "warn" | "fail" | "unknown"; detail: string; fix: string; checked_at?: string | null; [k: string]: unknown };
+export type SecurityHealth = { status: HealthCheck["status"]; checks: HealthCheck[] };
+export type About = { version: string; commit: string | null; migrations: { applied: string[]; pending: string[] }; licence: string; third_party_notices: string; splunk_supported: string };
+export type JsonSchema = { type?: string | string[]; enum?: unknown[]; anyOf?: JsonSchema[]; minimum?: number; maximum?: number; exclusiveMinimum?: number; exclusiveMaximum?: number; minLength?: number; maxLength?: number; format?: string; $ref?: string; title?: string; description?: string; items?: JsonSchema; const?: unknown };
+export type SettingSchema = { name: string; secret: boolean; scopes: string[]; env: string | null; default: unknown; schema: JsonSchema };
+export type SettingsGroupSchema = { group: string; version: number; fields: SettingSchema[]; defs?: Record<string, JsonSchema>; route?: string };
+export type SecretValue = { set: boolean; updated_at: string | null };
+export type SettingSource = "default" | "platform" | "environment" | "client" | "environment variable";
+export type SettingField = { source: SettingSource; read_only: boolean; secret: boolean; set_here: boolean; settable_here: boolean; value: unknown };
+export type SettingsView = { group: string; scope: { environment: string; client: string; level: string }; version: number; fields: Record<string, SettingField> };
+export type SettingsChange = { group: string; field: string; old: unknown; new: unknown };
+export type HistoryRow = { id: number; at: string; actor: string; environment: string; client: string; group: string; field: string; action: string; old: unknown; new: unknown; redacted: boolean };
+export type TestResult = { ok: boolean; reason: string | null; message: string; latency_ms: number; tokens?: number | null; model?: string };
+export type SplunkTest = { ok: boolean; tokens: Record<"search" | "deploy", TestResult>; version: string | null; version_supported: boolean | null; cim_installed: boolean | null; tls_verify: boolean; host: string; port: number };
 
 export type Job = {
   job: string;
@@ -156,6 +194,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly requestId: string,
+    /** Seconds, from Retry-After on a 429 (rate limit). */
+    readonly retryAfter: number | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -183,10 +223,15 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       res.status,
       typeof err?.code === "string" ? err.code : "",
       typeof err?.request_id === "string" ? err.request_id : (res.headers.get("x-request-id") ?? ""),
+      res.status === 429 && /^\d{1,6}$/.test(res.headers.get("retry-after") ?? "") ? Number(res.headers.get("retry-after")) : null,
     );
   }
   return body as T;
 }
+
+/** Polling and other background reads: the engine does not count them as activity, so the
+ * idle timeout (and its warning banner) reflects what the person did, not what the page did. */
+export const BACKGROUND: RequestInit = { headers: { "X-Pmx-Background": "1" } };
 
 export const postJson = <T,>(path: string, data: unknown, method = "POST") =>
   api<T>(path, { method, body: JSON.stringify(data), headers: { "Content-Type": "application/json" } });

@@ -44,7 +44,7 @@ export default function SetupPage() {
     setField("");
     try {
       const r = await postJson<SignedIn>("/setup", { token: v("token").trim(), username: v("username"), display_name: v("display_name"), password: v("password") });
-      router.replace(stagePath(r.stage, "/"));
+      router.replace(stagePath(r.stage, "/setup/continue")); // MFA enrolment, then the wizard
     } catch (err) {
       setField(fieldOf(err));
       setError(err as Error);

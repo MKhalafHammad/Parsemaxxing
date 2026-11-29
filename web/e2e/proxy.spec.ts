@@ -102,6 +102,12 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["POST", `auth/users/${id}/sessions/revoke`], ["GET", "audit"],
     ["GET", "auth/ldap"], ["PUT", "auth/ldap"], ["POST", "auth/ldap/ca-bundle"], ["POST", "auth/ldap/test-connection"],
     ["POST", "auth/ldap/test-user-lookup"],
+    // Phase 15 app shell.
+    ["GET", "settings/groups"], ["GET", "settings/history"], ["GET", "settings/export"], ["GET", "settings/llm"],
+    ["PUT", "settings/llm"], ["PUT", "settings/splunk"], ["POST", "settings/import/plan"], ["POST", "settings/import/apply"],
+    ["POST", "settings/llm/test"], ["POST", "settings/splunk/test"], ["GET", "setup/status"], ["POST", "setup/kek-backup-acknowledged"],
+    ["GET", "security/health"], ["POST", "security/health/verify"], ["GET", "about"], ["GET", "needs-you"], ["GET", "search"],
+    ["POST", "auth/session/extend"], ["POST", `auth/users/${id}/mfa/reset`], ["POST", `auth/users/${id}/unlock`],
   ];
   for (const [method, path] of forwarded) {
     const r = await request.fetch(`/api/engine/${path}`, { method, headers: SAME });
@@ -112,6 +118,10 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["POST", `auth/users/${id}/delete`], ["POST", "auth/tokens/0000000A-0000-4000-8000-00000000000B/revoke"], ["GET", "health"],
     ["POST", "auth/ldap"], ["PUT", "auth/users"], ["GET", "auth/ldap/test-connection"], ["PUT", "auth/ldap/ca-bundle"],
     ["POST", "auth/ldap/bind-password"],
+    ["POST", "settings/llm"], ["PUT", "settings/groups/x"], ["GET", "settings/Llm"], ["GET", "settings/llm/test"],
+    ["PUT", "settings/import/plan"], ["GET", "settings/import/apply"], ["GET", "setup/kek-backup-acknowledged"],
+    ["POST", "security/health"], ["GET", "security/health/verify"], ["POST", "about"], ["POST", "needs-you"],
+    ["POST", "search"], ["GET", "auth/session/extend"], ["POST", "auth/users/not-a-uuid/unlock"], ["POST", `auth/users/${id}/mfa`],
   ];
   // PUT is a state change: the same CSRF checks as POST.
   expect((await request.put("/api/engine/auth/ldap", { headers: { Origin: SAME.Origin }, data: {} })).status()).toBe(403);

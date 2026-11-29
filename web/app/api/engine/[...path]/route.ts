@@ -12,6 +12,7 @@ import { allowedHost, allowedOrigin } from "@/lib/hosts";
 const ENGINE_URL = process.env.ENGINE_URL ?? "http://127.0.0.1:8080";
 const JOB = "[a-z0-9]{4,16}";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const GROUP = "[a-z][a-z0-9_]{0,62}";
 const SESSION_COOKIE = "__Host-pmx_session";
 const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^runs$/ },
@@ -32,6 +33,13 @@ const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^auth\/ldap$/ },
   { method: "PUT", pattern: /^auth\/ldap$/ },
   { method: "POST", pattern: /^auth\/ldap\/(ca-bundle|test-connection|test-user-lookup)$/ },
+  // Phase 15 app shell: settings, setup checklist, Security health, About, Needs you, search.
+  { method: "GET", pattern: /^(setup\/status|security\/health|about|needs-you|search)$/ },
+  { method: "GET", pattern: new RegExp(`^settings/${GROUP}$`) }, // also groups, history, export
+  { method: "PUT", pattern: new RegExp(`^settings/${GROUP}$`) },
+  { method: "POST", pattern: /^settings\/(import\/(plan|apply)|(llm|splunk)\/test)$/ },
+  { method: "POST", pattern: /^(setup\/kek-backup-acknowledged|security\/health\/verify|auth\/session\/extend)$/ },
+  { method: "POST", pattern: new RegExp(`^auth/users/${UUID}/(mfa/reset|unlock)$`) },
 ];
 
 // The https proxy proves it set X-Forwarded-For by sending this secret as X-Pmx-Hop. Read once;
@@ -79,6 +87,8 @@ async function forward(req: NextRequest, path: string[]): Promise<Response> {
     const v = req.headers.get(h);
     if (v) headers[h] = v;
   }
+  // A poll says so, and the engine does not count it as activity (idle timeout). Reads only.
+  if (req.method === "GET" && req.headers.get("x-pmx-background") === "1") headers["X-Pmx-Background"] = "1";
   // Only the session cookie goes upstream (no other cookie of this host), with the browser's
   // Origin (the engine checks it again on cookie-bearing state changes) and the client IP.
   const session = req.cookies.get(SESSION_COOKIE)?.value;
@@ -106,7 +116,7 @@ async function forward(req: NextRequest, path: string[]): Promise<Response> {
     return errorResponse(502, "bad_gateway", "the engine is not reachable");
   }
   const out = new Headers();
-  for (const h of ["content-type", "content-disposition", "cache-control", "x-request-id"]) {
+  for (const h of ["content-type", "content-disposition", "cache-control", "x-request-id", "retry-after"]) {
     const v = upstream.headers.get(h);
     if (v) out.set(h, v);
   }

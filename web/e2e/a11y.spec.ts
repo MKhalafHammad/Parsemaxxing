@@ -3,7 +3,8 @@ import { createRequire } from "node:module";
 
 import type { Page } from "@playwright/test";
 
-import { expect, ldapView, signedInAs, test, user } from "./fixtures";
+import { expect, LEDGER, ldapView, mockRun, run, signedInAs, test, user } from "./fixtures";
+import { mockShell } from "./shell-fixtures";
 
 // axe-core is already in the tree (through eslint-plugin-jsx-a11y); no new dependency. It is
 // evaluated through the DevTools protocol, which the page's CSP does not apply to.
@@ -49,7 +50,7 @@ const PAGES: [string, string][] = [
   ["/settings/users", "Users"],
   ["/settings/audit-log", "Audit log"],
   ["/settings/authentication", "Authentication and LDAP"],
-  ["/", "Runs"],
+  ["/runs", "Runs"],
 ];
 
 for (const role of ["admin", "viewer"] as const) {
@@ -71,4 +72,59 @@ for (const role of ["admin", "viewer"] as const) {
     await expect(page.getByLabel("Setup key")).toBeVisible();
     expect(await serious(page), "/mfa/enrol forced").toEqual([]);
   });
+}
+
+// Every screen inside the shell, as admin and viewer, in the light and the dark theme.
+const SHELL_PAGES: [string, string][] = [
+  ["/", "Overview"],
+  ["/runs", "Runs"],
+  ["/runs/e2e00001", "e2e00001"],
+  ["/runs/e2e00001?phase=extraction&attempt=2", "e2e00001"],
+  ["/runs/e2e00001?phase=approval", "e2e00001"],
+  ["/tas", "Add-ons"],
+  ["/search?q=acme", "Search"],
+  ["/setup/continue", "Set up Parsemaxxing"],
+  ["/setup/continue?step=sandbox", "Set up Parsemaxxing"],
+  ["/setup/continue?step=kek", "Set up Parsemaxxing"],
+  ["/setup/continue?step=done", "Set up Parsemaxxing"],
+  ["/settings/general", "General"],
+  ["/settings/llm", "LLM provider"],
+  ["/settings/sandbox", "Sandbox Splunk"],
+  ["/settings/users", "Users"],
+  ["/settings/api-tokens", "API tokens"],
+  ["/settings/audit-log", "Audit log"],
+  ["/settings/authentication", "Authentication and LDAP"],
+  ["/settings/security-health", "Security health"],
+  ["/settings/history", "Settings history"],
+  ["/settings/about", "About"],
+  ["/me/security", "Account security"],
+];
+
+for (const theme of ["light", "dark"] as const) {
+  for (const role of ["admin", "viewer"] as const) {
+    test(`no serious or critical axe violations in the shell (${role}, ${theme})`, async ({ page, context }) => {
+      test.setTimeout(120_000);
+      await context.addCookies([{ name: "pmx_theme", value: theme, domain: "localhost", path: "/" }]);
+      await mockAccount(page);
+      await mockShell(page);
+      await mockRun(page, run("awaiting_approval"), LEDGER);
+      await signedInAs(page, role);
+      for (const [path, heading] of SHELL_PAGES) {
+        await page.goto(path);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        await expect(page.getByRole("heading", { name: heading, level: 1 }), path).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        expect(await serious(page), `${path} (${theme})`).toEqual([]);
+      }
+      // The open bell, user menu and search results.
+      await page.goto("/runs");
+      await page.getByRole("button", { name: /^Needs you/ }).click();
+      expect(await serious(page), `bell (${theme})`).toEqual([]);
+      await page.getByRole("button", { name: /^Account: / }).click();
+      expect(await serious(page), `user menu (${theme})`).toEqual([]);
+      await page.getByRole("combobox", { name: "Search runs and add-ons" }).fill("acme");
+      await expect(page.getByRole("listbox", { name: "Search results" })).toBeVisible();
+      expect(await serious(page), `search (${theme})`).toEqual([]);
+    });
+  }
 }

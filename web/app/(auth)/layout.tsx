@@ -3,7 +3,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <>
       <header className="mx-auto flex max-w-md px-4 pt-10">
-        <p className="bg-gradient-to-r from-[#c4b5fd] via-[#7dd3fc] to-[#f0abfc] bg-clip-text text-2xl font-bold tracking-tight text-transparent">
+        <p className="brand text-2xl font-bold tracking-tight">
           Parsemaxxing
         </p>
       </header>

@@ -1,7 +1,8 @@
 "use client";
 
 import { Circle, CircleAlert, CircleCheck, CircleX, Copy, Plus, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 
 import { Field, FormError, formValues } from "@/components/auth/fields";
 import { useSession } from "@/components/auth/session";
@@ -22,10 +23,18 @@ const STATUS = {
 } as const;
 const DAY = 86_400_000;
 
-export default function TokensPage() {
+function Tokens() {
   const { me, isAdmin } = useSession();
   const [tokens, setTokens] = useState<ApiToken[] | null>(null);
   const [filter, setFilter] = useState("");
+  // "Mine": the user menu links here with ?mine=1 (also when this page is already open).
+  const mineParam = useSearchParams().get("mine") === "1";
+  const [mine, setMine] = useState(mineParam);
+  const [seenParam, setSeenParam] = useState(mineParam);
+  if (seenParam !== mineParam) {
+    setSeenParam(mineParam);
+    setMine(mineParam);
+  }
   const [error, setError] = useState<string | Error>("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | Error>("");
@@ -68,7 +77,7 @@ export default function TokensPage() {
     setCreated(null); // the value leaves the page with the dialog
   };
 
-  const shown = (tokens ?? []).filter((t) => !filter || t.status === filter);
+  const shown = (tokens ?? []).filter((t) => (!filter || t.status === filter) && (!mine || t.owner === me?.user.username));
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -108,7 +117,14 @@ export default function TokensPage() {
           <h2 id="tokens-title" className="text-base font-semibold">
             Tokens
           </h2>
-          <Label htmlFor="status-filter" className="ml-auto text-muted">
+          <Label htmlFor="owner-filter" className="ml-auto text-muted">
+            Owner
+          </Label>
+          <select id="owner-filter" value={mine ? "mine" : ""} onChange={(e) => setMine(e.target.value === "mine")} className="h-8 rounded-md border border-line-strong bg-surface-solid px-2 text-sm">
+            <option value="">{isAdmin ? "Everyone" : "All"}</option>
+            <option value="mine">Mine</option>
+          </select>
+          <Label htmlFor="status-filter" className="text-muted">
             Status
           </Label>
           <select id="status-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className="h-8 rounded-md border border-line-strong bg-surface-solid px-2 text-sm">
@@ -127,7 +143,7 @@ export default function TokensPage() {
         ) : shown.length === 0 ? (
           <p className="p-4 text-sm text-muted">
             No tokens match this filter.{" "}
-            <button type="button" className="underline underline-offset-2" onClick={() => setFilter("")}>
+            <button type="button" className="underline underline-offset-2" onClick={() => (setFilter(""), setMine(false))}>
               Clear filters
             </button>
           </p>
@@ -274,5 +290,13 @@ export default function TokensPage() {
         <p className="text-sm">Anything using it stops working at once.</p>
       </Confirm>
     </div>
+  );
+}
+
+export default function TokensPage() {
+  return (
+    <Suspense>
+      <Tokens />
+    </Suspense>
   );
 }
