@@ -93,6 +93,33 @@ export type SettingField = { source: SettingSource; read_only: boolean; secret: 
 export type SettingsView = { group: string; scope: { environment: string; client: string; level: string }; version: number; fields: Record<string, SettingField> };
 export type SettingsChange = { group: string; field: string; old: unknown; new: unknown };
 export type HistoryRow = { id: number; at: string; actor: string; environment: string; client: string; group: string; field: string; action: string; old: unknown; new: unknown; redacted: boolean };
+// Phase 16 provider registry and per-agent models (engine api: /llm/*). The API key is never
+// returned: only `api_key_set` and when it was last changed.
+export type LlmKind = "openai_compatible" | "azure_openai" | "anthropic";
+export type Hosting = "hosted" | "on_prem";
+export type ProbeResult = { ok: boolean; mode: string | null; tries: { mode: string; ok: boolean; error: string | null }[]; latency_ms: number; usage: { input_tokens: number; output_tokens: number; cost_usd: number } };
+export type LlmPreset = { name: string; kind: LlmKind; base_url: string; hosting: Hosting };
+export type ProviderFields = {
+  id: string;
+  name: string;
+  kind: LlmKind;
+  preset: string | null;
+  base_url: string;
+  model: string;
+  azure_deployment: string | null;
+  azure_api_version: string | null;
+  hosting: Hosting;
+  timeout_s: number;
+  concurrency: number;
+  context_window: number | null;
+  max_output_tokens: number | null;
+  price_in_per_mtok: number;
+  price_out_per_mtok: number;
+};
+export type LlmProvider = ProviderFields & { api_key_set: boolean; api_key_updated_at: string | null; probe: ProbeResult | null; used_by: string[]; source: "registry" | "v1"; version: number; updated_at: string | null; problem?: string | null };
+export type BlockedBy = { environment: string; client: string; provider: string };
+export type AgentAssignment = { agent: string; primary: string | null; fallback: string | null; version: number; built: boolean; blocked_by: BlockedBy[] };
+export type LlmUsage = { tokens_today: number; cost_today_usd: number; daily_token_budget: number; daily_cost_cap_usd: number; run_token_ceiling: number; run_cost_cap_usd: number; kill_switch: boolean; budget_hits_7d: number };
 export type TestResult = { ok: boolean; reason: string | null; message: string; latency_ms: number; tokens?: number | null; model?: string };
 export type SplunkTest = { ok: boolean; tokens: Record<"search" | "deploy", TestResult>; version: string | null; version_supported: boolean | null; cim_installed: boolean | null; tls_verify: boolean; host: string; port: number };
 

@@ -16,6 +16,7 @@ dependencies = [
     "psycopg[binary]>=3.3",
     "splunk-sdk>=2.1",  # 3.x requires Python 3.13
     "openai>=3.39",
+    "anthropic>=2.0",  # llm: Anthropic provider adapter (Phase 16)
     "regex>=2026.9",
     "python-multipart>=0.0.20",  # FastAPI file uploads
     "cryptography>=50.0.2",  # vault: AES-256-GCM (secrets/)

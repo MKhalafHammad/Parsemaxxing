@@ -8,6 +8,7 @@ import { FormError, PasswordField } from "@/components/auth/fields";
 import { AdminOnly, useSession } from "@/components/auth/session";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Confirm } from "@/components/ui/confirm";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorText } from "@/components/ui/error-text";
 import { Input, Label } from "@/components/ui/input";
@@ -20,7 +21,10 @@ export const LABELS: Record<string, string> = {
   base_url: "Base URL",
   model: "Model",
   api_key: "API key",
-  run_token_ceiling: "Token ceiling per run",
+  run_token_ceiling: "Token cap per run",
+  run_cost_cap_usd: "Cost cap per run (USD)",
+  daily_cost_cap_usd: "Daily cost cap across providers (USD)",
+  hosted_models_allowed: "Hosted models allowed",
   host: "Host",
   port: "Management port",
   search_token: "Search token",
@@ -28,7 +32,7 @@ export const LABELS: Record<string, string> = {
   test_index: "Test index",
   job_ingest_mb: "Ingest per run (MB)",
   daily_ingest_mb: "Ingest per day (MB)",
-  daily_token_budget: "Daily token budget",
+  daily_token_budget: "Daily token cap across providers",
   llm_slots: "Model calls at once",
   max_attempts: "Attempts per stage",
   age_recipient: "Backup encryption recipient (age)",
@@ -53,6 +57,12 @@ export const HINTS: Record<string, string> = {
   test_index: "Test events go to an index that starts with pmx_.",
   default_theme: "Used until a person picks their own theme in the user menu.",
   idle_timeout_minutes: "People get a 2-minute warning before this.",
+  run_token_ceiling: "A run stops at its next model call once it has used this many tokens.",
+  run_cost_cap_usd: "Cost comes from each provider's prices per million tokens.",
+  daily_token_budget: "When today's model calls reach this, runs wait until tomorrow (UTC).",
+  daily_cost_cap_usd: "When today's cost reaches this, runs wait until tomorrow (UTC).",
+  llm_slots: "Model calls at once across every worker. Each provider also has its own limit.",
+  hosted_models_allowed: "Off: only on-prem providers may receive samples, and a run that would use a hosted provider does not start.",
 };
 const SOURCE: Record<string, string> = {
   default: "Default",
@@ -117,13 +127,15 @@ export type GroupFormProps = {
   askPassword?: boolean;
   onSaved?: (view: SettingsView) => void;
   onDirty?: (dirty: boolean) => void;
+  /** A save that is a security change asks first (copy.md "Confirmation dialogs"). */
+  confirmSave?: (values: Record<string, unknown>) => { title: string; body: string; confirm: string } | null;
   headingLevel?: 2 | 3;
   children?: React.ReactNode;
 };
 
 /** One settings group as a form: each setting with its source, env-managed values read-only,
  * secrets write-only, saved on its own (expected_version) with a clear result. */
-export function GroupForm({ group, environment = "", only, title, description, needsWith = {}, askPassword = false, onSaved, onDirty, headingLevel = 2, children }: GroupFormProps) {
+export function GroupForm({ group, environment = "", only, title, description, needsWith = {}, askPassword = false, onSaved, onDirty, confirmSave, headingLevel = 2, children }: GroupFormProps) {
   const { isAdmin } = useSession();
   const id = useId();
   const [schema, setSchema] = useState<SettingsGroupSchema | null>(null);
@@ -140,6 +152,7 @@ export function GroupForm({ group, environment = "", only, title, description, n
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [passwordError, setPasswordError] = useState<string | Error>("");
+  const [confirming, setConfirming] = useState<{ title: string; body: string; confirm: string } | null>(null);
 
   const q = environment ? `?environment=${encodeURIComponent(environment)}` : "";
   const load = useCallback(() => {
@@ -249,7 +262,13 @@ export function GroupForm({ group, environment = "", only, title, description, n
       if (!body()) return;
       setPasswordError("");
       setAsking(true);
-    } else void save();
+    } else {
+      const b = body();
+      if (!b) return;
+      const c = confirmSave?.(b.values as Record<string, unknown>) ?? null;
+      if (c) setConfirming(c);
+      else void save();
+    }
   }
 
   const H = headingLevel === 2 ? "h2" : "h3";
@@ -342,6 +361,9 @@ export function GroupForm({ group, environment = "", only, title, description, n
           </div>
         </form>
       )}
+      <Confirm open={confirming !== null} onClose={() => setConfirming(null)} title={confirming?.title ?? ""} confirm={confirming?.confirm ?? ""} onConfirm={() => save()}>
+        <p className="text-sm">{confirming?.body}</p>
+      </Confirm>
       <Dialog open={asking} onClose={() => setAsking(false)} title="Confirm with your password" description="Changes to sign-in and session settings need your current password.">
         <form
           className="grid gap-4"

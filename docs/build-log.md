@@ -578,3 +578,21 @@ One entry per completed phase, appended at the end of the phase (see CLAUDE.md, 
 - MFA QR code at enrolment (no QR library in the tree, none added), customer switcher (Phase 17), LLM presets (Phase 16), public URL, allowed origins and removable `.env` keys on General (needs an engine API), filters and CSV export on Audit log and API tokens beyond "Mine", a Profile page, the `ux` follow-ups listed in the review.
 - The idle banner uses the browser clock (R25 open for that part). Security health is admin-only (owner decision whether viewers may read it). The owner's walkthrough on a clean install is not done yet.
 - R25 closed except the browser clock; R23 and R21 updated; the Splunk Test as a port oracle accepted under R26. Exposure beyond localhost is still refused by `make up`.
+
+## 2026-11-29 — Phase 16: LLM providers and per-agent models (in review)
+
+**Done**
+- `engine/parsemaxxing/llm/`: one `complete(schema, messages, budget)` interface over an `openai` SDK adapter (`openai_compatible`, `azure_openai`) and an `anthropic` SDK adapter (`anthropic` 2.8.0, hashed lock); 9 presets; a capability probe (strict JSON schema, then tool call, then JSON mode with validation, no SDK retries); a primary and fallback model per agent, the fallback only on infrastructure errors and never for bad output. SDK clients never follow redirects; a hosted provider needs https. Provider names appear only as preset data.
+- Registry and budgets: migration 010 (`llm_providers`, `llm_assignments`, `cost_usd` on `jobs` and `usage`), routes `/llm/presets`, `/llm/providers` (keys write-only in the vault), `/llm/providers/{id}/test`, `/llm/agents`, `/llm/usage`, audited in `auth_events`. One `llm_call` ledger event per call (no prompt or reply); per-run token and cost caps kept across a resume, a daily cost cap across providers, per-provider slots.
+- Egress: `data_policy.hosted_models_allowed` at platform, environment and client scope, default false until masking (Phase 21). Runs are refused at upload (409 with the reason), at claim and at the LLM client's one choke point. With an empty registry the `llm` settings are the hosted provider `default`, so `make first-run` and the API demos now need hosted models allowed or an on-prem provider; `scripts/first_run.py` prints the engine's reason.
+- Web: LLM providers and agents (providers, add and edit with presets, Test per mode, Remove, agents with primary and fallback, kill switch with confirmation), a kill-switch banner on every page, Budgets and Data policies; setup checklist item `data_policy`.
+
+**Test results**
+- pytest: 1115 passed, 1 skipped, 1 failed (`auth/test_ldap.py::test_padding_holds_no_worker_thread`, a timing test that also fails about 1 run in 4 on `main`; not caused by this phase). `make ldap-test`: 23 passed. Playwright (mocked engine): 127 passed.
+- `make lint` clean; bandit, semgrep, pip-audit, npm audit (0 vulnerabilities), npm audit signatures and gitleaks (136 commits, no leaks) clean; compose config valid; the engine image builds with the new lock.
+- appsec: High H1 (a forbidding environment scope was ignored), Mediums M1 to M4 (redirects, plain http for hosted, run caps reset on resume, no stored policy meant allowed) and Lows L1, L2, L4, L7, L8 fixed.
+
+**Cut or deferred**
+- Per-customer data policies (Phase 17, jobs carry no scope yet), masking at the choke point (Phase 21), budget hits per run (Phase 19).
+- Residual risks: R30 hosting flag declared by the admin (L3), R31 cost caps approximate (prices default to 0, L6; one call can overshoot the run cap; a bad-output fallback can be called again within the retry cap; a job stopped by the daily cap waits without a reason shown), R32 a removed provider's vault secret is overwritten, not deleted (L5), R33 `run --local` has no egress check. Probe errors show raw exception class names (`ux` review L8, handed off).
+- Owner actions open: enter API keys for two providers in the lab UI and run Test; confirm the hosted-off default. The two-provider acceptance runs against fake SDK clients until then.

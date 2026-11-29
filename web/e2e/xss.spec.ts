@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { DIFF_MARKERS, expect, LEDGER, ldapCert, ldapView, mockRun, run, signedInAs, test, user, XSS } from "./fixtures";
-import { mockShell, VIEWS } from "./shell-fixtures";
+import { agent, mockShell, provider, V1_PROVIDERS, VIEWS } from "./shell-fixtures";
 
 function watchDialogs(page: Page): string[] {
   const dialogs: string[] = [];
@@ -297,6 +297,7 @@ test("shell and settings strings from the engine render as text", async ({ page 
       count: 4,
     },
     setup: { complete: false, items: [{ id: "llm_tested", done: false, blocked: true, optional: false, planned: false, reason: XSS, last_test_at: XSS }, { id: XSS, done: false, blocked: false, optional: false, planned: false, reason: XSS }] },
+    providers: V1_PROVIDERS,
   });
   await page.route("**/api/engine/search*", (r) =>
     r.fulfill({ json: { results: [{ kind: "run", job: "e2e00001", status: XSS, file_name: XSS, sourcetype: XSS, at: XSS }, { kind: "addon", app: XSS, sourcetype: XSS, version: XSS }], truncated: false } }),
@@ -348,4 +349,26 @@ test("shell and settings strings from the engine render as text", async ({ page 
   await expect(page.getByRole("group", { name: "Sandbox test result" })).toContainText(XSS);
   await nothingInjected(page, dialogs);
   expect(await page.locator("header script, header img, nav script, nav img").count()).toBe(0);
+});
+
+test("LLM providers, agents and budgets: engine strings render as text", async ({ page }) => {
+  const dialogs = watchDialogs(page);
+  const probe = { ok: false, mode: XSS, latency_ms: 1, tries: [{ mode: XSS, ok: false, error: XSS }], usage: { input_tokens: 1, output_tokens: 1, cost_usd: 0 } };
+  await mockShell(page, {
+    providers: [provider("x", { name: XSS, preset: XSS, model: XSS, probe, used_by: [XSS] })],
+    agents: [agent("extraction", { primary: "x", blocked_by: [{ environment: XSS, client: XSS, provider: XSS }] })],
+  });
+  await page.route("**/api/engine/llm/providers/x/test", (r) => r.fulfill({ json: probe }));
+  await page.goto("/settings/llm");
+  await expect(page.getByRole("table", { name: "Providers" })).toContainText(XSS);
+  await expect(page.getByRole("table", { name: "Agents" })).toContainText(XSS);
+  await page.getByRole("button", { name: /^Test / }).click();
+  await expect(page.getByRole("group", { name: /^Test result/ })).toContainText(XSS);
+  await page.getByRole("button", { name: /^Edit…/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await nothingInjected(page, dialogs);
+  await page.goto("/settings/budgets");
+  await expect(page.getByRole("table", { name: "Calls at once per provider" })).toContainText(XSS);
+  await nothingInjected(page, dialogs);
 });

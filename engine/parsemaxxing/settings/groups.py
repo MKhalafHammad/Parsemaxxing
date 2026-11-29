@@ -116,6 +116,19 @@ class RunSettings(SettingsGroup):
     daily_token_budget: int = setting(2_000_000, ge=1_000, le=1_000_000_000)
     llm_slots: int = setting(2, ge=1, le=64)  # model calls at once, across every worker
     max_attempts: int = setting(5, ge=1, le=20)  # attempts per stage
+    # Cost caps in US dollars (design 7.6, LLM10): one run, and one day across every provider.
+    run_cost_cap_usd: float = setting(5.0, ge=0.01, le=10_000)
+    daily_cost_cap_usd: float = setting(50.0, ge=0.01, le=1_000_000)
+
+
+class DataPolicySettings(SettingsGroup):
+    """Data egress policy (design 7.6). Retention and the other data-policy fields come later."""
+
+    GROUP = "data_policy"
+    VERSION = 1
+    # False (the default, fail safe: the model sees raw samples only where the policy allows
+    # it): only `on_prem` providers may serve the scope's jobs. An admin allows hosted models.
+    hosted_models_allowed: bool = setting(False, scopes=("platform", "environment", "client"))
 
 
 class BackupSettings(SettingsGroup):

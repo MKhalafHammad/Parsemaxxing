@@ -28,6 +28,7 @@ from parsemaxxing.auth.policy import Admin, AdminSession, StoreDep, Viewer, clie
 from parsemaxxing.auth.service import admin_exists
 from parsemaxxing.ledger import backup
 from parsemaxxing.ledger import store as db
+from parsemaxxing.orchestrator import providers
 from parsemaxxing.secrets import VaultError
 from parsemaxxing.settings import (
     PLATFORM,
@@ -140,6 +141,26 @@ def _connection_items(
         return [_item(f"{kind}_{x}", False, bad, unknown=True) for x in ("configured", "tested")]
 
 
+def _data_policy(request: Request, store: db.Store) -> dict:
+    """Todo while hosted models are forbidden and a built agent's provider is hosted: no run
+    could start (design 7.6). Done otherwise."""
+    try:
+        forbidding = providers.forbidding_scopes(store.conn, request.app.state.environ)
+        hosted = providers.hosted_in_use(store.conn, request.app.state.settings)
+    except SettingsError as e:  # names fields, never values
+        return _item("data_policy", False, f"The data policy cannot be read: {e}", unknown=True)
+    if not (forbidding and hosted):
+        return _item("data_policy", True)
+    agent, provider = hosted[0]
+    return _item(
+        "data_policy",
+        False,
+        f"Agent {agent} uses the hosted provider {provider}, and hosted models are not allowed by"
+        f" {providers.scope_label(forbidding[0])}. Allow them in Settings → Data policies, or"
+        " assign an on-prem provider.",
+    )
+
+
 def setup_status(request: Request, store: db.Store) -> dict:
     no_mfa = _admins_without_mfa(store)
     kek_id = _kek_id(request)
@@ -165,6 +186,7 @@ def setup_status(request: Request, store: db.Store) -> dict:
             ("base_url", "model", "api_key"),
             "Set the LLM base URL, model and API key.",
         ),
+        _data_policy(request, store),
         *_connection_items(
             request,
             store,

@@ -109,11 +109,12 @@ test("polls are background requests; actions are not", async ({ page }) => {
   const seen: Record<string, string | undefined> = {};
   page.on("request", (r) => {
     const p = new URL(r.url()).pathname.replace("/api/engine", "");
-    if (["/needs-you", "/auth/me", "/runs", "/settings/ui"].includes(p)) seen[p] = r.headers()["x-pmx-background"];
+    if (["/needs-you", "/auth/me", "/runs", "/settings/ui", "/llm/usage"].includes(p)) seen[p] = r.headers()["x-pmx-background"];
   });
   await page.goto("/runs");
   await expect.poll(() => Object.keys(seen).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
   expect(seen["/needs-you"]).toBe("1");
+  await expect.poll(() => seen["/llm/usage"]).toBe("1"); // the shell's kill switch read
   // The first /auth/me (who is signed in) and the first board load are the person's doing.
   await expect.poll(() => seen["/runs"], { timeout: 8000 }).toBe("1"); // the 3-second refresh
 });

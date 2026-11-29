@@ -112,7 +112,7 @@ Built is what the code does today; the full list is in [docs/features.md](docs/f
 | Sign-in with `viewer` and `admin` roles, TOTP MFA, API tokens, audit log; CLI changes through the API | **Built** (Phase 13, in review) |
 | LDAP sign-in: LDAPS or StartTLS, directory groups mapped to `viewer` or `admin`, local break-glass admins | **Built** (Phase 14, in review); AD nested groups tested against a mock only |
 | App shell with navigation, search, "Needs you", a first-run setup wizard, settings screens and light and dark themes | **Built** (Phase 15, in review); customer switcher planned (Phase 17) |
-| Any LLM provider and model, chosen per agent | Planned (Phase 16) |
+| Any LLM provider and model (OpenAI-compatible, Azure OpenAI, Anthropic), chosen per agent, with a capability test, costs and budgets | **Built** (Phase 16, in review); hosted models are off by default until masking (Phase 21); per-customer data policies planned (Phase 17) |
 | Customers, environments and topology detection | Planned (Phase 17) |
 | Add-on version control: view, download, compare and revert any version | Planned (Phase 17b) |
 | CIM library per Splunk version, automatic data model selection, more log formats | Planned (Phase 17c) |
@@ -170,9 +170,9 @@ Every step, from installing Docker to approving your first add-on, is in **[docs
 | Model | Used for |
 | --- | --- |
 | Muse Spark (`muse-spark-1.3`) via the Meta Model API | All agent reasoning: profiling, index-time settings, field extraction, CIM mapping |
-| Muse Spark Open | **On-prem mode:** the same code with a different `LLM_BASE_URL`, so logs never leave your network |
+| Muse Spark Open, or any self-hosted model | **On-prem mode:** registered as an `on_prem` provider, so logs never leave your network |
 
-The model is set only through settings (`llm.base_url`, `llm.model`, the key in the vault) or the environment variables `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`, never in code. Any provider, chosen per agent, is planned (Phase 16).
+Models are set only in **Settings → LLM providers and agents** (a provider per agent, keys in the vault) or, with no provider registered, through the `llm` settings or `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`; never in code. **Hosted models are off by default:** before the first run, allow them in **Settings → Data policies** (synthetic logs only) or register an on-prem provider ([docs/setup.md](docs/setup.md#llm-providers-and-the-data-policy)).
 
 ## Security
 
@@ -189,7 +189,7 @@ The model is set only through settings (`llm.base_url`, `llm.model`, the key in 
 - Without an answer key, code proves every time and value, but not meaning: a wrongly stated timezone, or a value mapped to the wrong but allowed CIM value, passes the checks. The approval report lists those decisions for the human who approves.
 - The platform is for localhost only until Phases 12 to 14 are reviewed and merged. Directory users cannot create API tokens; the CLI needs a token from a local account. Safari needs the `https` profile, because it does not keep the `__Host-` session cookie on plain `http://localhost`.
 - `make first-run`, the `demo/` scripts and the CLI need an admin API token in `PARSEMAXXING_API_TOKEN` ([docs/setup.md](docs/setup.md)).
-- Settings come from `.env` or are imported once from it into the settings store and vault (`parsemaxxing settings import-env`); there is no settings screen yet. One LLM provider at a time.
+- Runtime settings live in the settings store and vault and are changed under **Settings**; `.env` values still win as read-only overrides. The data policy applies to the platform and the sandbox `lab` only; per-customer policies come with customers (Phase 17).
 
 ## Documentation
 

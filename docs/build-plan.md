@@ -26,7 +26,7 @@ Updated at the end of every phase.
 | 13 | Authentication and RBAC | — | Built, in review (deferred items listed in the phase) | |
 | 14 | LDAP | — | Built, in review (deferred items listed in the phase) | |
 | 15 | App shell and UX architecture | — | Built, in review (deferred items listed in the phase) | |
-| 16 | LLM providers and per-agent models | — | Planned | |
+| 16 | LLM providers and per-agent models | — | Built, in review (deferred items listed in the phase) | |
 | 17 | Customers, environments and topology | — | Planned | |
 | 17b | Add-on version control | — | Planned | |
 | 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Planned | |
@@ -1032,6 +1032,20 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 
 **Goal:** any provider and model, chosen per agent, with egress rules and costs (7.6).
 **Owners:** `agents-ai` (`llm/`, adapters, probe), `frontend` (provider and agent screens).
+
+### Status (Nov 29, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| `llm/` package, one `complete(schema, messages, budget)` interface | Built: `openai` SDK adapter (`openai_compatible`, `azure_openai`) and `anthropic` SDK adapter (`anthropic` 2.8.0, hashed lock); agents call `LLMClient.structured(..., agent=...)`. SDK clients never follow redirects and never read their environment variables; a hosted provider needs https |
+| Provider registry, presets, probe | Built: migration 010 (`llm_providers`, `llm_assignments`), 9 presets, `hosted`/`on_prem` flag, prices, limits; Test tries `json_schema` strict, then tool call, then JSON mode with validation (no SDK retries). Keys write-only in the vault. Routes in `api/llm_api.py`, audited in `auth_events`. Prices default to 0, so cost caps do not limit a provider left at 0 (the UI warns) |
+| Per-agent primary and fallback | Built: only providers that passed Test can be assigned; the fallback is used only on infrastructure errors and only if egress allows it; bad output is retried on the primary (cap 2). A fallback that answers with bad output can be called again on the next retry, within the retry cap |
+| Egress policy and masking hook | Built: `data_policy.hosted_models_allowed` at platform, environment and client scope, default **false** (fail safe until masking, Phase 21). Until jobs carry a scope (Phase 17), any scope that forbids hosted models blocks them for every job. Refused at upload (409), at claim and before each call; `_outgoing` in the LLM client is the one choke point (pass-through until Phase 21). Setup checklist item `data_policy`. `run --local` uses the v1 provider without an egress check |
+| Budgets, kill switch, cost per call | Built: per-run token and cost caps (kept across a job resume), daily token budget and daily cost cap across providers, per-provider slots; `llm_call` ledger event per call; `cost_usd` per job and per day. The run cost cap is checked before each call, so one call can go over it. A job stopped by the daily cap waits without a reason shown to the user |
+| Provider names out of code and prompts | Built: provider names appear only as preset data |
+| Screens | Built: LLM providers and agents (providers table, add and edit with presets, Test result per mode, Remove, agents table with status, kill switch with confirmation), kill-switch banner on every page, Budgets (meters, "Cap reached"), Data policies (confirmation before allowing hosted models; per customer planned in 17, retention planned in 21). Probe errors show raw exception class names (`ux` review L8, open) |
+| v1 compatibility | Built: with an empty registry the `llm` settings group is the hosted provider `default`; an `http://` v1 URL must be registered as an on-prem provider. `make first-run` and the API-based demos need hosted models allowed or an on-prem provider |
+| Two providers of different kinds pass the probe and run the fixtures | Built against fake SDK clients and a fake Splunk (`engine/tests/llm/test_llm_two_providers.py`, `test_llm_worker_registry.py`); the lab run with real keys is the owner action below, not done yet |
 
 ### Deliverables
 - `llm/` package with one `complete(schema, messages, budget) -> (object, usage)` interface; `openai` SDK adapter (OpenAI-compatible, Azure) and `anthropic` SDK adapter.

@@ -33,6 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from parsemaxxing import config
 from parsemaxxing.api import intake
+from parsemaxxing.api.llm_api import router as llm_router
 from parsemaxxing.api.settings_api import router as settings_router
 from parsemaxxing.api.shell import router as shell_router
 from parsemaxxing.auth import events as audit
@@ -43,7 +44,7 @@ from parsemaxxing.auth.routes import router as auth_router
 from parsemaxxing.auth.service import issue_setup_token
 from parsemaxxing.config import REPO, Settings, load_env_file
 from parsemaxxing.ledger import store as db
-from parsemaxxing.orchestrator import promote
+from parsemaxxing.orchestrator import promote, providers
 from parsemaxxing.orchestrator.worker import apply_corrections
 from parsemaxxing.secrets import Kek, VaultError
 from parsemaxxing.settings import SettingsError
@@ -150,7 +151,7 @@ def create_app(
     app.add_middleware(
         CORSMiddleware,
         allow_origins=web_origins,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["Content-Type", "Last-Event-ID", CSRF_HEADER, policy.BACKGROUND_HEADER],
     )
 
@@ -244,6 +245,7 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(settings_router)
     app.include_router(shell_router)
+    app.include_router(llm_router)
 
     @app.get("/health")
     def health(store: StoreDep) -> dict:
@@ -255,6 +257,7 @@ def create_app(
     @app.post("/uploads", status_code=201)
     async def upload(
         who: Admin,
+        request: Request,
         store: StoreDep,
         file: Annotated[UploadFile, File()],
         manifest: Annotated[UploadFile | None, File()] = None,
@@ -284,6 +287,9 @@ def create_app(
                 )
         except intake.UploadRefused as e:
             raise HTTPException(422, f"upload refused: {e}") from None
+        # Egress (design 7.6): refused before anything is saved; the worker checks again.
+        if reason := providers.start_refusal(store.conn, settings, request.app.state.environ):
+            raise HTTPException(409, f"This run cannot start: {reason}.")
         # Fixed names in a fresh per-job folder (appsec M2): no user-derived path, no reuse.
         job = uuid.uuid4().hex[:8]
         path, digest = intake.save(
@@ -695,6 +701,7 @@ def _public(row: dict, detail: bool = False) -> dict:
         "created_by": row.get("created_by"),
         "form": row["form"],
         "tokens": row.get("tokens", 0),
+        "cost_usd": float(row.get("cost_usd") or 0),
         "created_at": str(row["created_at"]),
         "updated_at": str(row["updated_at"]),
     }
@@ -722,6 +729,7 @@ def _public(row: dict, detail: bool = False) -> dict:
                 "version_from",
                 "version_to",
                 "result",
+                "error",
             )
         }
     return out

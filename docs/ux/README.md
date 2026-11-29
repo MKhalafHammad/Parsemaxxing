@@ -22,7 +22,7 @@ Written in Phase 11 by the `ux` agent. These files are the spec the `frontend` a
 | 13 | Sign in, MFA, recovery; setup token; forced MFA enrolment; Account security; API tokens, Users and Audit log screens (interim shell, ahead of Phase 15); `<AdminOnly>` | built (Phase 13), reviewed in [reviews/13.md](reviews/13.md): 3 must-fix items open |
 | 14 | Authentication and LDAP (LDAP part), F11 | planned |
 | 15 | App shell, Overview (without KPIs), first-run setup wizard (F1), Settings (General, Users, API tokens, Security health, Audit log, About, Data policies page), user menu pages, search, light and dark tokens; **v1 screens rehomed**: runs board, new run sheet, run workspace, profile review, approval report | built (Phase 15, branch `phase-15-app-shell`), reviewed in [reviews/15.md](reviews/15.md): 3 blocking items open; Data policies page and Profile page not built |
-| 16 | LLM providers and agents, Budgets, kill switch | planned |
+| 16 | LLM providers and agents, Budgets, kill switch, Data policies (egress only) | built (Phase 16, branch `phase-16-llm-providers`), reviewed in [reviews/16.md](reviews/16.md): 3 blocking items open |
 | 17 | Environments list, customers, environment page and tabs, add-environment wizard (F3), offline environments (F13 part), target environment in the new run sheet | planned |
 | 17b | Add-ons list (replaces `/tas`), add-on page, version page, compare, compare with installed, revert on the sandbox (F8) | planned |
 | 17c | CIM library, CIM and versions tab, spec bundle upload, format check in profile review (F5), data model decision in the approval report (F6) | planned |
