@@ -35,14 +35,17 @@ export function ToneIcon({ tone, label, className }: { tone: Tone; label?: strin
 }
 
 /** A labelled meter: value against a maximum, with the numbers written out. */
-export function Meter({ label, value, max, text, tone = "run" }: { label: string; value: number; max: number; text: string; tone?: Tone }) {
+export function Meter({ label, value, max, text, tone = "run", icon = false }: { label: string; value: number; max: number; text: string; tone?: Tone; icon?: boolean }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const bar = { good: "bg-good", bad: "bg-bad", warn: "bg-warn", run: "bg-run", neutral: "bg-muted" }[tone];
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2 text-[13px]">
         <span className="text-muted">{label}</span>
-        <span className="font-medium tabular-nums">{text}</span>
+        <span className="inline-flex items-center gap-1 font-medium tabular-nums">
+          {icon && (tone === "bad" || tone === "warn") && <ToneIcon tone={tone} className="h-3.5 w-3.5" />}
+          {text}
+        </span>
       </div>
       <div role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={Math.min(value, max)} aria-valuetext={text} className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
         <div className={cn("h-full rounded-full", bar)} style={{ width: `${pct}%` }} />

@@ -112,17 +112,17 @@ export function MainNav({ collapsed = false, onToggle, onNavigate }: { collapsed
 }
 
 type SettingsLink = { label: string; href?: string; planned?: number };
-// docs/ux/screens-settings.md order, plus the two v1 sandbox pages that Environments takes over
-// in Phase 17 (LLM provider becomes "LLM providers and agents" in Phase 16).
+// docs/ux/screens-settings.md order, plus the v1 sandbox page that Environments takes over in
+// Phase 17 and Settings history.
 export const SETTINGS_PAGES: SettingsLink[] = [
   { label: "General", href: "/settings/general" },
-  { label: "LLM provider", href: "/settings/llm" },
+  { label: "LLM providers and agents", href: "/settings/llm" },
+  { label: "Budgets", href: "/settings/budgets" },
   { label: "Sandbox Splunk", href: "/settings/sandbox" },
-  { label: "Budgets", planned: 16 },
   { label: "Authentication and LDAP", href: "/settings/authentication" },
   { label: "Users", href: "/settings/users" },
   { label: "API tokens", href: "/settings/api-tokens" },
-  { label: "Data policies", planned: 21 },
+  { label: "Data policies", href: "/settings/data-policies" },
   { label: "Security health", href: "/settings/security-health" },
   { label: "Audit log", href: "/settings/audit-log" },
   { label: "Settings history", href: "/settings/history" },
