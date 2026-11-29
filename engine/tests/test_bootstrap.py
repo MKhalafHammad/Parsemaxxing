@@ -242,6 +242,7 @@ def test_local_runtime_needs_no_database(monkeypatch, tmp_path):
     monkeypatch.setenv("PARSEMAXXING_PACKAGES_DIR", str(tmp_path))
     s = config.runtime(local=True)
     assert s.dsn == "" and s.secrets.source("llm_api_key") == "env override"
+    assert (s.run_cost_cap_usd, s.daily_cost_cap_usd) == (5.0, 50.0)  # run group defaults
 
 
 # --- one-time v1 .env import ----------------------------------------------------------------

@@ -13,8 +13,10 @@ from parsemaxxing.secrets import Kek, Vault
 from parsemaxxing.settings import (
     PLATFORM,
     ConflictError,
+    DataPolicySettings,
     IngestSettings,
     LlmSettings,
+    RunSettings,
     Scope,
     SettingsError,
     SettingsGroup,
@@ -129,6 +131,39 @@ def test_overrides_only_where_the_field_allows(svc, conn):
         " updated_by) VALUES ('lab', 'acme', 'splunk', 1, 1, '{\"port\": 9000}', 't')"
     )
     assert svc.get(SplunkSettings, ACME).port == 8089
+
+
+def test_data_policy_can_be_tightened_per_environment_and_client(svc):
+    assert svc.get(DataPolicySettings, ACME).hosted_models_allowed is False  # fail safe default
+    svc.set(DataPolicySettings, PLATFORM, {"hosted_models_allowed": True}, actor="t")
+    assert svc.get(DataPolicySettings, ACME).hosted_models_allowed is True  # inherited
+    svc.set(DataPolicySettings, ACME, {"hosted_models_allowed": False}, actor="t")
+    assert svc.get(DataPolicySettings, ACME).hosted_models_allowed is False
+    assert svc.explain(DataPolicySettings, ACME)["hosted_models_allowed"].source == "client"
+    assert svc.get(DataPolicySettings, LAB).hosted_models_allowed is True  # other scopes untouched
+    assert svc.get(DataPolicySettings, Scope("lab", "globex")).hosted_models_allowed is True
+    svc.set(DataPolicySettings, PROD, {"hosted_models_allowed": False}, actor="t")
+    assert svc.get(DataPolicySettings, Scope("prod", "initech")).hosted_models_allowed is False
+    with pytest.raises(SettingsError):
+        svc.set(DataPolicySettings, ACME, {"hosted_models_allowed": "maybe"}, actor="t")
+
+
+def test_cost_caps_are_bounded_and_platform_only(svc):
+    run = svc.get(RunSettings, PLATFORM)
+    assert (run.run_cost_cap_usd, run.daily_cost_cap_usd) == (5.0, 50.0)
+    for values in (
+        {"run_cost_cap_usd": 0},
+        {"run_cost_cap_usd": -1},
+        {"run_cost_cap_usd": 10_001},
+        {"daily_cost_cap_usd": 0},
+        {"daily_cost_cap_usd": 1_000_001},
+    ):
+        with pytest.raises(SettingsError):
+            svc.set(RunSettings, PLATFORM, values, actor="t")
+    with pytest.raises(SettingsError, match="cannot be set for a environment"):
+        svc.set(RunSettings, LAB, {"run_cost_cap_usd": 1}, actor="t")
+    svc.set(RunSettings, PLATFORM, {"run_cost_cap_usd": 2.5, "daily_cost_cap_usd": 20}, actor="t")
+    assert svc.get(RunSettings, PLATFORM).daily_cost_cap_usd == 20.0
 
 
 def test_newer_schema_version_and_invalid_stored_rows_fail_closed(svc, conn):

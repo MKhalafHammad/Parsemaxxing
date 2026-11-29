@@ -341,6 +341,8 @@ class Settings:
     daily_tokens: int = 2_000_000
     llm_slots: int = 2
     max_attempts: int = 5
+    run_cost_cap_usd: float = 5.0
+    daily_cost_cap_usd: float = 50.0
     dsn: str = ""
     secrets: Secrets = field(default_factory=Secrets, repr=False, compare=False)
 
@@ -421,6 +423,8 @@ def runtime(local: bool = False) -> Settings:
         daily_tokens=runs.daily_token_budget,
         llm_slots=runs.llm_slots,
         max_attempts=runs.max_attempts,
+        run_cost_cap_usd=runs.run_cost_cap_usd,
+        daily_cost_cap_usd=runs.daily_cost_cap_usd,
         dsn=dsn,
         secrets=Secrets(refs, dsn=dsn, kek=kek_path(), legacy=legacy),
     )
