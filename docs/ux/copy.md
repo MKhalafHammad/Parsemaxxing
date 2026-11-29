@@ -146,6 +146,19 @@ Where it runs: "Runs on globex-prod (search heads, heavy forwarders)"; "Newer ve
 | `owned by another app: overlay fix possible` | Owned by another add-on: overlay fix possible | warning |
 | `samples unusable: upload the raw file` | Samples unusable: upload the raw file | bad |
 
+### LLM providers (capability probe)
+
+| State | Word | Tone |
+| --- | --- | --- |
+| probe passed | Passed (with the mode and latency) | good |
+| probe failed | Failed | bad |
+| never tested, or test cleared by a change to base URL, kind or model | Not tested | neutral |
+| hosting | Hosted / On-prem (cloud or server icon) | neutral |
+| kill switch | Model calls are on / Model calls are stopped | good / bad |
+| daily meter | Near the cap (80 %) / Cap reached | warning / bad |
+
+Unbuilt items show "Planned (Phase N)" (sidebar, Settings nav, agent rows, Data policies); the phase number stays visible, as built in Phases 15 and 16.
+
 ### Drift
 
 Open · Analysing · Not a real change (dismissed by the Drift Analyst or an admin) · Update running · Deployment proposed · Resolved.
@@ -188,7 +201,9 @@ Verbs, sentence case, naming the object when the screen has more than one. A tra
 | Users | Add user | Reset MFA… | Disable user… |
 | LDAP | Save | Test connection, Test a user lookup | |
 | Retention | | | Delete real data now… |
-| Kill switch | | | Stop all model calls… |
+| Kill switch | | Resume model calls… (when on) | Stop all model calls… |
+| LLM providers | Add provider | Test, Edit… | Remove… (blocked while an agent uses it) |
+| Agent row | Save | | |
 
 Never: "OK", "Submit", "Yes" alone, "Click here".
 
@@ -246,6 +261,9 @@ A confirmation is required for every production action, every irreversible actio
 | Revoke token | Revoke token "ci-runner"? | Anything using it stops working at once. | No | Revoke token |
 | Delete real data now | Delete real data for run 3f9a21c0 now? | Deletes samples, the sandbox copies and raw lines in evidence; reports keep masked lines and numbers. Can't be undone. | Run ID | Delete real data |
 | Kill switch | Stop all model calls? | Every running run pauses at its next model call. No data is lost. | No | Stop model calls |
+| Resume model calls | Resume model calls? | Runs continue from their next model call, within their budgets. | No | Resume model calls |
+| Remove provider | Remove provider Acme hosted? | Removes the provider and deletes its stored API key. Past runs keep their record of the model they used. | No | Remove provider |
+| Allow hosted models | Allow hosted models? | Samples from every customer without its own policy can be sent to hosted providers, unmasked until masking lands (Phase 21). | No | Allow hosted models |
 | Disable user | Disable Avery? | Signs them out everywhere. Their approvals and history stay. | No | Disable user |
 
 The customer list in "Approve deployment, shared" comes from the plan's impact results, never typed by hand.
