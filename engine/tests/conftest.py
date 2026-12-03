@@ -212,6 +212,12 @@ def pg(pg_dsn):
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_update")
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_truncate")
         conn.execute("TRUNCATE ledger, ta_events, ta_versions, tas, jobs, usage")
+        conn.execute("TRUNCATE llm_assignments, llm_providers")
+        conn.execute("TRUNCATE credentials, nodes, environment_customers")
+        conn.execute("DELETE FROM environments WHERE sandbox_id IS NOT NULL")
+        conn.execute("DELETE FROM environments WHERE id <> 'lab'")
+        conn.execute("DELETE FROM customers")
+        conn.execute("DELETE FROM settings_groups WHERE environment NOT IN ('', 'lab')")
         conn.execute(
             "TRUNCATE auth_events, sessions, api_tokens, recovery_codes, user_mfa, auth_throttle,"
             " setup_token, users, secrets, vault_kek"
@@ -220,9 +226,15 @@ def pg(pg_dsn):
             conn.execute(f"ALTER TABLE {table} ENABLE TRIGGER {table}_no_update")
             conn.execute(f"ALTER TABLE {table} ENABLE TRIGGER {table}_no_truncate")
         conn.execute("UPDATE settings SET value = 'false'::jsonb WHERE key = 'kill_switch'")
-        conn.execute(
-            "DELETE FROM settings_groups WHERE grp = 'ldap'"
-        )  # LDAP off unless a test sets it
+        # LDAP off and no stored data policy unless a test sets them
+        conn.execute("DELETE FROM settings_groups WHERE grp IN ('ldap', 'data_policy')")
+    # Hosted models are forbidden by default (fail safe); the synthetic fixtures go to the faked
+    # hosted v1 provider, so tests allow them at the platform unless they test the policy.
+    from parsemaxxing.settings import PLATFORM, DataPolicySettings, SettingsService
+
+    SettingsService(conn, {}).set(
+        DataPolicySettings, PLATFORM, {"hosted_models_allowed": True}, "test"
+    )
     yield db.Store(conn)
     conn.close()
 
@@ -292,12 +304,16 @@ def _no_failure_padding(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _no_network_connection_tests(monkeypatch):
-    """The settings connection tests (POST /settings/llm/test, /settings/splunk/test) never
-    leave the test process; tests that need a result replace these again."""
+    """The connection tests (POST /settings/llm/test, /settings/splunk/test, the provider
+    probe) never leave the test process; tests that need a result replace these again."""
     from parsemaxxing.api import settings_api
 
     def refuse(*_args, **_kwargs):
         raise OSError("no network in tests")
 
     monkeypatch.setattr(settings_api, "llm_call", refuse)
+
+    from parsemaxxing.api import llm_api
+
+    monkeypatch.setattr(llm_api, "probe", refuse)
     monkeypatch.setattr(settings_api, "splunk_call", refuse)

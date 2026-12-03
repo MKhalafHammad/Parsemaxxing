@@ -1,6 +1,6 @@
 # Setup
 
-Every step from an empty machine to an approved add-on, then configuration, usage, tests and troubleshooting. Steps 1 to 7 were tested on a fresh Ubuntu 26.04 VM with v1; the Phase 12 additions (Docker secrets, the KEK, settings import, backups, the `https` profile) the Phase 13 additions (the first admin, sign-in, MFA, API tokens) the Phase 14 LDAP sign-in and the Phase 15 setup wizard and settings screens are described from the code and its tests. The commands are for Ubuntu; on other systems, install the same tools your usual way.
+Every step from an empty machine to an approved add-on, then configuration, usage, tests and troubleshooting. Steps 1 to 7 were tested on a fresh Ubuntu 26.04 VM with v1; the Phase 12 additions (Docker secrets, the KEK, settings import, backups, the `https` profile) the Phase 13 additions (the first admin, sign-in, MFA, API tokens) the Phase 14 LDAP sign-in, the Phase 15 setup wizard and settings screens and the Phase 16 LLM providers and data policy are described from the code and its tests. The commands are for Ubuntu; on other systems, install the same tools your usual way.
 
 The command line gets the stack running (Steps 1 to 5 and the setup token). After you create the first admin and enrol MFA, the web UI's setup wizard takes over: LLM provider, sandbox Splunk and the KEK backup ([Finish setup in the wizard](#finish-setup-in-the-wizard)).
 
@@ -16,6 +16,7 @@ The command line gets the stack running (Steps 1 to 5 and the setup token). Afte
 - [Create the first admin](#create-the-first-admin)
 - [Finish setup in the wizard](#finish-setup-in-the-wizard)
 - [Where settings live](#where-settings-live)
+- [LLM providers and the data policy](#llm-providers-and-the-data-policy)
 - [API token for the CLI](#api-token-for-the-cli)
 - [Step 6: Start the first run](#step-6-start-the-first-run)
 - [Step 7: Review and approve](#step-7-review-and-approve)
@@ -237,7 +238,7 @@ After MFA enrolment the UI opens the setup wizard (`/setup/continue`). The steps
 | LLM provider | Base URL, model and API key, **Save**, then **Test** (one tiny completion, 15 s at most) | Yes (you can **Skip for now** and come back) |
 | Sandbox Splunk | Host, port, the search token and the deploy token, **Save**, then **Test** (each token, the Splunk version, whether the CIM add-on is installed) | Yes |
 | KEK backup | Copy the KEK off the server as in [Back up the KEK](#back-up-the-kek), then tick the box. The wizard never asks for the key itself | Yes |
-| Production environment | Nothing yet: shown as **planned** (Phase 17) | No |
+| Production environment | **Add one now** opens the add-environment wizard ([Add a production environment](#add-a-production-environment)), or **Later** | No |
 
 With the bundled stack, `make up` passes the LLM settings and the Splunk tokens from `.env`, so those fields show **Managed by environment variable** and are read-only; only **Test** is needed there. A Test counts on the checklist only while the settings it tested are unchanged.
 
@@ -250,7 +251,10 @@ API keys and tokens you type are write-only: after **Save** they go into the vau
 | Page | Holds | Who changes it |
 | --- | --- | --- |
 | Settings > General | Every settings group from the engine (run limits, ingest caps, backup recipient, sign-in and session times, the default theme), each with its source: default, set here, or managed by an environment variable (read-only, with the variable's name) | Admins; the sign-in group also asks for your password |
-| Settings > LLM provider | Base URL, model, API key, Test | Admins |
+| Settings > LLM providers and agents | Providers (add from a preset, edit, Test, Remove), the model each agent uses (primary and fallback), the kill switch, and the default provider form (base URL, model, API key, Test) used while no provider is registered ([LLM providers and the data policy](#llm-providers-and-the-data-policy)) | Admins (viewers read) |
+| Settings > Budgets | Tokens and cost today, the per-run token and cost caps, the daily token budget and daily cost cap, calls at once | Admins (viewers read) |
+| Settings > Data policies | Whether hosted models may receive samples, platform default; each production environment overrides it on its **Data policy** tab | Admins (viewers read) |
+| Environments | Customers, sandboxes and production environments, their nodes, tokens, clients and indexes ([Add a production environment](#add-a-production-environment)) | Admins (viewers read) |
 | Settings > Sandbox Splunk | Host, port, search and deploy tokens, Test; an environment setting for `lab`, not a platform one | Admins |
 | Settings > Authentication | LDAP ([LDAP](#ldap)) | Admins |
 | Settings > Users, API tokens, Audit log | Accounts, tokens, the audit trail | Admins (viewers read the audit log) |
@@ -265,6 +269,81 @@ Each section is saved on its own. If someone else saved the same section after y
 **Theme.** Choose light, dark, system or the platform default in the user menu (top right). The choice is a cookie in your browser only; the platform default is `ui.default_theme` on General.
 
 **Idle sign-out.** After 30 minutes without activity (`auth.idle_timeout_minutes`) you are signed out. Two minutes before, a banner says so with **Stay signed in**. Background refreshes do not count as activity, so an open tab still times out. The 12-hour absolute limit cannot be extended.
+
+## LLM providers and the data policy
+
+**Hosted models are off by default.** `data_policy.hosted_models_allowed` is false until masking at the LLM client lands (Phase 21), so no sample goes to a hosted provider unless an admin allows it. With this default, a run whose agents use a hosted provider is refused at upload with a message that names the agent, the provider and the scope, and the Overview checklist shows **Allow hosted models, or assign on-prem models**. The provider built from `LLM_BASE_URL` (the bundled Meta Model API default) counts as hosted.
+
+Pick one before the first run:
+
+| Choice | Do this | When |
+| --- | --- | --- |
+| Allow hosted models | **Settings → Data policies**, **Allow hosted models**, confirm (the engine route is `PUT /settings/data_policy`, admin session only, so not from the CLI with an API token) | Only synthetic logs (the bundled fixtures). Real logs must not reach a hosted model before Phase 21 |
+| Use an on-prem model | **Settings → LLM providers and agents**, **Add provider**, a self-hosted preset (vLLM, Ollama, LM Studio) or your own URL, hosting **On-prem**, then **Test** and assign it to every agent | Any log, as long as the model really runs inside your network |
+
+**Which policy a run follows.** Pick its customer in **New run** (optional). A run with a customer may use hosted models only if the platform, its sandbox and every environment that customer is in allow them (and, on a shared environment, that customer's own row). A run without a customer is refused while any stored policy anywhere forbids hosted models, so pick the customer when one environment forbids them and another allows them.
+
+**Providers.** **Add provider** fills the form from a preset (Meta Model API, OpenAI, Azure OpenAI, Anthropic, Google Gemini through its OpenAI-compatible endpoint, Mistral, vLLM, Ollama, LM Studio); you set the model, the API key and the prices. The key is write-only: it goes into the vault, and the page shows only "Set". Changing the base URL needs the key again. A hosted provider needs an `https://` URL; the engine never follows a redirect to another host. **Hosted** or **On-prem** is what you declare: mark a provider on-prem only if it runs inside your network.
+
+**Test** makes one tiny call per structured-output mode (strict JSON schema, then a tool call, then JSON mode with validation) and records the first one that works. A provider must pass Test before an agent can use it, and changing its URL, kind or model clears the result. Test calls count against the day's budget.
+
+**Agents.** Each agent (Profiler, Index-time, Extraction, CIM mapper; Router and Drift Analyst later) gets a primary and an optional fallback. The fallback is used only when the primary fails at the network or service level (connection, timeout, 408, 409, 429, 5xx), never to retry a bad answer, and never if the data policy forbids it.
+
+**Budgets.** Settings → Budgets: a per-run token cap and cost cap, a daily token budget and a daily cost cap, all across every provider. Costs come from the prices you enter, which start at 0: a provider left at 0 is never stopped by a cost cap (the page warns). The run cost cap is checked before each call, so the last call of a run can go over it. **Stop all model calls…** on LLM providers and agents is the kill switch; a banner on every page shows it is on.
+
+**The v1 settings.** While no provider is registered, the `llm` settings (or `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`) are the one provider `default` for every agent, and it is treated as hosted. With an `http://` URL there no run can start: register that server as an on-prem provider instead.
+
+## Add a production environment
+
+Built in Phase 17 (in review). Production environments are registered, discovered and tested; nothing is deployed to them yet (Phase 18), and every run is still built and tested on the sandbox `lab`. Only `lab` runs jobs: other sandboxes can be added and tested, but a run on them is refused until a later phase.
+
+**Before you start**
+
+1. Add the customer: **Environments → Customers → Add customer** (an id such as `globex`, a name, and real-sample retention in days, 0 to 30, default 30; deletion is enforced from Phase 21). A shared (MSSP) environment needs its customers first too.
+2. Create the service accounts on the Splunk side (next section) and keep the read token at hand.
+
+**The wizard** (**Environments → Add environment**):
+
+| Step | What you enter |
+| --- | --- |
+| Type and customer | Name and id, kind (production or sandbox), model (dedicated to one customer, or shared by several), the customer, the sandbox it is tested on |
+| How Parsemaxxing connects | **Connected** (Parsemaxxing reaches each node on port 8089) or **Handoff only** (no network path), and delivery mode (`handoff` by default). These can't be changed after you create the environment yet |
+| Entry search head and nodes | Connected: the search head (or standalone) management URL, `https://<host>:8089`, and the read token. **Discover** lists the nodes Splunk reports; tick the ones to add. Nothing unticked is added. The token is stored only on the node you entered; add each other node's token on **Credentials**. Hosts marked **Reported by the node, not verified** come from a deployment server's client list: check them before ticking. Handoff-only: enter the nodes, roles and versions by hand |
+| Clients and indexes | Shared only: the index pattern with `<client>` (for example `cus_<client>_*`) and each client's exceptions. Overlaps between clients, and shared indexes such as `main`, `summary` or `notable`, are refused |
+| Run all tests | Each node's test (120 s for all nodes at most) |
+
+You can also start from an existing environment (**New environment from this one**): its non-secret settings are copied; nodes, tokens and CA bundles never are.
+
+**Connection test.** **Test** on a node (Connection tab) or **Run all tests** checks, in order: DNS, TCP, TLS, the token, the role's capabilities, the Splunk version, the node's roles and the token's expiry. Each step shows what failed and how to fix it. TLS is verified by default; upload the node's CA bundle in its node dialog. Turning verification off is per node, admin-only, audited and shown as a warning wherever the node appears. Management URLs must be `https`, and loopback, link-local, cloud metadata and other reserved addresses are refused. Tests run when you press the button; there is no schedule.
+
+**Token expiry.** The expiry is read from each token. The environment shows a warning 14 days before and once a token has expired. Replace it on **Credentials**.
+
+### Service accounts
+
+Parsemaxxing never creates roles in production. **Credentials → Show the Splunk role script** shows a bash script that a Splunk admin reads and runs on a node of that environment:
+
+- `parsemaxxing_read`: searches only the indexes you list and `_internal`, with no write capability. On a dedicated environment, enter the indexes under **Indexes this account may search**; on a shared one the script uses every client's allowlist. With no indexes the read role can search only `_internal` (the page warns).
+- `parsemaxxing_deploy` (tick **Include parsemaxxing_deploy**, managed delivery only): installs apps, searches no index. Its capabilities are not final until the lab probe answers them (lab question Q12).
+- Each account gets a token valid for 90 days. The script asks for the admin password and each new password when it runs and passes them to `curl` on standard input; it holds no secret. It verifies TLS against `CA_FILE` (default `$SPLUNK_HOME/etc/auth/cacert.pem`), with `SPLUNK_URL` set to a host name the node's certificate names.
+- Paste each printed token into **Credentials** for its node. Tokens are write-only: the page shows only whether one is set, when, and the days left.
+
+Until lab question Q16 is answered, the read role also has `list_all_objects` and `rest_properties_get` and keeps `_internal` (accepted risk R34 in the threat model).
+
+### Supported versions
+
+From `engine/parsemaxxing/environments/versions.py`:
+
+| Splunk Enterprise | Supported | Minimum Splunk_SA_CIM |
+| --- | --- | --- |
+| Below 10.2 | No: the test fails with "Splunk Enterprise <version> is not supported; Parsemaxxing supports 10.2 and later" | — |
+| 10.2, 10.4, 10.6 (tested) | Yes | 6.3.0 |
+| 10.7 and later | Yes | 8.5.0 |
+
+Below the CIM minimum the environment shows the problem and names the minimum. A production environment whose Splunk major and minor version differ from its sandbox's shows a warning; on its **Sandbox** tab you can mark the mismatch as blocking instead.
+
+### Handoff-only environments
+
+For production with no network path from Parsemaxxing (offline or air-gapped). Choose **Handoff only** in step 2. No node is tested and nothing connects to the network; you enter each node's roles and the Splunk and CIM versions by hand. Its health shows **No connection (handoff only)**. Delivery to it is a handoff bundle (Phase 18).
 
 ## API token for the CLI
 
@@ -293,12 +372,13 @@ Sample logs come with the repository, in `engine/parsemaxxing/generator/fixtures
 
 Ignore the `.manifest.json` files: they are answer keys, and you don't need to upload them.
 
-1. Open http://localhost:3000 and click **New run**.
-2. Choose `engine/parsemaxxing/generator/fixtures/acme_vpn.json` as the log file, then click **Start run**. Vendor, product and timezone are optional.
-3. Check what the Profiler found on the profile review screen, then click **Confirm profile**.
-4. Watch the agents work. Each attempt is deployed to Splunk and checked. The run takes a few minutes and stops at **Awaiting approval**.
+1. Allow hosted models for these synthetic logs, or assign an on-prem provider ([LLM providers and the data policy](#llm-providers-and-the-data-policy)). Without one of them the run is refused with "This run cannot start: …".
+2. Open http://localhost:3000 and click **New run**.
+3. Choose `engine/parsemaxxing/generator/fixtures/acme_vpn.json` as the log file, then click **Start run**. Vendor, product and timezone are optional.
+4. Check what the Profiler found on the profile review screen, then click **Confirm profile**.
+5. Watch the agents work. Each attempt is deployed to Splunk and checked. The run takes a few minutes and stops at **Awaiting approval**.
 
-**Or from the terminal:** `.venv/bin/parsemaxxing run engine/parsemaxxing/generator/fixtures/acme_vpn.json --token-file ~/.pmx-token` ([API token for the CLI](#api-token-for-the-cli)). `make first-run` uses the same token from `PARSEMAXXING_API_TOKEN`. Uploading the same log twice opens the existing run.
+**Or from the terminal:** `.venv/bin/parsemaxxing run engine/parsemaxxing/generator/fixtures/acme_vpn.json --token-file ~/.pmx-token` ([API token for the CLI](#api-token-for-the-cli)). `make first-run` uses the same token from `PARSEMAXXING_API_TOKEN` and needs the same data-policy step; when the engine refuses the run it prints the engine's reason. Uploading the same log twice opens the existing run.
 
 ## Step 7: Review and approve
 
@@ -338,7 +418,7 @@ Parsemaxxing is source-available, not open source. Versions up to and including 
 
 ## Real log retention
 
-Planned (Phase 21, design 7.19). Today nothing is deleted on a schedule: use synthetic logs, or remove real samples and their jobs yourself.
+Planned (Phase 21, design 7.19). Today nothing is deleted on a schedule: use synthetic logs, or remove real samples and their jobs yourself. Each customer already has a retention value (0 to 30 days, default 30, on **Environments → Customers**); it is stored but not enforced until Phase 21.
 
 When it lands: real samples (uploaded or pulled from Splunk), their copies in the `pmx_` test index, raw lines in evidence, reports and transcripts, and masking maps are deleted 30 days after the job ends by default. An admin can shorten this per client down to 0 days; nothing is kept longer than 30 days. Job metadata, ledger events, check results and numbers, add-on versions and each version's masked regression set stay.
 
@@ -368,15 +448,7 @@ Bootstrap values live in `.env`; runtime settings in the settings store and secr
 
 Both together: `COMPOSE_PROFILES=cli,https`.
 
-**Using a self-hosted Muse Spark Open (on-prem mode).** Run Muse Spark Open behind an OpenAI-compatible endpoint inside your network. Then point Parsemaxxing at it:
-
-```bash
-LLM_BASE_URL=https://llm.example.com/v1
-LLM_MODEL=<model name your server exposes>
-LLM_API_KEY=<key your server expects, or any placeholder if none>
-```
-
-Nothing else changes, and sample logs never leave your network. Put the key in `LLM_API_KEY`, never in the URL: a base URL with a user name or password (`https://user:pass@...`) is refused. If you already imported your `.env` into the settings store, run the import again after the change ([Settings and secrets](#settings-and-secrets)).
+**Using a self-hosted Muse Spark Open (on-prem mode).** Run Muse Spark Open, or any model, behind an OpenAI-compatible endpoint inside your network (for example `https://llm.example.com/v1`). Register it under **Settings → LLM providers and agents → Add provider** with hosting **On-prem**, the model name your server exposes and its key (any placeholder if none), **Test** it and assign it to every agent ([LLM providers and the data policy](#llm-providers-and-the-data-policy)). Sample logs then never leave your network, and runs start with hosted models still forbidden. Pointing `LLM_BASE_URL` at it is not enough on its own: that provider counts as hosted, and with an `http://` URL there no run can start. Never put a key in a URL: a base URL with a user name or password (`https://user:pass@...`) is refused.
 
 **Serving the UI on the network, outside Docker.** Start the UI with `HOSTNAME=0.0.0.0` (set it explicitly: shells often set `HOSTNAME` to the machine's name) and add the server's address to `ALLOWED_HOSTS` and `WEB_ORIGINS` (see the note at the end of [.env.example](../.env.example)), then open the port in the server's firewall. With firewalld, `sudo firewall-cmd --add-port=3000/tcp --permanent` changes only the saved rules: run `sudo firewall-cmd --reload` to apply them. Every route needs a sign-in, but exposure beyond localhost is not supported until Phases 12 to 14 are reviewed and merged, and over plain http on a host name other than `localhost` browsers drop the `__Host-` session cookie: use https there.
 
@@ -557,7 +629,8 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 │   ├── parsemaxxing/
 │   │   ├── api/             FastAPI routes, upload checks and the SSE stream (built)
 │   │   ├── orchestrator/    three-stage run loop, workers, approval and promotion (built)
-│   │   ├── agents/          LLM client, Profiler, Index-time, Extraction, CIM mapper (built)
+│   │   ├── agents/          Profiler, Index-time, Extraction, CIM mapper: prompts and schemas (built)
+│   │   ├── llm/             provider adapters, per-agent routing, probe, egress check, budgets (built)
 │   │   ├── tools/           lab probes, Splunk client, search guard, test_regex (built)
 │   │   ├── guardrails/      index-time and search-time gates, final package gate, adversarial suite (built)
 │   │   ├── validator/       index-time, extraction and CIM checks (built)
@@ -566,6 +639,7 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 │   │   ├── settings/        typed, versioned settings with history and import (built)
 │   │   ├── secrets/         the vault: AES-256-GCM envelope encryption under the KEK (built)
 │   │   ├── auth/            local accounts, sessions, MFA, API tokens, route policy, audit, LDAP (built)
+│   │   ├── environments/    customers, environments, nodes, discovery, connection tests, versions (built)
 │   │   ├── cim_spec/        CIM 8.7.0 required fields and allowed values, pinned from Splunk_SA_CIM (built)
 │   │   └── generator/       synthetic logs in four formats + truth manifests; fixtures/ (built)
 │   └── tests/               engine tests
@@ -597,6 +671,13 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 - **`FAILED: the CIM add-on is not installed`.** `lab/` has no CIM package, or more than one. See [Step 4](#step-4-add-the-splunk-cim-add-on), then run `make up` again.
 - **`permission denied while trying to connect to the docker API`.** Your user can't reach Docker yet. See [Step 2](#step-2-let-your-user-run-docker), and remember to log out and back in.
 - **`open .env: permission denied`.** `.env` is owned by root, usually from an older `sudo make up`. Run `sudo chown "$USER":"$USER" .env`.
+- **"This run cannot start: agent … provider … is hosted, and hosted models are not allowed by …"** (HTTP 409 from the upload, `make first-run` or a `demo/` script). The data policy forbids hosted models, which is the default. Allow them in **Settings → Data policies** (synthetic logs only) or assign an on-prem provider ([LLM providers and the data policy](#llm-providers-and-the-data-policy)).
+- **"This run cannot start: only the sandbox lab runs jobs in this version."** The upload named another sandbox. Use `lab` (the default) until runs on other sandboxes are built.
+- **A run with no customer is refused, but the platform allows hosted models.** Some environment or client forbids them, and a run without a customer is checked against every stored policy. Pick the customer in **New run**, or use an on-prem provider.
+- **A node test fails at `tls`.** The node's certificate does not chain to its CA bundle, or its host name does not match the management URL. Upload the CA in the node dialog, or use the host name the certificate names. **A node test stops with "the node answered too slowly".** One test may take 30 s at most; check the network path to port 8089.
+- **"this address is not allowed for a Splunk node".** The management URL resolves to a loopback, link-local, cloud metadata or other reserved address. Use the node's real address.
+- **"This run cannot start: … has not passed a test"** or **"no provider assigned"**. Run **Test** on that provider in Settings → LLM providers and agents, then assign it.
+- **A run waits and does not move.** Check Settings → Budgets: when the daily token budget or the daily cost cap is reached, workers stop claiming runs and making model calls until the next UTC day (the run itself does not show the reason yet). The kill switch has the same effect and shows a banner.
 - **`make first-run` ends with `error`.** Read the reason with `docker compose logs --tail=40 engine`. Running `make first-run` again starts a new run.
 - **The engine logs 401 from Splunk.** The service tokens last 7 days. Run `make up` again: it replaces all three in `.env`, and a token set in `.env` wins over the vault ([Settings and secrets](#settings-and-secrets)).
 - **`could not hand the secret files to uid 10001: is Docker running?`** `make secrets` (also run by `make setup` and `make up`) needs Docker. Start it, or use `DOCKER="sudo docker"`.
@@ -612,7 +693,7 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 - **A directory user gets "Sign-in failed".** Run Test a user lookup with that name. "Not found" or more than one entry: fix the user search base or the filter. Found but no role: add one of the user's groups to the mapping. The audit log records the reason (for example `not_found`, `ambiguous` or `no_group`).
 - **`no API token: set PARSEMAXXING_API_TOKEN or pass --token-file`.** Create a token ([API token for the CLI](#api-token-for-the-cli)). A token file readable by group or others, or a link, is refused.
 - **`make first-run` or a `demo/` script fails with HTTP 401 or asks for `PARSEMAXXING_API_TOKEN`.** Create an admin API token under Settings > API tokens, save it with mode 0600, and `export PARSEMAXXING_API_TOKEN=$(cat ~/.pmx-token)`.
-- **Meta API errors:**
-  - 401/403: check `LLM_API_KEY`.
-  - 404: check `LLM_BASE_URL` and `LLM_MODEL`.
+- **Model API errors** (the run ends with the error class and status; **Test** on the provider shows the same per mode):
+  - 401/403: check the provider's API key (or `LLM_API_KEY` for the default provider).
+  - 404: check the base URL and the model (or `LLM_BASE_URL` and `LLM_MODEL`).
   - 429: you hit a rate limit or used up your credits. Check the spend limit on your Meta billing page.

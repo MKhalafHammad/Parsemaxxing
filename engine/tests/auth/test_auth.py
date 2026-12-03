@@ -113,6 +113,12 @@ def _path(path: str) -> str:
         .replace("{session_id}", str(uuid.uuid4()))
         .replace("{app_name}", "TA-parsemaxxing-acme-firewall")
         .replace("{group}", "run")
+        .replace("{provider_id}", "acme-none")
+        .replace("{agent}", "profiler")
+        .replace("{eid}", "lab")
+        .replace("{cid}", "acme")
+        .replace("{nid}", str(uuid.uuid4()))
+        .replace("{kind}", "search_token")
     )
 
 

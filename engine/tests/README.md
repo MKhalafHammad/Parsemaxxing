@@ -1,6 +1,6 @@
 # engine/tests
 
-pytest suite for the `parsemaxxing` package, mirroring its layout. Includes the adversarial regression suite in `adversarial/` (nullQueue, newline injection, path traversal, injected log lines, constant-value gaming, forbidden searches). PostgreSQL tests are skipped when the test database is unreachable. Synthetic data only.
+pytest suite for the `parsemaxxing` package, mirroring its layout. Includes the adversarial regression suite in `adversarial/` (nullQueue, newline injection, path traversal, injected log lines, constant-value gaming, forbidden searches, and since Phase 17 the tenant base search: indexes outside the allowlist, pipeline escapes, overlapping allowlists). `environments/` tests the pure Phase 17 modules against a fake transport (`environments/fakes.py`), never a real Splunk; `api/test_environments_api.py` and `api/test_environments_acceptance.py` need PostgreSQL. PostgreSQL tests are skipped when the test database is unreachable. Synthetic data only.
 
 ## LDAP against a real OpenLDAP (`ldap_integration`)
 

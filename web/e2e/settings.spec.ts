@@ -1,7 +1,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { expect, signedInAs, test, user } from "./fixtures";
-import { GROUPS, HEALTH, mockShell, secret, setupStatus, tabTo, VIEWS } from "./shell-fixtures";
+import { GROUPS, HEALTH, mockShell, secret, setupStatus, tabTo, V1_PROVIDERS, VIEWS } from "./shell-fixtures";
 
 const err = (status: number, message: string, headers: Record<string, string> = {}) => ({ status, headers, json: { error: { code: "e", message, request_id: "rid-1" }, detail: message } });
 
@@ -29,7 +29,7 @@ test("General: each group from its schema, with source badges; env-managed is re
   await expect(runs).toContainText("Managed by environment variable");
   await expect(runs).toContainText("PARSEMAXXING_MAX_ATTEMPTS");
   await expect(runs.getByLabel("Attempts per stage")).toHaveCount(0); // a bootstrap setting has no input
-  await expect(runs.getByLabel("Daily token budget")).toHaveValue("2000000");
+  await expect(runs.getByLabel("Daily token cap across providers")).toHaveCount(0); // on Budgets
 
   const look = page.getByRole("form", { name: "Appearance settings" });
   await expect(look.getByRole("button", { name: "Save" })).toBeDisabled();
@@ -89,12 +89,12 @@ test("General: a viewer sees values and sources, no inputs, Save disabled Admin 
 });
 
 test("LLM provider: the key is write-only; a new base URL needs the key again; errors land on fields; Test", async ({ page }) => {
-  await mockShell(page);
+  await mockShell(page, { providers: V1_PROVIDERS });
   const puts = recordPut(page, "llm", (b) => (b.values as Record<string, unknown>).model === "bad" ? err(422, "invalid llm settings at platform: ['model']") : { json: VIEWS.llm });
   let tested = 0;
   await page.route("**/api/engine/settings/llm/test", (r) => (tested++, r.fulfill({ json: { ok: true, reason: null, message: "The provider answered.", latency_ms: 420, tokens: 12, model: "muse-spark" } })));
   await page.goto("/settings/llm");
-  const form = page.getByRole("form", { name: "Provider settings" });
+  const form = page.getByRole("form", { name: "Default provider settings" });
   const key = form.getByRole("group", { name: "API key setting" });
   await expect(key).toContainText("Set, updated");
   await expect(form.getByLabel("New api key")).toHaveCount(0); // no input until Change…
@@ -126,12 +126,12 @@ test("LLM provider: the key is write-only; a new base URL needs the key again; e
 });
 
 test("LLM provider: with the key from a variable the base URL can't change here", async ({ page }) => {
-  await mockShell(page);
+  await mockShell(page, { providers: V1_PROVIDERS });
   await page.route(/\/api\/engine\/settings\/llm$/, (r) =>
     r.fulfill({ json: { ...VIEWS.llm, fields: { ...VIEWS.llm!.fields, api_key: { ...secret(true), source: "environment variable", read_only: true, set_here: false, settable_here: true } } } }),
   );
   await page.goto("/settings/llm");
-  const form = page.getByRole("form", { name: "Provider settings" });
+  const form = page.getByRole("form", { name: "Default provider settings" });
   await expect(form.getByLabel("Base URL")).toHaveCount(0);
   await expect(form).toContainText("comes from environment variable LLM_API_KEY");
 });
@@ -161,7 +161,7 @@ test("Sandbox Splunk: lab scope, both tokens again for a new host, Test with the
 
 for (const role of ["admin", "viewer"] as const) {
   test(`LLM and sandbox pages as ${role}: Test is admin only`, async ({ page }) => {
-    await mockShell(page);
+    await mockShell(page, { providers: V1_PROVIDERS });
     await signedInAs(page, role);
     for (const path of ["/settings/llm", "/settings/sandbox"]) {
       await page.goto(path);
@@ -383,7 +383,7 @@ test("the setup wizard, keyboard only: provider, sandbox, KEK backup, production
   await page.keyboard.press("Enter");
 
   const prod = page.getByRole("region", { name: "Production environment (optional)" });
-  await expect(prod).toContainText(/planned \(Phase 17\)/i);
+  await expect(prod.getByRole("link", { name: "Add one now" })).toHaveAttribute("href", "/environments/new");
   await tabTo(page, prod.getByRole("button", { name: "Later" }));
   await page.keyboard.press("Enter");
   const done = page.getByRole("region", { name: "Done" });

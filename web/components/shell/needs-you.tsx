@@ -46,8 +46,8 @@ export function describe(item: NeedsYouItem): Copy {
   }
 }
 
-type State = { data: NeedsYou | null; error: boolean; reload: () => void };
-const NeedsYouContext = createContext<State>({ data: null, error: false, reload: () => undefined });
+type State = { data: NeedsYou | null; error: boolean; reload: () => void; killSwitch: boolean };
+const NeedsYouContext = createContext<State>({ data: null, error: false, reload: () => undefined, killSwitch: false });
 export const useNeedsYou = () => useContext(NeedsYouContext);
 
 /** Polls GET /needs-you (a background read, paused in a hidden tab) for the bell and Overview. */
@@ -55,10 +55,13 @@ export function NeedsYouProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<NeedsYou | null>(null);
   const [error, setError] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [killSwitch, setKillSwitch] = useState(false);
   const seen = useRef<Set<string> | null>(null);
 
   const reload = useCallback(() => {
     if (document.hidden) return;
+    // The kill switch state for the shell banner, on the same timer (a failed read keeps the last state).
+    api<{ kill_switch: boolean }>("/llm/usage", BACKGROUND).then((u) => setKillSwitch(u.kill_switch === true), () => undefined);
     api<NeedsYou>("/needs-you", BACKGROUND).then(
       (d) => {
         const keys = d.items.map((i) => describe(i).key);
@@ -82,7 +85,7 @@ export function NeedsYouProvider({ children }: { children: React.ReactNode }) {
   }, [reload]);
 
   return (
-    <NeedsYouContext.Provider value={{ data, error, reload }}>
+    <NeedsYouContext.Provider value={{ data, error, reload, killSwitch }}>
       {children}
       <div aria-live="polite" className="sr-only">
         {announce}

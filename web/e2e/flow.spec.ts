@@ -18,6 +18,8 @@ test("keyboard-only: upload, confirm the profile, approve", async ({ page }) => 
   await page.keyboard.press("Tab"); // update an existing TA (no: a new build); no manifest field
   await expect(page.getByLabel(/manifest/i)).toHaveCount(0);
   await expect(page.getByLabel("Update an existing TA (new log format)")).toBeFocused();
+  await page.keyboard.press("Tab"); // customer (optional: No customer)
+  await expect(page.getByLabel("Customer", { exact: true }).last()).toBeFocused();
   await page.keyboard.press("Tab"); // vendor
   await expect(page.getByLabel("Vendor")).toBeFocused();
   await page.keyboard.type("acme");

@@ -13,7 +13,7 @@ Written in Phase 11 by the `ux` agent. These files are the spec the `frontend` a
 | [screens-settings.md](screens-settings.md) | Settings sub-pages | planned (Phases 13 to 21) |
 | [copy.md](copy.md) | Voice, vocabulary, status words, button labels, error pattern, confirmation dialogs, empty states | planned (Phase 15 for all screens) |
 | [accessibility.md](accessibility.md) | WCAG 2.2 AA requirements, axe and keyboard testing, light and dark tokens | planned (Phase 15) |
-| `reviews/<phase>.md` | Findings from reviewing built screens | [13](reviews/13.md), [15](reviews/15.md) |
+| `reviews/<phase>.md` | Findings from reviewing built screens | [13](reviews/13.md), [15](reviews/15.md), [16](reviews/16.md), [17](reviews/17.md) |
 
 ## Status by screen and phase
 
@@ -22,8 +22,8 @@ Written in Phase 11 by the `ux` agent. These files are the spec the `frontend` a
 | 13 | Sign in, MFA, recovery; setup token; forced MFA enrolment; Account security; API tokens, Users and Audit log screens (interim shell, ahead of Phase 15); `<AdminOnly>` | built (Phase 13), reviewed in [reviews/13.md](reviews/13.md): 3 must-fix items open |
 | 14 | Authentication and LDAP (LDAP part), F11 | planned |
 | 15 | App shell, Overview (without KPIs), first-run setup wizard (F1), Settings (General, Users, API tokens, Security health, Audit log, About, Data policies page), user menu pages, search, light and dark tokens; **v1 screens rehomed**: runs board, new run sheet, run workspace, profile review, approval report | built (Phase 15, branch `phase-15-app-shell`), reviewed in [reviews/15.md](reviews/15.md): 3 blocking items open; Data policies page and Profile page not built |
-| 16 | LLM providers and agents, Budgets, kill switch | planned |
-| 17 | Environments list, customers, environment page and tabs, add-environment wizard (F3), offline environments (F13 part), target environment in the new run sheet | planned |
+| 16 | LLM providers and agents, Budgets, kill switch, Data policies (egress only) | built (Phase 16, branch `phase-16-llm-providers`), reviewed in [reviews/16.md](reviews/16.md): 3 blocking items open |
+| 17 | Environments list, customers, environment page and tabs, add-environment wizard (F3), offline environments (F13 part), target environment in the new run sheet | built in part (Phase 17, branch `phase-17-environments`), reviewed in [reviews/17.md](reviews/17.md): 3 blocking items open; built and deferred listed in [screens-environments.md](screens-environments.md#phase-17-status) |
 | 17b | Add-ons list (replaces `/tas`), add-on page, version page, compare, compare with installed, revert on the sandbox (F8) | planned |
 | 17c | CIM library, CIM and versions tab, spec bundle upload, format check in profile review (F5), data model decision in the approval report (F6) | planned |
 | 18 | Deployments list, new deployment dialog, deployment page with relay console and handoff runbook (F7), relay setup, revert per production environment | planned |

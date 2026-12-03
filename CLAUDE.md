@@ -1,6 +1,6 @@
 # Parsemaxxing
 
-Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (TA) and delivers it to one or more Splunk Enterprise environments. Agents study the logs and propose the TA stage by stage (index-time, extraction, CIM mapping); deterministic code deploys each attempt to a standalone **sandbox** Splunk, ingests the samples into a `pmx_` test index, and fixed SPL checks decide pass or fail. A human approves the exact package (SHA-256) before it is registered, and approves each deployment to a production environment separately. Today (v1 code) it serves one standalone Splunk and one LLM provider with no login; the multi-environment platform (v2) is being built phase by phase and everything not built is marked **planned**.
+Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (TA) and delivers it to one or more Splunk Enterprise environments. Agents study the logs and propose the TA stage by stage (index-time, extraction, CIM mapping); deterministic code deploys each attempt to a standalone **sandbox** Splunk, ingests the samples into a `pmx_` test index, and fixed SPL checks decide pass or fail. A human approves the exact package (SHA-256) before it is registered, and approves each deployment to a production environment separately. Today it runs every job on one standalone Splunk (the sandbox `lab`) with logins, roles, a settings store, a vault and any LLM provider per agent, and it registers customers, environments and their nodes, discovers topology and tests each connection (Phase 17); the rest of the multi-environment platform (v2) is being built phase by phase and everything not built is marked **planned**.
 
 **Source of truth: [docs/design.md](docs/design.md)** and [docs/build-plan.md](docs/build-plan.md) (phases and status). Read the relevant section before any change. If a request conflicts with it, the design doc wins; raise the conflict instead of guessing.
 
@@ -10,23 +10,24 @@ First built during the Meta Global AI Developer Hackathon (October–November 20
 ## Stack
 
 - `engine/`: Python 3.12, FastAPI, Pydantic, PostgreSQL (job queue, ledger, registry), `splunk-sdk` (REST :8089, token auth), `openai` SDK, `regex` for `test_regex`. Conventions: [engine/CLAUDE.md](engine/CLAUDE.md).
-- Planned for v2 (each gets a line in the design doc's tech stack table when it lands): `ldap3`, `argon2-cffi`, `pyotp` (Phases 13–14), `cryptography` (vault, Phase 12), `anthropic` (Phase 16), `pgvector`, `fastembed` (Phase 20), the relay SSH library chosen in Phase 11 (Q18), the chart library chosen by `frontend` (Q19).
+- Built in v2 so far: `cryptography` (vault, Phase 12), `argon2-cffi`, `pyotp` (Phase 13), `ldap3` (Phase 14), `anthropic` (Anthropic adapter, Phase 16).
+- Planned for v2 (each gets a line in the design doc's tech stack table when it lands): `pgvector`, `fastembed` (Phase 20), the relay SSH library chosen in Phase 11 (Q18), the chart library chosen by `frontend` (Q19).
 - `web/`: Next.js + shadcn/ui, live updates over server-sent events from FastAPI. Conventions: [web/CLAUDE.md](web/CLAUDE.md).
-- Runtime LLM: the `llm` settings group (base URL, model) and a vault secret for the API key; `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` still work as read-only overrides and the v1 fallback. Never hardcode them. Planned (Phase 16): any provider and model per agent.
+- Runtime LLM: the provider registry (`llm/`, Phase 16): any OpenAI-compatible, Azure OpenAI or Anthropic provider, a primary and fallback model per agent, keys in the vault. With an empty registry the `llm` settings group (base URL, model, vault key) is the one "default" provider; `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` still work as read-only overrides there. Never hardcode them.
 - Local stack: `docker-compose.yml` (Splunk Enterprise sandbox, PostgreSQL, engine, web), values from `.env`. Supported Splunk Enterprise: 10.2 and later; Splunk Cloud is out of scope.
 
 ## Layout
 
 ```
 engine/parsemaxxing/  built: api orchestrator agents tools guardrails validator ta_builder ledger cim_spec generator
-                      planned: auth settings secrets environments deploy discovery drift routing
-                               knowledge masking analytics llm ta_store
+                             settings secrets auth llm environments
+                      planned: deploy discovery drift routing knowledge masking analytics ta_store
 engine/tests/        engine tests
 relay/               planned: restricted SSH relay for Splunk hosts (stdlib-only Python, own tests)
 web/                 Next.js UI
 docs/                design.md, build-plan.md (phases + status), features.md, setup.md, build-log.md,
-                     threat-model.md, lab-findings.md, knowledge-sources.md;
-                     planned: security-baseline.md, design-onboarding.md, formats.md, ux/ (UX specs)
+                     threat-model.md, security-baseline.md, lab-findings.md, knowledge-sources.md,
+                     design-onboarding.md, ux/ (UX specs); planned: formats.md
 demo/                repeatable scenario scripts
 scripts/             setup (up.sh, Splunk bootstrap, .env helpers), first run, lab probes, commit-msg hook
 tests/               repo tooling tests

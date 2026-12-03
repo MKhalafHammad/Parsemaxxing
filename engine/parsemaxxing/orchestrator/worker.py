@@ -9,25 +9,52 @@
 - Splunk writes run under one cluster-wide lock; model calls share a fixed number of slots;
   the daily token budget and the kill switch stop new work and new model calls. Slots, budget
   and attempts come from the `run` settings group (through `config.Settings`).
+- Model providers (Phase 16): the client is built from the provider registry (the v1 provider
+  when it is empty); each provider also has its own `concurrency` slots. A job whose data policy
+  forbids its providers ends at claim (fail closed). Every model call is a ledger `llm_call`
+  event (no prompt, no reply) and its cost is added to the job and the day; the daily cost cap
+  stops claims and model calls like the daily token budget.
 """
 
 import threading
 from collections.abc import Callable
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 
+from parsemaxxing import config
 from parsemaxxing.agents.llm import LLMClient
 from parsemaxxing.agents.profiler import clean_name
 from parsemaxxing.config import Settings
+from parsemaxxing.environments import store as env_store
 from parsemaxxing.ledger import store as db
-from parsemaxxing.orchestrator import events, promote
+from parsemaxxing.llm import (
+    Call,
+    CostCeilingExceeded,
+    EgressRefused,
+    InfraError,
+    Provider,
+    ProviderError,
+    TokenCeilingExceeded,
+)
+from parsemaxxing.orchestrator import events, promote, providers
 from parsemaxxing.orchestrator.caps import IngestCaps
 from parsemaxxing.orchestrator.run import STAGES, RunAborted, run
 from parsemaxxing.orchestrator.update import load_production, run_update
+from parsemaxxing.secrets import Kek
 from parsemaxxing.tools.splunk_client import SplunkClient
 
 # Not a setting: the heartbeat must stay well inside store.LEASE_S.
 HEARTBEAT_S = 30
+# Model errors that end a job, with the message the job shows (their text names the agent,
+# provider, error class or HTTP status only, never a key or a reply).
+LLM_FAILURES: tuple[tuple[type[Exception], str], ...] = (
+    (EgressRefused, "data policy refused the model call"),
+    (CostCeilingExceeded, "run cost cap reached"),
+    (TokenCeilingExceeded, "run token ceiling reached"),
+    (ProviderError, "the model provider refused the request; an admin must fix the provider"),
+    (InfraError, "the model provider is unavailable (fallback included)"),
+)
 
 
 class Worker:
@@ -43,8 +70,11 @@ class Worker:
         self.conn = db.connect(settings.dsn)
         self.store = db.Store(self.conn)
         self.splunk = splunk or SplunkClient(settings)
-        self.llm_factory = llm_factory or (lambda: LLMClient(settings))
+        self.environ = config.environ()
+        self.kek = cache(lambda: Kek.load(config.kek_path()))
+        self.llm_factory = llm_factory
         self.daily_tokens = settings.daily_tokens
+        self.daily_cost = settings.daily_cost_cap_usd
         self.stages = STAGES
         # Separate connections: the heartbeat thread and model-call slots must not share the
         # main connection's transactions.
@@ -63,9 +93,14 @@ class Worker:
             return False
         if self.store.tokens_today() >= self.daily_tokens:
             return False
+        if self.store.cost_today() >= self.daily_cost:
+            return False
         job = self.store.claim(self.id, only=only)
         if job is None:
             return False
+        if job["status"] == "running" and (reason := self.refusal(job)):
+            self.fail(job["id"], f"cannot start: {reason}")
+            return True
         with self.heartbeat(job["id"]) as lost:
             try:
                 if job["status"] == "promoting":
@@ -74,11 +109,73 @@ class Worker:
                     self.build(job, lost)
             except RunAborted as e:
                 self.out(f"[{self.id}] {job['id']}: stopped ({e})")
+            except tuple(t for t, _ in LLM_FAILURES) as e:
+                what = next(m for t, m in LLM_FAILURES if isinstance(e, t))
+                budget = isinstance(e, TokenCeilingExceeded)
+                self.fail(job["id"], f"{what}: {e}", budget=budget)
             except Exception as e:  # noqa: BLE001 - any crash ends this job, never the worker
                 self.store.event(job["id"], "error", {"error": type(e).__name__})
                 self.store.transition(job["id"], db.WORKING, "error", worker=self.id)
                 self.out(f"[{self.id}] {job['id']}: error {type(e).__name__}: {e}")
         return True
+
+    def refusal(self, job: dict) -> str | None:
+        """Why the claimed job may not start; fail closed when the registry cannot be read."""
+        sandbox, customer = job.get("sandbox_id", config.V1_ENVIRONMENT), job.get("customer_id")
+        if sandbox != config.V1_ENVIRONMENT:
+            return env_store.SANDBOX_ONLY
+        try:
+            return providers.start_refusal(
+                self.conn, self.settings, self.environ, sandbox, customer
+            )
+        except Exception as e:  # noqa: BLE001 - an unreadable policy refuses the job
+            return f"the model providers or data policy could not be read ({type(e).__name__})"
+
+    def llm_for(self, job: dict) -> LLMClient:
+        """The model client for this job, its egress decided by the job's own scopes."""
+        if self.llm_factory is not None:
+            return self.llm_factory()
+        return providers.client(
+            self.conn,
+            self.settings,
+            self.environ,
+            self.kek,
+            job.get("sandbox_id", config.V1_ENVIRONMENT),
+            job.get("customer_id"),
+        )
+
+    def fail(self, job: str, message: str, budget: bool = False) -> None:
+        """End a running job with a clear message (in the ledger and the job's record)."""
+        kind = "budget" if budget else "info"
+        self.log(job, message, events.meta(kind, "orchestrator", detail={"reason": message}))
+        self.store.event(job, "error", {"error": "llm", "message": message})
+        row = self.store.get(job) or {}
+        record = {**(row.get("record") or {}), "error": message}
+        self.store.transition(job, db.WORKING, "error", worker=self.id, record=record)
+
+    def hooks(self, llm: LLMClient, row: dict) -> None:
+        """Wire the budgets and records; a resumed job keeps the spend of its earlier claims,
+        so the run token and cost ceilings hold across crashes and reviews."""
+        job = row["id"]
+        llm.used, llm.cost = int(row.get("tokens") or 0), float(row.get("cost_usd") or 0)
+        llm.guard = self.model_call_guard
+        llm.on_usage = lambda n: self.side.add_tokens(job, n)
+        llm.on_call = lambda c: self.record_call(job, c)
+
+    def record_call(self, job: str, c: Call) -> None:
+        data = {
+            "agent": c.agent,
+            "provider": c.provider,
+            "model": c.model,
+            "mode": c.mode,
+            "input_tokens": c.usage.input_tokens,
+            "output_tokens": c.usage.output_tokens,
+            "cost_usd": c.usage.cost_usd,
+            "latency_ms": c.latency_ms,
+            "outcome": c.outcome,
+        }
+        self.side.event(job, "llm_call", data)
+        self.side.add_cost(job, c.usage.cost_usd)
 
     @contextmanager
     def heartbeat(self, job: str):
@@ -114,9 +211,8 @@ class Worker:
         if job["form"].get("update_of"):
             return self.update(job, lost)
         jid, form, state = job["id"], job["form"], job["state"] or {}
-        llm = self.llm_factory()
-        llm.guard = self.model_call_guard
-        llm.on_usage = lambda n: self.side.add_tokens(jid, n)
+        llm = self.llm_for(job)
+        self.hooks(llm, job)
         records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
         result = run(
             Path(job["sample_path"]),
@@ -153,9 +249,8 @@ class Worker:
 
     def update(self, job: dict, lost: dict) -> None:
         jid, form = job["id"], job["form"]
-        llm = self.llm_factory()
-        llm.guard = self.model_call_guard
-        llm.on_usage = lambda n: self.side.add_tokens(jid, n)
+        llm = self.llm_for(job)
+        self.hooks(llm, job)
         records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
         prod = load_production(self.store, self.settings.runs_dir, form["update_of"])
         result = run_update(
@@ -189,12 +284,15 @@ class Worker:
         self.out(f"[{self.id}] {jid}: update {result.status}")
 
     @contextmanager
-    def model_call_guard(self):
+    def model_call_guard(self, provider: Provider | None = None):
         if self.side.kill_switch():
             raise RunAborted("kill switch on")
         if self.side.tokens_today() >= self.daily_tokens:
             raise RunAborted("daily token budget reached")
-        with self.side.llm_slot(self.settings.llm_slots):
+        if self.side.cost_today() >= self.daily_cost:
+            raise RunAborted("daily cost cap reached")
+        pid, slots = (provider.id, provider.concurrency) if provider else (None, 1)
+        with self.side.llm_slot(self.settings.llm_slots, pid, slots):
             if self.side.kill_switch():  # switched on while this call waited for a slot (L6)
                 raise RunAborted("kill switch on")
             yield

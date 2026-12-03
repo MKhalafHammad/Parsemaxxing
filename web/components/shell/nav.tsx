@@ -16,8 +16,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 
+import { useShellContext } from "@/components/shell/context-switcher";
 import { cn } from "@/lib/utils";
 
 type Section = { label: string; icon: LucideIcon; href?: string; match?: RegExp; planned?: number };
@@ -32,16 +33,20 @@ export const SECTIONS: Section[] = [
   { label: "Add-ons", icon: Package, href: "/tas", match: /^\/tas(\/|$)/ },
   { label: "Deployments", icon: Rocket, planned: 18 },
   { label: "Drift", icon: Activity, planned: 22 },
-  { label: "Environments", icon: Server, planned: 17 },
+  { label: "Environments", icon: Server, href: "/environments", match: /^\/environments(\/|$)/ },
   { label: "Knowledge", icon: BookOpen, planned: 20 },
   { label: "Analytics", icon: ChartColumn, planned: 19 },
 ];
 const SETTINGS: Section = { label: "Settings", icon: Settings, href: "/settings/general", match: /^\/settings(\/|$)/ };
 
-/** A link that keeps the context switcher's choice (`?env=`) across sections. */
+/** A link that keeps the context switcher's choice (`?customer=&env=`) across sections. */
 export function useContextHref() {
-  const env = useSearchParams().get("env");
-  return (href: string) => (env === "lab" ? `${href}${href.includes("?") ? "&" : "?"}env=lab` : href);
+  const { customer, env } = useShellContext();
+  const q = new URLSearchParams();
+  if (customer) q.set("customer", customer);
+  if (env) q.set("env", env);
+  const s = q.toString();
+  return (href: string) => (s ? `${href}${href.includes("?") ? "&" : "?"}${s}` : href);
 }
 
 function Item({ s, collapsed, onNavigate }: { s: Section; collapsed: boolean; onNavigate?: () => void }) {
@@ -112,17 +117,17 @@ export function MainNav({ collapsed = false, onToggle, onNavigate }: { collapsed
 }
 
 type SettingsLink = { label: string; href?: string; planned?: number };
-// docs/ux/screens-settings.md order, plus the two v1 sandbox pages that Environments takes over
-// in Phase 17 (LLM provider becomes "LLM providers and agents" in Phase 16).
+// docs/ux/screens-settings.md order, plus the v1 sandbox page that Environments takes over in
+// Phase 17 and Settings history.
 export const SETTINGS_PAGES: SettingsLink[] = [
   { label: "General", href: "/settings/general" },
-  { label: "LLM provider", href: "/settings/llm" },
+  { label: "LLM providers and agents", href: "/settings/llm" },
+  { label: "Budgets", href: "/settings/budgets" },
   { label: "Sandbox Splunk", href: "/settings/sandbox" },
-  { label: "Budgets", planned: 16 },
   { label: "Authentication and LDAP", href: "/settings/authentication" },
   { label: "Users", href: "/settings/users" },
   { label: "API tokens", href: "/settings/api-tokens" },
-  { label: "Data policies", planned: 21 },
+  { label: "Data policies", href: "/settings/data-policies" },
   { label: "Security health", href: "/settings/security-health" },
   { label: "Audit log", href: "/settings/audit-log" },
   { label: "Settings history", href: "/settings/history" },
