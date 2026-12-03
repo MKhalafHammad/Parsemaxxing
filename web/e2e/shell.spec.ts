@@ -108,13 +108,15 @@ test("polls are background requests; actions are not", async ({ page }) => {
   await mockShell(page);
   const seen: Record<string, string | undefined> = {};
   page.on("request", (r) => {
+    if (!new URL(r.url()).pathname.startsWith("/api/engine/")) return; // not page prefetches (/runs, /environments)
     const p = new URL(r.url()).pathname.replace("/api/engine", "");
-    if (["/needs-you", "/auth/me", "/runs", "/settings/ui", "/llm/usage"].includes(p)) seen[p] = r.headers()["x-pmx-background"];
+    if (["/needs-you", "/auth/me", "/runs", "/settings/ui", "/llm/usage", "/environments"].includes(p)) seen[p] = r.headers()["x-pmx-background"];
   });
   await page.goto("/runs");
   await expect.poll(() => Object.keys(seen).length, { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
   expect(seen["/needs-you"]).toBe("1");
   await expect.poll(() => seen["/llm/usage"]).toBe("1"); // the shell's kill switch read
+  await expect.poll(() => seen["/environments"]).toBe("1"); // the context switcher's list
   // The first /auth/me (who is signed in) and the first board load are the person's doing.
   await expect.poll(() => seen["/runs"], { timeout: 8000 }).toBe("1"); // the 3-second refresh
 });

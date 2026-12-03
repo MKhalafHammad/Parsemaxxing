@@ -16,8 +16,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 
+import { useShellContext } from "@/components/shell/context-switcher";
 import { cn } from "@/lib/utils";
 
 type Section = { label: string; icon: LucideIcon; href?: string; match?: RegExp; planned?: number };
@@ -32,16 +33,20 @@ export const SECTIONS: Section[] = [
   { label: "Add-ons", icon: Package, href: "/tas", match: /^\/tas(\/|$)/ },
   { label: "Deployments", icon: Rocket, planned: 18 },
   { label: "Drift", icon: Activity, planned: 22 },
-  { label: "Environments", icon: Server, planned: 17 },
+  { label: "Environments", icon: Server, href: "/environments", match: /^\/environments(\/|$)/ },
   { label: "Knowledge", icon: BookOpen, planned: 20 },
   { label: "Analytics", icon: ChartColumn, planned: 19 },
 ];
 const SETTINGS: Section = { label: "Settings", icon: Settings, href: "/settings/general", match: /^\/settings(\/|$)/ };
 
-/** A link that keeps the context switcher's choice (`?env=`) across sections. */
+/** A link that keeps the context switcher's choice (`?customer=&env=`) across sections. */
 export function useContextHref() {
-  const env = useSearchParams().get("env");
-  return (href: string) => (env === "lab" ? `${href}${href.includes("?") ? "&" : "?"}env=lab` : href);
+  const { customer, env } = useShellContext();
+  const q = new URLSearchParams();
+  if (customer) q.set("customer", customer);
+  if (env) q.set("env", env);
+  const s = q.toString();
+  return (href: string) => (s ? `${href}${href.includes("?") ? "&" : "?"}${s}` : href);
 }
 
 function Item({ s, collapsed, onNavigate }: { s: Section; collapsed: boolean; onNavigate?: () => void }) {

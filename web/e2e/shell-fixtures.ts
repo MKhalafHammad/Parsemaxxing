@@ -127,6 +127,84 @@ export const SEARCH = {
   truncated: false,
 };
 
+// Phase 17 customers and environments (example.com hosts and documentation addresses only).
+export const CUSTOMERS = [
+  { id: "globex", name: "Globex", sample_retention_days: 30, environments: ["globex-prod", "msp-shared-1"], version: 1, created_at: "2026-11-01T09:00:00+00:00", updated_at: "2026-11-01T09:00:00+00:00" },
+  { id: "initech", name: "Initech", sample_retention_days: 7, environments: ["initech-offline", "msp-shared-1"], version: 2, created_at: "2026-11-01T09:00:00+00:00", updated_at: "2026-11-02T09:00:00+00:00" },
+];
+export const env = (id: string, extra: Record<string, unknown> = {}) => ({
+  id, name: id, kind: "production", model: "dedicated", customer_id: "globex", customers: [], sandbox_id: "lab", delivery_mode: "handoff", connected: true,
+  splunk_version: "10.2.1", cim_version: "6.3.0", health: "ok", problems: [], node_count: 0, version: 1, index_pattern: null, version_mismatch_blocking: false,
+  created_at: "2026-11-01T09:00:00+00:00", updated_at: "2026-11-01T09:00:00+00:00", ...extra,
+});
+export const ENVIRONMENTS = [
+  env("lab", { kind: "sandbox", model: null, customer_id: null, sandbox_id: null, node_count: 1, cim_version: "6.3.0" }),
+  env("globex-prod", {
+    health: "failing", delivery_mode: "managed", splunk_version: "10.4.0", node_count: 4,
+    // engine wording (environments_api._health); a failing node shows in health, not in problems
+    problems: ["The deploy_token of sh1.globex.example.com expires in 2 days.", "The search_token of sh1.globex.example.com expires in 6 days.", "Splunk 10.4.0 here, 10.2.1 on the sandbox lab"],
+  }),
+  env("msp-shared-1", { model: "msp_shared", customer_id: null, customers: ["globex", "initech"], health: "warning", index_pattern: "cus_<client>_*", node_count: 3, problems: ["The search_token of sh.msp.example.com expires in 6 days."] }),
+  env("initech-offline", { customer_id: "initech", connected: false, health: "offline", splunk_version: "10.2.0", cim_version: null, node_count: 1 }),
+];
+const step = (name: string, ok: boolean, detail = "", fix = "") => ({ name, ok, detail, fix });
+const passed = { ok: true, steps: ["dns", "tcp", "tls", "auth", "capabilities", "version", "roles", "token_expiry"].map((n) => step(n, true)) };
+export const node = (id: string, host: string, roles: string[], extra: Record<string, unknown> = {}) => ({
+  id: `00000000-0000-4000-8000-${id.padStart(12, "0")}`, host, management_url: `https://${host}:8089`, roles, serves: [], customer_id: null, ds_node_id: null,
+  verify_tls: true, ca_set: false, receives: roles.every((r) => r === "indexer" || r === "cluster_manager") ? "never" : extra.ds_node_id ? "via_ds" : "direct",
+  last_check: passed, last_checked_at: "2026-12-01T09:00:00+00:00", splunk_version: "10.4.0", version: 1, virtual: false, ...extra,
+});
+export const GLOBEX_NODES = [
+  node("1", "sh1.globex.example.com", ["search_head", "shc_member"]),
+  node("2", "sh2.globex.example.com", ["search_head", "shc_member"], {
+    last_check: { ok: false, steps: [step("dns", true), step("tcp", true), step("tls", false, "The certificate is not signed by the CA bundle stored for globex-prod.", "Upload the CA that signed this certificate, or check the host name.")] },
+  }),
+  node("3", "ds-hf1.globex.example.com", ["deployment_server"], { serves: ["heavy_forwarders"] }),
+  node("4", "hf1.globex.example.com", ["heavy_forwarder"], { ds_node_id: "00000000-0000-4000-8000-000000000003" }),
+  node("5", "idx1.globex.example.com", ["indexer"], { last_check: null, last_checked_at: null }),
+];
+export const DETAILS: Record<string, object> = {
+  // lab's one node is virtual: read from Settings, Sandbox Splunk (engine _lab_node).
+  lab: { ...ENVIRONMENTS[0], nodes: [node("10", "splunk.example.com", ["standalone"], { id: "settings", verify_tls: false, last_check: null, last_checked_at: null, splunk_version: null, version: 0, virtual: true })], linked: ["globex-prod", "msp-shared-1"] },
+  "globex-prod": { ...ENVIRONMENTS[1], nodes: GLOBEX_NODES, linked: [] },
+  "msp-shared-1": {
+    ...ENVIRONMENTS[2], linked: [],
+    nodes: [
+      node("20", "sh.msp.example.com", ["search_head"]),
+      node("21", "hf-globex.example.com", ["heavy_forwarder"], { customer_id: "globex" }),
+      node("22", "hf3.example.com", ["heavy_forwarder"], { customer_id: "initech" }), // the engine refuses an HF without a client here
+    ],
+  },
+  "initech-offline": { ...ENVIRONMENTS[3], nodes: [node("30", "sh.initech.example.com", ["standalone"], { management_url: null, last_check: null, last_checked_at: null, splunk_version: "10.2.0" })], linked: [] },
+};
+const cred = (nodeId: string, kind: string, extra: Record<string, unknown> = {}) => ({
+  node_id: `00000000-0000-4000-8000-${nodeId.padStart(12, "0")}`, host: GLOBEX_NODES.find((n) => n.id.endsWith(nodeId.padStart(12, "0")))?.host ?? "", kind, set: true, updated_at: "2026-11-30T09:00:00+00:00", expires_at: "2026-12-09T09:00:00+00:00", days_left: 6, last_verified_at: "2026-12-01T09:00:00+00:00", ...extra,
+});
+export const CREDENTIALS = [cred("1", "search_token"), cred("1", "deploy_token", { days_left: 2 }), cred("2", "search_token", { days_left: 90 }), cred("3", "search_token", { expires_at: null, days_left: null })];
+export const ROLE_SCRIPT = "#!/bin/sh\n# Run on the search head as the Splunk admin.\nsplunk add role parsemaxxing_read -auth admin:<password prompted>\n";
+export const INDEXES: Record<string, object> = {
+  globex: { environment: "msp-shared-1", customer: "globex", pattern: "cus_<client>_*", allowlist: ["cus_globex_*", "fw_globex"], exceptions: ["fw_globex"] },
+  initech: { environment: "msp-shared-1", customer: "initech", pattern: "cus_<client>_*", allowlist: ["cus_initech_*"], exceptions: [] },
+};
+
+/** Environment reads: the list, each detail, credentials, indexes and the role script. */
+export async function mockEnvironments(page: Page, opts: { environments?: object[]; details?: Record<string, object>; credentials?: object[] } = {}) {
+  await page.route("**/api/engine/environments", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { environments: opts.environments ?? ENVIRONMENTS, next: null } }) : r.fallback()));
+  await page.route("**/api/engine/customers", (r) => (r.request().method() === "GET" ? r.fulfill({ json: { customers: CUSTOMERS, next: null } }) : r.fallback()));
+  await page.route(/\/api\/engine\/environments\/[a-z0-9_-]+$/, (r) => {
+    if (r.request().method() !== "GET") return r.fallback();
+    const d = (opts.details ?? DETAILS)[new URL(r.request().url()).pathname.split("/").pop()!];
+    return d ? r.fulfill({ json: d }) : r.fulfill({ status: 404, json: { error: { code: "not_found", message: "no such environment", request_id: "r404" } } });
+  });
+  await page.route(/\/api\/engine\/environments\/[a-z0-9_-]+\/credentials$/, (r) => r.fulfill({ json: { credentials: opts.credentials ?? CREDENTIALS } }));
+  // With no indexes the engine warns that the read role can search only _internal.
+  await page.route(/\/api\/engine\/environments\/[a-z0-9_-]+\/role-script/, (r) => {
+    const indexes = new URL(r.request().url()).searchParams.get("indexes");
+    return r.fulfill({ json: { script: ROLE_SCRIPT + (indexes ? `# indexes: ${indexes}\n` : ""), warning: indexes ? null : "the read role can search only _internal" } });
+  });
+  await page.route(/\/api\/engine\/environments\/[a-z0-9_-]+\/indexes\?/, (r) => r.fulfill({ json: INDEXES[new URL(r.request().url()).searchParams.get("customer") ?? ""] ?? { allowlist: [], exceptions: [] } }));
+}
+
 /** Mock every shell and settings read; a test overrides what it needs afterwards (later routes win). */
 export async function mockShell(page: Page, opts: { needs?: object; setup?: object; providers?: object[]; agents?: object[]; usage?: object } = {}) {
   await page.route("**/api/engine/needs-you", (r) => r.fulfill({ json: opts.needs ?? NEEDS }));
@@ -147,6 +225,7 @@ export async function mockShell(page: Page, opts: { needs?: object; setup?: obje
   await page.route("**/api/engine/llm/agents", (r) => r.fulfill({ json: { agents: opts.agents ?? AGENTS } }));
   await page.route("**/api/engine/llm/presets", (r) => r.fulfill({ json: { presets: PRESETS } }));
   await page.route("**/api/engine/llm/usage", (r) => r.fulfill({ json: opts.usage ?? USAGE }));
+  await mockEnvironments(page);
 }
 
 /** /auth/me with session times, relative to now. */

@@ -1,18 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorText } from "@/components/ui/error-text";
 import { Input, Label } from "@/components/ui/input";
-import { api, type TA } from "@/lib/api";
+import { api, type Customer, type TA } from "@/lib/api";
 
 /** "New run" as a side sheet: every upload field and its hints, a new TA or an update. */
 export function NewRunSheet({ open, onClose, tas, onQueued }: { open: boolean; onClose: () => void; tas: TA[]; onQueued: (message: string) => void }) {
   const [updateOf, setUpdateOf] = useState("");
   const [error, setError] = useState<string | Error>("");
   const [busy, setBusy] = useState(false);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+
+  // The customer decides the run's data policy and retention (appsec P17-H2); optional.
+  useEffect(() => {
+    if (open) api<{ customers: Customer[] }>("/customers").then((r) => setCustomers(r.customers), () => setCustomers([]));
+  }, [open]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -21,6 +27,7 @@ export function NewRunSheet({ open, onClose, tas, onQueued }: { open: boolean; o
     try {
       const form = new FormData(e.currentTarget);
       if (!form.get("update_of")) form.delete("update_of");
+      if (!form.get("customer")) form.delete("customer");
       const r = await api<{ job: string; duplicate: boolean; events: number; estimated_tokens: number }>("/uploads", { method: "POST", body: form });
       onQueued(
         r.duplicate
@@ -59,6 +66,20 @@ export function NewRunSheet({ open, onClose, tas, onQueued }: { open: boolean; o
               </option>
             ))}
           </select>
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="customer">Customer</Label>
+          <select id="customer" name="customer" defaultValue="" aria-describedby="customer-help" className="h-9 rounded-md border border-line-strong bg-surface-2 px-2 text-sm text-fg">
+            <option value="">No customer</option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <p id="customer-help" className="text-[13px] text-subtle">
+            Whose logs these are. Their data policy decides which models may see the samples and how long real data is kept.
+          </p>
         </div>
         <fieldset disabled={updateOf !== ""} className="grid gap-4 disabled:opacity-50">
           <div className="grid grid-cols-2 gap-3">

@@ -6,7 +6,7 @@ import { SettingsHeader } from "@/components/settings/page-header";
 export default function DataPoliciesPage() {
   return (
     <div className="grid gap-6">
-      <SettingsHeader title="Data policies" description="Where samples may go and how long real data is kept. Platform defaults; per-customer and per-environment overrides are planned (Phase 17)." />
+      <SettingsHeader title="Data policies" description="Where samples may go and how long real data is kept. Platform defaults; each production environment overrides them on its Data policy tab." />
       <div className="glass p-4">
         <GroupForm
           group="data_policy"
@@ -24,8 +24,8 @@ export default function DataPoliciesPage() {
           Coming later
         </h2>
         <ul className="grid gap-1 text-sm text-muted">
-          <li>Policies per customer, with each row&apos;s effective value and source: Planned (Phase 17).</li>
-          <li>Real-data retention per customer (0 to 30 days, default 30): Planned (Phase 21).</li>
+          <li>Policies per customer on a shared environment: Planned.</li>
+          <li>Real-data retention per customer (0 to 30 days, default 30) is set on Environments, Customers; deletion is enforced from Phase 21.</li>
         </ul>
       </section>
     </div>

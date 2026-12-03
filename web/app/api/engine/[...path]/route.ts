@@ -14,6 +14,8 @@ const JOB = "[a-z0-9]{4,16}";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const GROUP = "[a-z][a-z0-9_]{0,62}";
 const PROVIDER = "[a-z0-9][a-z0-9_-]{0,62}"; // engine llm/types.py Provider.id
+const ENV = "[a-z0-9][a-z0-9_-]{0,62}"; // engine settings Scope name, environments.id
+const CUSTOMER = "[a-z0-9][a-z0-9-]{1,31}"; // engine CustomerId
 const AGENT = "(profiler|index_time|extraction|cim_mapper|router|drift_analyst)";
 const SESSION_COOKIE = "__Host-pmx_session";
 const ROUTES: { method: string; pattern: RegExp }[] = [
@@ -49,6 +51,13 @@ const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "DELETE", pattern: new RegExp(`^llm/providers/${PROVIDER}$`) },
   { method: "POST", pattern: new RegExp(`^llm/providers/${PROVIDER}/test$`) },
   { method: "PUT", pattern: new RegExp(`^llm/agents/${AGENT}$`) },
+  // Phase 17 customers, environments, nodes and their write-only credentials.
+  { method: "GET", pattern: /^(environments|customers)$/ },
+  { method: "GET", pattern: new RegExp(`^(environments/${ENV}(/(credentials|indexes|role-script))?|customers/${CUSTOMER})$`) },
+  { method: "POST", pattern: /^(environments|customers)$/ },
+  { method: "POST", pattern: new RegExp(`^environments/${ENV}/(test|discover|discover/confirm|nodes|nodes/${UUID}/test)$`) },
+  { method: "PUT", pattern: new RegExp(`^(environments/${ENV}(/(customers/${CUSTOMER}|nodes/${UUID}(/credentials/(search_token|deploy_token))?))?|customers/${CUSTOMER})$`) },
+  { method: "DELETE", pattern: new RegExp(`^(environments/${ENV}(/(customers/${CUSTOMER}|nodes/${UUID}(/credentials/(search_token|deploy_token))?))?|customers/${CUSTOMER})$`) },
 ];
 
 // The https proxy proves it set X-Forwarded-For by sending this secret as X-Pmx-Hop. Read once;

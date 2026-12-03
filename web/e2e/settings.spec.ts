@@ -383,7 +383,7 @@ test("the setup wizard, keyboard only: provider, sandbox, KEK backup, production
   await page.keyboard.press("Enter");
 
   const prod = page.getByRole("region", { name: "Production environment (optional)" });
-  await expect(prod).toContainText(/planned \(Phase 17\)/i);
+  await expect(prod.getByRole("link", { name: "Add one now" })).toHaveAttribute("href", "/environments/new");
   await tabTo(page, prod.getByRole("button", { name: "Later" }));
   await page.keyboard.press("Enter");
   const done = page.getByRole("region", { name: "Done" });

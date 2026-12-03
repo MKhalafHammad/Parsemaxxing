@@ -211,9 +211,9 @@ test("Data policies: hosted models allowed is a platform setting; per customer i
   await mockShell(page);
   const puts = record(page, "/settings/data_policy", "PUT", () => ({ json: { ...VIEWS.data_policy, version: 2 } }));
   await page.goto("/settings/data-policies");
-  await expect(page.getByRole("main").getByText(/Policies per customer.*Planned \(Phase 17\)/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/Policies per customer on a shared environment: Planned/)).toBeVisible();
   await expect(page.getByRole("main")).toContainText("exactly as uploaded");
-  await expect(page.getByRole("main")).toContainText("overrides are planned (Phase 17)");
+  await expect(page.getByRole("main")).toContainText("each production environment overrides them on its Data policy tab");
   const form = page.getByRole("form", { name: "Model egress settings" });
   await expect(form.getByLabel("Hosted models allowed")).not.toBeChecked(); // fail safe default
   await form.getByLabel("Hosted models allowed").check();

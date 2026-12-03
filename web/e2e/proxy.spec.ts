@@ -112,6 +112,15 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["GET", "llm/presets"], ["GET", "llm/providers"], ["GET", "llm/agents"], ["GET", "llm/usage"], ["POST", "llm/providers"],
     ["PUT", "llm/providers/acme-gpt_2"], ["DELETE", "llm/providers/acme-gpt_2"], ["POST", "llm/providers/default/test"],
     ["PUT", "llm/agents/extraction"], ["PUT", "llm/agents/drift_analyst"], ["PUT", "settings/data_policy"], ["GET", "settings/data_policy"],
+    // Phase 17 customers, environments, nodes and credentials.
+    ["GET", "environments"], ["POST", "environments"], ["GET", "environments/globex-prod"], ["PUT", "environments/globex-prod"],
+    ["DELETE", "environments/globex-prod"], ["GET", "environments/globex-prod/credentials"], ["GET", "environments/msp_1/indexes"],
+    ["GET", "environments/globex-prod/role-script"], ["POST", "environments/globex-prod/test"], ["POST", "environments/globex-prod/discover"],
+    ["POST", "environments/globex-prod/discover/confirm"], ["POST", "environments/globex-prod/nodes"], ["PUT", `environments/globex-prod/nodes/${id}`],
+    ["DELETE", `environments/globex-prod/nodes/${id}`], ["POST", `environments/globex-prod/nodes/${id}/test`],
+    ["PUT", `environments/globex-prod/nodes/${id}/credentials/search_token`], ["DELETE", `environments/globex-prod/nodes/${id}/credentials/deploy_token`],
+    ["PUT", "environments/msp-1/customers/globex"], ["DELETE", "environments/msp-1/customers/globex"],
+    ["GET", "customers"], ["POST", "customers"], ["GET", "customers/globex"], ["GET", "customers/g1"], ["PUT", "customers/globex"], ["DELETE", "customers/globex"],
   ];
   for (const [method, path] of forwarded) {
     const r = await request.fetch(`/api/engine/${path}`, { method, headers: SAME });
@@ -130,6 +139,12 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["PUT", "llm/providers/Acme"], ["DELETE", "llm/providers/-acme"], ["GET", "llm/providers/acme/test"], ["POST", "llm/usage"],
     ["PUT", "llm/agents/gate"], ["GET", "llm/agents/extraction"], ["POST", "llm/agents/extraction"], ["DELETE", "llm/agents/extraction"],
     ["DELETE", "settings/llm"], ["DELETE", "runs/abcd1234"],
+    ["DELETE", "environments"], ["PUT", "environments"], ["GET", "environments/Globex"], ["GET", "environments/-x"], ["POST", "environments/globex-prod"],
+    ["GET", "environments/globex-prod/test"], ["GET", "environments/globex-prod/discover"], ["PUT", "environments/globex-prod/credentials"],
+    ["GET", `environments/globex-prod/nodes/${id}`], ["PUT", `environments/globex-prod/nodes/${id}/credentials/ssh_key`],
+    ["GET", `environments/globex-prod/nodes/${id}/credentials/search_token`], ["POST", `environments/globex-prod/nodes/${id}/credentials/search_token`],
+    ["PUT", "environments/globex-prod/nodes/not-a-uuid"], ["PUT", "environments/msp-1/customers/g"], ["POST", "environments/msp-1/customers/globex"],
+    ["PUT", "customers"], ["GET", "customers/Globex"], ["GET", "customers/-globex"], ["GET", `customers/${"a".repeat(33)}`], ["POST", "customers/globex"], ["GET", "environments/globex-prod/export"],
   ];
   // PUT and DELETE are state changes: the same CSRF checks as POST.
   expect((await request.delete("/api/engine/llm/providers/acme", { headers: { Origin: SAME.Origin } })).status()).toBe(403);

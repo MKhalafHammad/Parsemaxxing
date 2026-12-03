@@ -100,6 +100,20 @@ const SHELL_PAGES: [string, string][] = [
   ["/settings/history", "Settings history"],
   ["/settings/about", "About"],
   ["/me/security", "Account security"],
+  ["/environments", "Environments"],
+  ["/environments/customers", "Environments"],
+  ["/environments/new", "Add environment"],
+  ["/environments/globex-prod/overview", "globex-prod"],
+  ["/environments/globex-prod/connection", "globex-prod"],
+  ["/environments/globex-prod/credentials", "globex-prod"],
+  ["/environments/globex-prod/deployment", "globex-prod"],
+  ["/environments/globex-prod/sandbox", "globex-prod"],
+  ["/environments/globex-prod/data-policy", "globex-prod"],
+  ["/environments/globex-prod/history", "globex-prod"],
+  ["/environments/globex-prod/danger-zone", "globex-prod"],
+  ["/environments/msp-shared-1/clients", "msp-shared-1"],
+  ["/environments/initech-offline/connection", "initech-offline"],
+  ["/environments/lab/overview", "lab"],
 ];
 
 for (const theme of ["light", "dark"] as const) {

@@ -262,3 +262,57 @@ export const BACKGROUND: RequestInit = { headers: { "X-Pmx-Background": "1" } };
 
 export const postJson = <T,>(path: string, data: unknown, method = "POST") =>
   api<T>(path, { method, body: JSON.stringify(data), headers: { "Content-Type": "application/json" } });
+
+// Phase 17 customers, environments and nodes (engine api/environments_api.py). Credentials are
+// never returned: only whether each is set, when it changed and when it expires.
+export type Health = "ok" | "warning" | "failing" | "untested" | "offline";
+export type EnvKind = "sandbox" | "production";
+export type EnvModel = "dedicated" | "msp_shared";
+export type DeliveryMode = "handoff" | "managed";
+export type NodeRole = "standalone" | "search_head" | "shc_deployer" | "shc_member" | "cluster_manager" | "indexer" | "heavy_forwarder" | "deployment_server";
+export type Customer = { id: string; name: string; sample_retention_days: number; environments: string[]; version: number; created_at: string; updated_at: string };
+export type Environment = {
+  id: string;
+  name: string;
+  kind: EnvKind;
+  model: EnvModel | null;
+  customer_id: string | null;
+  customers: string[];
+  sandbox_id: string | null;
+  delivery_mode: DeliveryMode;
+  connected: boolean;
+  splunk_version: string | null;
+  cim_version: string | null;
+  health: Health;
+  problems: string[];
+  node_count: number;
+  version: number;
+  index_pattern?: string | null;
+  version_mismatch_blocking?: boolean;
+};
+export type CheckStep = { name: string; ok: boolean; detail: string; fix: string };
+export type NodeCheck = { ok: boolean; steps: CheckStep[] };
+export type EnvNode = {
+  id: string;
+  host: string;
+  management_url: string | null;
+  roles: NodeRole[];
+  serves: ("universal_forwarders" | "heavy_forwarders")[];
+  customer_id: string | null;
+  ds_node_id: string | null;
+  verify_tls: boolean;
+  ca_set: boolean;
+  /** How it gets a package (design 7.1); decided by the engine. */
+  receives: "never" | "via_ds" | "direct" | null;
+  last_check: NodeCheck | null;
+  last_checked_at: string | null;
+  splunk_version: string | null;
+  version: number;
+  /** The sandbox lab's node, read from Settings, Sandbox Splunk: no node writes or tests here. */
+  virtual: boolean;
+};
+export type EnvDetail = Environment & { nodes: EnvNode[]; linked: string[] };
+export type CredentialKind = "search_token" | "deploy_token";
+export type Credential = { node_id: string; host: string; kind: CredentialKind; set: boolean; updated_at: string | null; expires_at: string | null; days_left: number | null; last_verified_at: string | null };
+export type ProposedNode = { host: string; management_url: string; roles: NodeRole[]; source: string };
+export type CustomerIndexes = { allowlist: string[]; exceptions: string[] };

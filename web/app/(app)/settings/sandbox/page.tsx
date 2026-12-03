@@ -14,7 +14,7 @@ export default function SandboxSettings() {
     <div className="grid gap-6">
       <SettingsHeader
         title="Sandbox Splunk"
-        description="The standalone Splunk Enterprise where every attempt is tested. It moves to Environments in Phase 17."
+        description="The standalone Splunk Enterprise where every attempt is tested. It is the environment lab on Environments; its connection is edited here."
         scope="Environment setting: lab (sandbox). Values set here apply only to lab."
       />
       <div className="glass p-4">

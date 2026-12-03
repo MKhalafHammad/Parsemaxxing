@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { DIFF_MARKERS, expect, LEDGER, ldapCert, ldapView, mockRun, run, signedInAs, test, user, XSS } from "./fixtures";
-import { agent, mockShell, provider, V1_PROVIDERS, VIEWS } from "./shell-fixtures";
+import { agent, CUSTOMERS, env, mockEnvironments, mockShell, node, provider, V1_PROVIDERS, VIEWS } from "./shell-fixtures";
 
 function watchDialogs(page: Page): string[] {
   const dialogs: string[] = [];
@@ -371,4 +371,48 @@ test("LLM providers, agents and budgets: engine strings render as text", async (
   await page.goto("/settings/budgets");
   await expect(page.getByRole("table", { name: "Calls at once per provider" })).toContainText(XSS);
   await nothingInjected(page, dialogs);
+});
+
+test("environment, customer, node and test strings from the engine render as text", async ({ page }) => {
+  const dialogs = watchDialogs(page);
+  const hostile = env("xss-env", {
+    name: XSS, model: "msp_shared", customer_id: null, customers: ["globex"], problems: [XSS, XSS, XSS], splunk_version: XSS, cim_version: XSS, index_pattern: `${XSS}<client>`,
+  });
+  const nodes = [node("1", XSS, ["heavy_forwarder", "deployment_server"], { serves: ["heavy_forwarders"], customer_id: "globex", splunk_version: XSS, last_check: { ok: false, steps: [{ name: XSS, ok: false, detail: XSS, fix: XSS }] } })];
+  await mockShell(page);
+  await mockEnvironments(page, { environments: [hostile], details: { "xss-env": { ...hostile, nodes, linked: [XSS] } } });
+  await page.route("**/api/engine/customers", (r) => r.fulfill({ json: { customers: [{ ...CUSTOMERS[0], name: XSS }] } }));
+  await page.route(/\/api\/engine\/environments\/xss-env\/role-script/, (r) => r.fulfill({ json: { script: XSS, warning: XSS } }));
+  await page.route(/\/api\/engine\/environments\/xss-env\/indexes/, (r) => r.fulfill({ json: { allowlist: [XSS], exceptions: [XSS] } }));
+  await page.route("**/api/engine/environments/xss-env/discover", (r) => r.fulfill({ json: { proposals: [{ host: XSS, management_url: XSS, roles: ["search_head"], source: XSS }] } }));
+  await page.route("**/api/engine/environments/xss-env/test", (r) => r.fulfill({ status: 422, json: { error: { code: "e", message: XSS, request_id: XSS } } }));
+
+  await page.goto("/environments");
+  await expect(page.locator("main")).toContainText(XSS);
+  await page.getByRole("button", { name: /Test connection/ }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  await page.goto("/environments/customers");
+  await expect(page.getByRole("table", { name: "Customers" })).toContainText(XSS);
+  for (const tab of ["overview", "connection", "credentials", "clients", "history"]) {
+    await page.goto(`/environments/xss-env/${tab}`);
+    await expect(page.getByRole("tabpanel")).toContainText(XSS);
+    await nothingInjected(page, dialogs);
+  }
+  await page.goto("/environments/xss-env/connection");
+  await page.getByRole("button", { name: /^Details for/ }).click();
+  await expect(page.getByRole("dialog")).toContainText(`Fix: ${XSS}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Re-discover" }).click();
+  await page.getByLabel("Search head URL").fill("https://sh1.example.com:8089");
+  await page.getByLabel("Read token (parsemaxxing_read)").fill("example-not-real");
+  await page.getByRole("button", { name: "Discover nodes" }).click();
+  await expect(page.getByRole("dialog")).toContainText(`Found through: ${XSS}`);
+  await nothingInjected(page, dialogs);
+  await page.goto("/environments/xss-env/credentials");
+  await page.getByRole("button", { name: "Show the Splunk role script" }).click();
+  await expect(page.getByRole("region", { name: "Splunk role script" })).toHaveText(XSS);
+  await expect(page.getByRole("tabpanel")).toContainText(`Warning: ${XSS}`);
+  await nothingInjected(page, dialogs);
+  expect(await page.locator("header script, header img, nav script, nav img").count()).toBe(0);
 });
