@@ -88,11 +88,11 @@ Parsemaxxing targets Splunk Enterprise 10.2 and later, on-prem only (no Splunk C
 | Topology or model | Status |
 | --- | --- |
 | One standalone Splunk Enterprise, used both to test and to promote | **Built** |
-| A standalone **sandbox** for every test, separate from production environments | Planned (Phase 17) |
-| Production environments: standalone, distributed, indexer cluster, search head cluster, heavy forwarders, deployment server | Planned (Phases 17–18) |
+| A standalone **sandbox** for every test, separate from production environments | **Built** (Phase 17, in review): the v1 Splunk is the sandbox `lab`, and each production environment names its sandbox. Only `lab` runs jobs today; other sandboxes can be registered and tested |
+| Production environments: standalone, distributed, indexer cluster, search head cluster, heavy forwarders, deployment server | Partly built (Phase 17, in review): registered, topology discovered from one search head and confirmed node by node, each node's connection tested (version, roles, capabilities, token expiry). Delivery planned (Phase 18) |
 | Delivery to search heads (search-time settings) and heavy forwarders (index-time settings); indexers are never a target | Planned (Phase 18) |
-| **Dedicated** environment: one customer's own Splunk | Planned (Phase 17) |
-| **MSP shared** environment: one Splunk serving several customers (for example `acme`, `globex`), each isolated by its own indexes (`cus_acme_*`) and heavy forwarders | Planned (Phase 17) |
+| **Dedicated** environment: one customer's own Splunk | **Built** (Phase 17, in review) as a registered environment with its own nodes, credentials and data policy |
+| **MSP shared** environment: one Splunk serving several customers (for example `acme`, `globex`), each isolated by its own indexes (`cus_acme_*`) and heavy forwarders | Partly built (Phase 17, in review): customers, index allowlists from a `<client>` pattern (overlaps and shared indexes refused), heavy forwarders and deployment servers owned by one customer, and the tenant base-search helper. No production search uses the helper yet (the first ones come with Phases 18 and 21) |
 | Delivery modes per environment: `handoff` (Parsemaxxing stages the package and gives the commands) or `managed` (Parsemaxxing pushes over REST and a restricted SSH relay) | Planned (Phase 18) |
 
 ## Features
@@ -111,9 +111,9 @@ Built is what the code does today; the full list is in [docs/features.md](docs/f
 | Hardened Docker runtime, settings service, encrypted secrets vault, ledger hash chain, encrypted database backups | **Built** (Phase 12, in review); settings screens built in Phase 15 (in review) |
 | Sign-in with `viewer` and `admin` roles, TOTP MFA, API tokens, audit log; CLI changes through the API | **Built** (Phase 13, in review) |
 | LDAP sign-in: LDAPS or StartTLS, directory groups mapped to `viewer` or `admin`, local break-glass admins | **Built** (Phase 14, in review); AD nested groups tested against a mock only |
-| App shell with navigation, search, "Needs you", a first-run setup wizard, settings screens and light and dark themes | **Built** (Phase 15, in review); customer switcher planned (Phase 17) |
-| Any LLM provider and model (OpenAI-compatible, Azure OpenAI, Anthropic), chosen per agent, with a capability test, costs and budgets | **Built** (Phase 16, in review); hosted models are off by default until masking (Phase 21); per-customer data policies planned (Phase 17) |
-| Customers, environments and topology detection | Planned (Phase 17) |
+| App shell with navigation, search, "Needs you", a first-run setup wizard, settings screens and light and dark themes | **Built** (Phase 15, in review); the customer and environment switcher reads the environments since Phase 17 |
+| Any LLM provider and model (OpenAI-compatible, Azure OpenAI, Anthropic), chosen per agent, with a capability test, costs and budgets | **Built** (Phase 16, in review); hosted models are off by default until masking (Phase 21); since Phase 17 a run's data policy comes from its customer's environments |
+| Customers, environments and topology detection | **Built** (Phase 17, in review): environment list and pages, add-environment wizard, discovery, connection tests, write-only credentials, the service-account role script, handoff-only environments. Scheduled tests and per-environment export and import were cut |
 | Add-on version control: view, download, compare and revert any version | Planned (Phase 17b) |
 | CIM library per Splunk version, automatic data model selection, more log formats | Planned (Phase 17c) |
 | Deployment pipeline: plans per topology, approval, delivery, verification, rollback | Planned (Phase 18) |
@@ -184,12 +184,12 @@ Models are set only in **Settings → LLM providers and agents** (a provider per
 
 ## Limitations
 
-- One standalone Splunk Enterprise instance; no Splunk Cloud, clusters or forwarders yet; no `inputs.conf`.
+- Runs, tests and promotion still use one standalone Splunk Enterprise, the sandbox `lab`. Production environments can be registered and tested but receive nothing yet (Phase 18); no Splunk Cloud; no `inputs.conf`.
 - Four formats (JSON, key=value, syslog, CSV) and three CIM models (Authentication, Network_Traffic, Web).
 - Without an answer key, code proves every time and value, but not meaning: a wrongly stated timezone, or a value mapped to the wrong but allowed CIM value, passes the checks. The approval report lists those decisions for the human who approves.
 - The platform is for localhost only until Phases 12 to 14 are reviewed and merged. Directory users cannot create API tokens; the CLI needs a token from a local account. Safari needs the `https` profile, because it does not keep the `__Host-` session cookie on plain `http://localhost`.
 - `make first-run`, the `demo/` scripts and the CLI need an admin API token in `PARSEMAXXING_API_TOKEN` ([docs/setup.md](docs/setup.md)).
-- Runtime settings live in the settings store and vault and are changed under **Settings**; `.env` values still win as read-only overrides. The data policy applies to the platform and the sandbox `lab` only; per-customer policies come with customers (Phase 17).
+- Runtime settings live in the settings store and vault and are changed under **Settings**; `.env` values still win as read-only overrides. A run's data policy is checked at the platform, its sandbox and every environment of its customer. A run without a customer is refused while any stored policy forbids hosted models.
 
 ## Documentation
 

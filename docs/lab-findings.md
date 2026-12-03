@@ -458,7 +458,7 @@ The deployment server for HFs is covered by Q14.
 ## Q16. Read account
 
 - **Question:** what is the smallest role that can run discovery searches, read `_internal` parser warnings for given sourcetypes and read `configs/conf-props`? Can a search filter restrict `_internal` to the parser components?
-- **Why it matters:** blocks the generated role script (`parsemaxxing_read`) in Phase 12, discovery (Phase 17), drift collection and post-deploy verification.
+- **Why it matters:** sets the final generated role script (`parsemaxxing_read`), discovery, drift collection and post-deploy verification. The script built in Phase 17 uses a provisional role (`search`, `list_all_objects`, `rest_properties_get`, the listed indexes and `_internal`) until this is answered (threat model R34).
 - **Lab setup:** the candidate `parsemaxxing_read` role (capability `search`, indexes `cus_acme_*` and `_internal`, no inheritance), a token for it, a sourcetype with events in `cus_acme_web`, and `cus_globex_web` outside its allowlist.
 - **Probe steps:** `probe_read_role --host <sh> --index cus_acme_web --other-index cus_globex_web --sourcetype <st>`
   1. `authentication/current-context`: capability list; fails if any write capability is held (`admin_all_objects`, `install_apps`, `edit_tcp`, `indexes_edit`, `can_delete`, `edit_deployment_server` and others).

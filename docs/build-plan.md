@@ -27,7 +27,7 @@ Updated at the end of every phase.
 | 14 | LDAP | — | Built, in review (deferred items listed in the phase) | |
 | 15 | App shell and UX architecture | — | Built, in review (deferred items listed in the phase) | |
 | 16 | LLM providers and per-agent models | — | Built, in review (deferred items listed in the phase) | |
-| 17 | Customers, environments and topology | — | Planned | |
+| 17 | Customers, environments and topology | — | Built, in review (deferred items listed in the phase) | |
 | 17b | Add-on version control | — | Planned | |
 | 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Planned | |
 | 18 | Deployment pipeline | — | Planned | |
@@ -1084,9 +1084,24 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 **Goal:** Parsemaxxing knows every Splunk environment it works with, its customers, nodes, roles, versions and credentials, and tests each connection (7.1, 7.5 scopes, D1, D3, D10).
 **Owners:** `splunk` (topology detection, connectivity tests, versions), `engine` (data model, tenant base search), `frontend` (environment screens and wizard).
 
+### Status (Dec 3, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| Tables; `jobs` gains `customer_id`, `sandbox_id`, `kind` | Built: migration `011_environments.sql` (`customers`, `environments`, `environment_customers`, `nodes`, `credentials`; credentials hold vault secret ids only). Upload takes optional `customer` and `sandbox` |
+| v1 Splunk as a sandbox | Built as the sandbox **`lab`**, not `local-sandbox`: settings rows, vault secrets and URLs already use `lab`. Its one node is virtual and read-only, from the `splunk` settings group (Settings → Sandbox Splunk). Shortcut: **only `lab` runs jobs** (refused at upload and at claim on any other sandbox) until the worker builds a Splunk client per sandbox |
+| Auto-discover, admin confirms each node, multi-role nodes | Built: `environments/topology.py` reads server info and roles, SHC members and deployer, cluster manager and peers, search peers and deployment server clients; nothing is stored until ticked; the token is stored only on the entry node (P17-H1). Deployment server clients are marked unverified and get no token (R35). Role mapping is a heuristic until Q13; DS client fields are unproven until Q14. Tested against fake transports; the owner lab run is not done |
+| Connectivity test per node | Built as a button per node and "test all": dns, tcp, tls, auth, capabilities, version, roles, token expiry; 30 s per node test, 120 s for "test all". **Cut:** the 15-minute scheduled test |
+| Supported versions and CIM table in `environments/versions.py` | Built: 10.2, 10.4, 10.6; minimum 10.2 with the D10 message; CIM minimum 6.3.0 for 10.2 to 10.6 and 8.5.0 for 10.7 and later; the lab probes read the same table |
+| Service-account script | Built: `role_script` with the read role's `indexes` (P17-L4); passwords prompted at run time, never in the script. The read role keeps `_internal`, `list_all_objects` and `rest_properties_get` until Q16 (R34) |
+| Tenant base-search helper | Built and adversarially tested (`environments/tenant.py`): one allowlisted index, the v1 search guard for the pipeline, no `index` terms in the pipeline, overlaps and shared indexes refused (P17-L5, R36). No production search calls it yet (first in Phases 18 and 21) |
+| Settings scopes, isolation, clone, export and import | Built: scopes from the tables, secrets in the node's own scope, another environment's ids are 404, clone copies non-secret settings only. Egress per job: platform, sandbox and every environment of the job's customer (and its client scope when shared); a job without a customer is refused while any stored scope forbids hosted models (P17-H2). **Cut:** per-environment export and import |
+| Screens | Built: Environments and Customers tabs, environment pages (Overview, Connection, Credentials, Clients and indexes, Sandbox, Data policy, History, Danger zone), the add-environment wizard, the customer and environment switcher, a Customer picker on New run. Deployment, CIM and versions, and Discovery and drift tabs say planned. `ux` review `docs/ux/reviews/17.md`: three blocking items fixed; follow-ups listed there |
+| Handoff-only environments | Built: no node is tested and nothing touches the network; versions are entered by hand |
+
 ### Deliverables
 - `customers`, `environments`, `environment_customers`, `nodes`, `credentials` tables; `jobs` gains `customer_id`, `sandbox_id`, `kind`.
-- Migration of the v1 Splunk into the sandbox `local-sandbox`.
+- Migration of the v1 Splunk into the sandbox `local-sandbox` (built as `lab`: settings, vault and URLs already use that id).
 - Auto-discover topology from one search head URL and token, admin confirms each node; multi-role nodes.
 - Connectivity test per node (button and every 15 minutes), including capabilities, version, token expiry.
 - Supported versions and CIM compatibility table in `environments/versions.py`.
