@@ -213,6 +213,11 @@ def pg(pg_dsn):
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_truncate")
         conn.execute("TRUNCATE ledger, ta_events, ta_versions, tas, jobs, usage")
         conn.execute("TRUNCATE llm_assignments, llm_providers")
+        conn.execute("TRUNCATE credentials, nodes, environment_customers")
+        conn.execute("DELETE FROM environments WHERE sandbox_id IS NOT NULL")
+        conn.execute("DELETE FROM environments WHERE id <> 'lab'")
+        conn.execute("DELETE FROM customers")
+        conn.execute("DELETE FROM settings_groups WHERE environment NOT IN ('', 'lab')")
         conn.execute(
             "TRUNCATE auth_events, sessions, api_tokens, recovery_codes, user_mfa, auth_throttle,"
             " setup_token, users, secrets, vault_kek"

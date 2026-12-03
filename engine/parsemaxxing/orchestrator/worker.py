@@ -26,6 +26,7 @@ from parsemaxxing import config
 from parsemaxxing.agents.llm import LLMClient
 from parsemaxxing.agents.profiler import clean_name
 from parsemaxxing.config import Settings
+from parsemaxxing.environments import store as env_store
 from parsemaxxing.ledger import store as db
 from parsemaxxing.llm import (
     Call,
@@ -71,9 +72,7 @@ class Worker:
         self.splunk = splunk or SplunkClient(settings)
         self.environ = config.environ()
         self.kek = cache(lambda: Kek.load(config.kek_path()))
-        self.llm_factory = llm_factory or (
-            lambda: providers.client(self.conn, settings, self.environ, self.kek)
-        )
+        self.llm_factory = llm_factory
         self.daily_tokens = settings.daily_tokens
         self.daily_cost = settings.daily_cost_cap_usd
         self.stages = STAGES
@@ -99,7 +98,7 @@ class Worker:
         job = self.store.claim(self.id, only=only)
         if job is None:
             return False
-        if job["status"] == "running" and (reason := self.refusal()):
+        if job["status"] == "running" and (reason := self.refusal(job)):
             self.fail(job["id"], f"cannot start: {reason}")
             return True
         with self.heartbeat(job["id"]) as lost:
@@ -120,12 +119,30 @@ class Worker:
                 self.out(f"[{self.id}] {job['id']}: error {type(e).__name__}: {e}")
         return True
 
-    def refusal(self) -> str | None:
+    def refusal(self, job: dict) -> str | None:
         """Why the claimed job may not start; fail closed when the registry cannot be read."""
+        sandbox, customer = job.get("sandbox_id", config.V1_ENVIRONMENT), job.get("customer_id")
+        if sandbox != config.V1_ENVIRONMENT:
+            return env_store.SANDBOX_ONLY
         try:
-            return providers.start_refusal(self.conn, self.settings, self.environ)
+            return providers.start_refusal(
+                self.conn, self.settings, self.environ, sandbox, customer
+            )
         except Exception as e:  # noqa: BLE001 - an unreadable policy refuses the job
             return f"the model providers or data policy could not be read ({type(e).__name__})"
+
+    def llm_for(self, job: dict) -> LLMClient:
+        """The model client for this job, its egress decided by the job's own scopes."""
+        if self.llm_factory is not None:
+            return self.llm_factory()
+        return providers.client(
+            self.conn,
+            self.settings,
+            self.environ,
+            self.kek,
+            job.get("sandbox_id", config.V1_ENVIRONMENT),
+            job.get("customer_id"),
+        )
 
     def fail(self, job: str, message: str, budget: bool = False) -> None:
         """End a running job with a clear message (in the ledger and the job's record)."""
@@ -194,7 +211,7 @@ class Worker:
         if job["form"].get("update_of"):
             return self.update(job, lost)
         jid, form, state = job["id"], job["form"], job["state"] or {}
-        llm = self.llm_factory()
+        llm = self.llm_for(job)
         self.hooks(llm, job)
         records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
         result = run(
@@ -232,7 +249,7 @@ class Worker:
 
     def update(self, job: dict, lost: dict) -> None:
         jid, form = job["id"], job["form"]
-        llm = self.llm_factory()
+        llm = self.llm_for(job)
         self.hooks(llm, job)
         records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
         prod = load_production(self.store, self.settings.runs_dir, form["update_of"])

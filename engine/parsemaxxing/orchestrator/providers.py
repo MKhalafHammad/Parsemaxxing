@@ -11,7 +11,8 @@ from contextlib import contextmanager
 import psycopg
 from psycopg.types.json import Jsonb
 
-from parsemaxxing.config import Settings
+from parsemaxxing.config import V1_ENVIRONMENT, Settings
+from parsemaxxing.environments.store import job_scopes
 from parsemaxxing.llm import AGENTS, Assignment, LLMClient, Provider, allowed, v1_provider
 from parsemaxxing.llm.client import V1_PROVIDER_ID
 from parsemaxxing.secrets import Kek, Vault
@@ -99,17 +100,35 @@ def policy_scopes(conn: psycopg.Connection) -> list[Scope]:
     return [PLATFORM, *(Scope(r["environment"], r["client"]) for r in found)]
 
 
-def forbidding_scopes(conn: psycopg.Connection, environ: Mapping[str, str]) -> list[Scope]:
+def forbidding_scopes(
+    conn: psycopg.Connection, environ: Mapping[str, str], scopes: list[Scope] | None = None
+) -> list[Scope]:
+    """Of `scopes` (default: every scope with a stored data policy), those forbidding hosted
+    models."""
     svc = SettingsService(conn, environ)
     return [
-        s for s in policy_scopes(conn) if not svc.get(DataPolicySettings, s).hosted_models_allowed
+        s
+        for s in (policy_scopes(conn) if scopes is None else scopes)
+        if not svc.get(DataPolicySettings, s).hosted_models_allowed
     ]
 
 
-def hosted_allowed(conn: psycopg.Connection, environ: Mapping[str, str]) -> bool:
-    # shortcut: jobs carry no environment or client until Phase 17, so hosted models are allowed
-    # only if no stored scope forbids them (fail closed); then this reads the job's own scope.
-    return not forbidding_scopes(conn, environ)
+def egress_scopes(conn: psycopg.Connection, sandbox: str, customer: str | None) -> list[Scope]:
+    """The data-policy scopes that govern a job. With a customer: the platform, the sandbox and
+    every environment (and shared-environment client) of that customer. Without one the job's
+    data is not attributed to anyone, so every stored scope counts (fail closed, as Phase 16;
+    appsec P17-H2)."""
+    return job_scopes(conn, sandbox, customer) if customer else policy_scopes(conn)
+
+
+def hosted_allowed(
+    conn: psycopg.Connection,
+    environ: Mapping[str, str],
+    sandbox: str = V1_ENVIRONMENT,
+    customer: str | None = None,
+) -> bool:
+    """A job may use hosted models only if every scope in `egress_scopes` allows them."""
+    return not forbidding_scopes(conn, environ, egress_scopes(conn, sandbox, customer))
 
 
 def scope_label(scope: Scope) -> str:
@@ -131,7 +150,11 @@ def hosted_refusal(agent: str, provider: str, scope: Scope) -> str:
 
 
 def start_refusal(
-    conn: psycopg.Connection, settings: Settings, environ: Mapping[str, str]
+    conn: psycopg.Connection,
+    settings: Settings,
+    environ: Mapping[str, str],
+    sandbox: str = V1_ENVIRONMENT,
+    customer: str | None = None,
 ) -> str | None:
     """Why a job may not start, or None: a built agent without a provider, a hosted provider
     the data policy forbids, or a provider that would be used without a passing test.
@@ -144,7 +167,11 @@ def start_refusal(
     if missing := [a for a in BUILT if a not in have]:
         return f"agent {missing[0]}: no provider assigned. Assign one in Settings → LLM providers"
     # the same decision the client enforces at its choke point; the scopes name the refusal
-    forbidding = [] if hosted_allowed(conn, environ) else forbidding_scopes(conn, environ)
+    forbidding = (
+        []
+        if hosted_allowed(conn, environ, sandbox, customer)
+        else forbidding_scopes(conn, environ, egress_scopes(conn, sandbox, customer))
+    )
     for agent in BUILT:
         a = have[agent]
         primary = by_id.get(a.primary)
@@ -200,13 +227,16 @@ def client(
     settings: Settings,
     environ: Mapping[str, str],
     kek: Callable[[], Kek],
+    sandbox: str = V1_ENVIRONMENT,
+    customer: str | None = None,
 ) -> LLMClient:
+    """The client for one job: its egress decision comes from the job's own scopes."""
     providers, assignments = effective(conn, settings)
     return LLMClient(
         settings,
         providers=providers,
         assignments=assignments,
-        hosted_allowed=hosted_allowed(conn, environ),
+        hosted_allowed=hosted_allowed(conn, environ, sandbox, customer),
         cost_ceiling_usd=settings.run_cost_cap_usd,
         open_key=key_opener(settings, kek),
     )

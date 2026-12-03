@@ -33,6 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from parsemaxxing import config
 from parsemaxxing.api import intake
+from parsemaxxing.api.environments_api import router as environments_router
 from parsemaxxing.api.llm_api import router as llm_router
 from parsemaxxing.api.settings_api import router as settings_router
 from parsemaxxing.api.shell import router as shell_router
@@ -43,6 +44,7 @@ from parsemaxxing.auth.policy import Admin, QuietViewer, StoreDep, Viewer, clien
 from parsemaxxing.auth.routes import router as auth_router
 from parsemaxxing.auth.service import issue_setup_token
 from parsemaxxing.config import REPO, Settings, load_env_file
+from parsemaxxing.environments import store as env_store
 from parsemaxxing.ledger import store as db
 from parsemaxxing.orchestrator import promote, providers
 from parsemaxxing.orchestrator.worker import apply_corrections
@@ -146,7 +148,10 @@ def create_app(
             )
     app.add_middleware(BodyLimit, limit=MAX_BODY, paths=("/uploads",))
     app.add_middleware(
-        BodyLimit, limit=MAX_SETTINGS_BODY, paths=("/settings",), require_length=False
+        BodyLimit,
+        limit=MAX_SETTINGS_BODY,
+        paths=("/settings", "/environments", "/customers"),
+        require_length=False,
     )
     app.add_middleware(
         CORSMiddleware,
@@ -246,6 +251,7 @@ def create_app(
     app.include_router(settings_router)
     app.include_router(shell_router)
     app.include_router(llm_router)
+    app.include_router(environments_router)
 
     @app.get("/health")
     def health(store: StoreDep) -> dict:
@@ -266,8 +272,13 @@ def create_app(
         tz: Annotated[str | None, Form(max_length=64)] = None,
         auto_approve: Annotated[bool, Form()] = False,
         update_of: Annotated[str | None, Form(max_length=120)] = None,
+        customer: Annotated[str | None, Form(pattern=r"^[a-z0-9][a-z0-9-]{1,31}$")] = None,
+        sandbox: Annotated[
+            str, Form(pattern=r"^[a-z0-9][a-z0-9_-]{0,62}$")
+        ] = config.V1_ENVIRONMENT,
     ) -> dict:
         try:
+            env_scope(store, sandbox, customer)
             name = intake.safe_name(file.filename or "")
             sample = intake.check(await file.read(intake.MAX_BYTES + 1))
             truth = await _manifest(manifest, sample)
@@ -288,7 +299,10 @@ def create_app(
         except intake.UploadRefused as e:
             raise HTTPException(422, f"upload refused: {e}") from None
         # Egress (design 7.6): refused before anything is saved; the worker checks again.
-        if reason := providers.start_refusal(store.conn, settings, request.app.state.environ):
+        if sandbox != config.V1_ENVIRONMENT:
+            raise HTTPException(409, f"This run cannot start: {env_store.SANDBOX_ONLY}.")
+        environ = request.app.state.environ
+        if reason := providers.start_refusal(store.conn, settings, environ, sandbox, customer):
             raise HTTPException(409, f"This run cannot start: {reason}.")
         # Fixed names in a fresh per-job folder (appsec M2): no user-derived path, no reuse.
         job = uuid.uuid4().hex[:8]
@@ -307,8 +321,18 @@ def create_app(
             key = f"{form['vendor']}:{form['product']}"
         else:
             key = f"upload:{sample.sha256[:16]}"
+        if customer and not form.get("update_of"):
+            key = f"{customer}/{key}"  # two customers may build the same vendor and product
         job_id, duplicate = store.enqueue(
-            job, key, sample.sha256, str(path), form, created_by=who.username
+            job,
+            key,
+            sample.sha256,
+            str(path),
+            form,
+            created_by=who.username,
+            customer_id=customer,
+            sandbox_id=sandbox,
+            kind="update" if form.get("update_of") else "build",
         )
         return {
             "job": job_id,
@@ -693,12 +717,27 @@ def _event(e: dict) -> dict:
     return {"id": e["id"], "at": str(e["at"]), "event": e["event"], "data": e["data"]}
 
 
+def env_scope(store: db.Store, sandbox: str, customer: str | None) -> None:
+    """The upload's sandbox is a sandbox environment and its customer exists."""
+    env = store.conn.execute("SELECT kind FROM environments WHERE id = %s", (sandbox,)).fetchone()
+    if env is None or env["kind"] != "sandbox":
+        raise intake.UploadRefused("sandbox must name a sandbox environment")
+    if (
+        customer
+        and not store.conn.execute("SELECT 1 FROM customers WHERE id = %s", (customer,)).fetchone()
+    ):
+        raise intake.UploadRefused("customer must name an existing customer")
+
+
 def _public(row: dict, detail: bool = False) -> dict:
     out = {
         "job": row["id"],
         "status": row["status"],
         "source_key": row["source_key"],
         "created_by": row.get("created_by"),
+        "customer_id": row.get("customer_id"),
+        "sandbox_id": row.get("sandbox_id"),
+        "kind": row.get("kind"),
         "form": row["form"],
         "tokens": row.get("tokens", 0),
         "cost_usd": float(row.get("cost_usd") or 0),
