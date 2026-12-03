@@ -81,6 +81,13 @@ def split_pipeline(pipeline: str) -> list[str]:
 
 def build_search(index: str, sourcetype: str, pipeline: str = "") -> str:
     """The full SPL for an agent request: fixed base search, checked pipeline, 50-row cap."""
+    pipeline = check_pipeline(pipeline)
+    base = f"search index={require_pmx_index(index)} sourcetype={spl_name(sourcetype)}"
+    return f"{base} {pipeline} | head {MAX_ROWS}".replace("  ", " ")
+
+
+def check_pipeline(pipeline: str) -> str:
+    """The stripped pipeline if every command is allowlisted; SearchRefused otherwise."""
     pipeline = pipeline.strip()
     if len(pipeline) > MAX_LENGTH:
         raise SearchRefused("pipeline too long")
@@ -94,5 +101,4 @@ def build_search(index: str, sourcetype: str, pipeline: str = "") -> str:
         name = match.group(1).lower() if match else ""
         if name not in ALLOWED:
             raise SearchRefused(f"command {name or '(empty)'!r} is not allowed")
-    base = f"search index={require_pmx_index(index)} sourcetype={spl_name(sourcetype)}"
-    return f"{base} {pipeline} | head {MAX_ROWS}".replace("  ", " ")
+    return pipeline
