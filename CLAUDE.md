@@ -1,6 +1,6 @@
 # Parsemaxxing
 
-Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (TA) and delivers it to one or more Splunk Enterprise environments. Agents study the logs and propose the TA stage by stage (index-time, extraction, CIM mapping); deterministic code deploys each attempt to a standalone **sandbox** Splunk, ingests the samples into a `pmx_` test index, and fixed SPL checks decide pass or fail. A human approves the exact package (SHA-256) before it is registered, and approves each deployment to a production environment separately. Today it serves one standalone Splunk (the sandbox `lab`) with logins, roles, a settings store, a vault and any LLM provider per agent; the rest of the multi-environment platform (v2) is being built phase by phase and everything not built is marked **planned**.
+Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (TA) and delivers it to one or more Splunk Enterprise environments. Agents study the logs and propose the TA stage by stage (index-time, extraction, CIM mapping); deterministic code deploys each attempt to a standalone **sandbox** Splunk, ingests the samples into a `pmx_` test index, and fixed SPL checks decide pass or fail. A human approves the exact package (SHA-256) before it is registered, and approves each deployment to a production environment separately. Today it runs every job on one standalone Splunk (the sandbox `lab`) with logins, roles, a settings store, a vault and any LLM provider per agent, and it registers customers, environments and their nodes, discovers topology and tests each connection (Phase 17); the rest of the multi-environment platform (v2) is being built phase by phase and everything not built is marked **planned**.
 
 **Source of truth: [docs/design.md](docs/design.md)** and [docs/build-plan.md](docs/build-plan.md) (phases and status). Read the relevant section before any change. If a request conflicts with it, the design doc wins; raise the conflict instead of guessing.
 
@@ -20,8 +20,8 @@ First built during the Meta Global AI Developer Hackathon (October–November 20
 
 ```
 engine/parsemaxxing/  built: api orchestrator agents tools guardrails validator ta_builder ledger cim_spec generator
-                             settings secrets auth llm
-                      planned: environments deploy discovery drift routing knowledge masking analytics ta_store
+                             settings secrets auth llm environments
+                      planned: deploy discovery drift routing knowledge masking analytics ta_store
 engine/tests/        engine tests
 relay/               planned: restricted SSH relay for Splunk hosts (stdlib-only Python, own tests)
 web/                 Next.js UI
