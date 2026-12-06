@@ -70,6 +70,8 @@ Thumbs.db
 # Synthetic fixtures are the one exception: their logs and .tgz are committed.
 !**/generator/fixtures/**
 .runs/
+# The local add-on package store (PARSEMAXXING_TA_STORE default; Docker uses the ta-store volume)
+.ta-store/
 
 # --- Local backups (scripts/backup.sh, scripts/migrate_v1_volumes.sh) and SBOMs (make sbom) ---
 backups/
