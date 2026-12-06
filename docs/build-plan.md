@@ -28,7 +28,7 @@ Updated at the end of every phase.
 | 15 | App shell and UX architecture | — | Built, in review (deferred items listed in the phase) | |
 | 16 | LLM providers and per-agent models | — | Built, in review (deferred items listed in the phase) | |
 | 17 | Customers, environments and topology | — | Built, in review (deferred items listed in the phase) | |
-| 17b | Add-on version control | — | Planned | |
+| 17b | Add-on version control | — | Built, in review (deferred items listed in the phase) | |
 | 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Planned | |
 | 18 | Deployment pipeline | — | Planned | |
 | 19 | Analytics dashboard | — | Planned | |
@@ -817,7 +817,7 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 | Vault: AES-256-GCM envelope encryption, AAD binding, KEK file (`make secrets`, also run by `make setup` and `make up`), `rotate-kek`, redaction in `repr` | Built. Relay SSH key generation and expiry tracking come later (Phases 18, 17) |
 | Bootstrap slim-down and `parsemaxxing settings import-env` | Built. The wizard listing removable `.env` keys was not built in Phase 15 (needs an engine API) |
 | Ledger hash chain and `parsemaxxing ledger verify` | Built. No external anchor yet (threat model R20) |
-| Backups: `parsemaxxing backup` / `restore`, `make backup` / `restore`, `restore-test` in CI | Built for the database. The package store joins backups in Phase 17b |
+| Backups: `parsemaxxing backup` / `restore`, `make backup` / `restore`, `restore-test` in CI | Built for the database. Since Phase 17b `make backup` / `make restore` and `restore-test` also cover the package store; the CLI backup stays database-only |
 | Error envelope with request id and security headers | Built |
 | Make targets | Built: `secrets`, `e2e`, `lock`, `digests`, `sbom`, `scan`, `backup`, `restore`, `restore-test`. `make relay-test` is deferred to the relay work |
 
@@ -1141,6 +1141,18 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 
 **Goal:** every add-on version is kept forever, viewable, downloadable, comparable and revertable without losing newer ones (7.15, D9; masked regression sets from 7.19).
 **Owners:** `engine` (registry, API, CLI), `splunk` (`ta_store/`, conf diff), `frontend` and `ux` (Add-ons screens), `devops` (store volume, backups), `qa`.
+
+### Status (Dec 4, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| `ta_store/` on its own volume, hash checked on every read, in backups | Built: `PackageStore` (`<root>/<sha256>.tgz`, 0444, hard link that never overwrites, no delete method), `PARSEMAXXING_TA_STORE` (Docker volume `ta-store`). Every read path records `integrity_failed` and an audit alert. `make backup` / `make restore` and the CI `restore-test` cover the store; `parsemaxxing backup` stays database-only |
+| v1 migration into the store | Built: `orchestrator/store_migration.py`, at the end of `parsemaxxing migrate` and as `parsemaxxing addons migrate-store` (exit 5 on missing or mismatch); one `store_migration` event per version; `GET /addons/migration` (admin) |
+| Version metadata; deprecate and undeprecate | Built as migration `012_addon_versions.sql`: `parent_version`, `test_sha256`, `changelog`, `approved_by` set at insert only. **Changed:** no `store_key` column; store keys are in the new insert-only `ta_artifacts` table so the v1 migration never updates a version row (design 7.15) |
+| File viewer, download with `SHA256SUMS`, compare any two versions | Built (in memory, capped; structured rows, no diff markers; downloads audited, the browser checks the hash). **Cut:** compare with installed (Phase 18; shown as planned) |
+| Revert on the sandbox | Built for `lab` only, from the stored bytes; any other environment is 409 naming Phase 18; a deprecated version needs a typed confirmation. The revert accepts an admin API token so the CLI works (P17b-L3, R37, owner to accept) |
+| Masked regression set | Built with a minimal masker pulled forward from Phase 21 (`masking/`, per-set random key, no map stored): kept only when the secret scan is clean, no original token survives, the final checks pass on it and the approval names its SHA-256. Updates re-test against it, else v1 kept samples, else a visible note |
+| API, CLI, Add-ons screens | Built: `/addons` routes (`/tas` routes kept as aliases), CLI `versions`, `show`, `diff`, `download`, `rollback [environment]`, `approve --masked-sha256`, `addons migrate-store`; Add-ons list, add-on page (timeline, lineage tree, where it runs: `lab` only), version page, compare page; `/tas` redirects to `/addons`; "Masked regression set" on the approval report. `ux` review `docs/ux/reviews/17b.md`: follow-ups F2 to F5 and F10 to F15 open; the manual screen-reader pass is not done |
 
 ### Deliverables
 - `ta_store/`: content-addressed, write-once store on its own volume; hash checked on every read; included in backups.

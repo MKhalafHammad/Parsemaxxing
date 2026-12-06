@@ -615,3 +615,22 @@ One entry per completed phase, appended at the end of the phase (see CLAUDE.md, 
 - Cut: the 15-minute scheduled connection test (button only) and per-environment export and import. Not built: runs on sandboxes other than `lab`, delivery and the relay (Phase 18), the CIM library (17c), per-client data-policy rows in the UI, the "Also registered in" notice and a re-discovery diff; the `ux` follow-ups listed in the review.
 - Residual risks: R34 (read role keeps `_internal`, `list_all_objects` and `rest_properties_get` until Q16), R35 (deployment server clients name themselves: marked unverified, no token), R36 (shared-index list needs owner review); R26 extended to Splunk node tests; R2 still open for the sandbox `lab`.
 - Owner actions open: run the role script on the lab, enter the tokens, and run discovery and the node tests against the lab topology (SHC, HFs, HF-DS, DS for HFs, indexers). Until then they run against fake transports only.
+
+## 2026-12-04 — Phase 17b: Add-on version control (in review)
+
+**Done**
+- `engine/parsemaxxing/ta_store/`: a write-once, content-addressed package store (`<sha256>.tgz`, 0444, hard link that never overwrites, no delete method, hash checked on every read), an in-memory package viewer (caps, exact path match) and a version compare (files, `.conf` stanza and key rows, side-by-side text rows, capped). Store root `PARSEMAXXING_TA_STORE`, Docker volume `ta-store`. Migration 012: version metadata set at insert only (`parent_version`, `test_sha256`, `changelog`, `approved_by`) and the insert-only `ta_artifacts` table instead of a `store_key` column, so no version row is ever updated. v1 packages move into the store at the end of `parsemaxxing migrate` (also `parsemaxxing addons migrate-store`), one `store_migration` event per version.
+- Masked regression sets with a minimal masker pulled forward from Phase 21 (`masking/`, per-set random key, no map stored): made when a run passes, kept only when the secret scan is clean, the independent survivor check finds no original token, the final checks pass on it and the approval names its SHA-256. Updates re-test against it, else the v1 kept samples, else a visible note.
+- `/addons` API and CLI (`versions`, `show`, `diff`, `download`, `rollback [environment]`, `approve --masked-sha256`): view, compare, download with `SHA256SUMS` (audited), deprecate and undeprecate, revert on the sandbox `lab` only (409 naming Phase 18 elsewhere). `/tas` routes kept as aliases. `make backup` / `make restore` and the CI `restore-test` include the store.
+- Web: Add-ons list, add-on page (timeline, lineage tree, where it runs: `lab` only), version page (files, escaped viewer, download with an in-browser hash check, revert, deprecate), compare page; `/tas` redirects to `/addons`; "Masked regression set" on the approval report.
+
+**Test results**
+- pytest with PostgreSQL: 1915 passed, 1 skipped, 3 xfailed (the three xfails are digit-only values that `survivors` skips by design; the masking rules cover them). Adversarial, masking and `ta_store` tests: 577 passed, 1 skipped, 3 xfailed. `make ldap-test`: 23 passed.
+- Playwright (mocked engine): 183 passed. `restore_test.sh` round trip with the store: passed locally (forged store backups refused; a backup with a missing or changed package fails).
+- `make lint`, `make security` (bandit, semgrep, pip-audit, npm audit, gitleaks full history): clean. `docker compose config` valid; engine image builds. A manual screen-reader pass was not done.
+- appsec: High P17b-H1 (masked set could keep real values), Mediums P17b-M1 to M4 (integrity alert on every path, run package download audit, non-Latin tokens, approval binds the masked hash) and Lows P17b-L1, L2, L4 to L10 fixed; L3 open (R37). `ux` review `docs/ux/reviews/17b.md`.
+
+**Cut or deferred**
+- Cut: compare with installed (Phase 18; shown as planned). Not built: revert per production environment (Phase 18), masking for drift and discovery with the vault key and the encrypted map (Phase 21), collapsing folders in the file tree, `ux` follow-ups F2 to F5 and F10 to F15. The manual screen-reader pass is not done (owner or qa before merge). `parsemaxxing backup` stays database-only.
+- Residual risks for the owner to accept: R37 revert accepts an admin API token while sandbox-only (P17b-L3), R38 the store is write-once by code, not by the filesystem, R39 masking misses are permanent, R40 restore parses a backup that is not sender-authenticated.
+- Owner action open: check the store migration report on the lab registry.

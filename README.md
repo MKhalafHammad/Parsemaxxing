@@ -114,7 +114,7 @@ Built is what the code does today; the full list is in [docs/features.md](docs/f
 | App shell with navigation, search, "Needs you", a first-run setup wizard, settings screens and light and dark themes | **Built** (Phase 15, in review); the customer and environment switcher reads the environments since Phase 17 |
 | Any LLM provider and model (OpenAI-compatible, Azure OpenAI, Anthropic), chosen per agent, with a capability test, costs and budgets | **Built** (Phase 16, in review); hosted models are off by default until masking (Phase 21); since Phase 17 a run's data policy comes from its customer's environments |
 | Customers, environments and topology detection | **Built** (Phase 17, in review): environment list and pages, add-environment wizard, discovery, connection tests, write-only credentials, the service-account role script, handoff-only environments. Scheduled tests and per-environment export and import were cut |
-| Add-on version control: view, download, compare and revert any version | Planned (Phase 17b) |
+| Add-on version control: view, download, compare and revert any version | **Built** (Phase 17b, in review): every version's package in a write-once store checked on every read, file viewer, compare any two versions, download with SHA256SUMS, deprecate, revert on the sandbox, a masked regression set kept with each version when it passes. Revert on a production environment and compare with installed are planned (Phase 18) |
 | CIM library per Splunk version, automatic data model selection, more log formats | Planned (Phase 17c) |
 | Deployment pipeline: plans per topology, approval, delivery, verification, rollback | Planned (Phase 18) |
 | Analytics on runs, add-ons, failures, cost and quality | Planned (Phase 19) |
@@ -176,7 +176,7 @@ Models are set only in **Settings → LLM providers and agents** (a provider per
 
 ## Security
 
-- **Do not upload real production logs to a hosted model.** Use the synthetic generator, mask your data, or use on-prem mode. Masking before any hosted model and deleting real logs 30 days after a job ends at most are planned (Phase 21).
+- **Do not upload real production logs to a hosted model.** Use the synthetic generator, mask your data, or use on-prem mode. Masking before any hosted model and deleting real logs 30 days after a job ends at most are planned (Phase 21). Since Phase 17b, the samples kept with an add-on version are masked first and kept only when no unmasked token remains.
 - Agents cannot deploy; test deploys use separate names and `pmx_*` indexes only; every port is bound to `127.0.0.1`.
 - Every API route needs a session or an API token, with `viewer` and `admin` roles and MFA required for admins (Phase 13, in review); directory users sign in over LDAPS or StartTLS only (Phase 14, in review). Keep the platform on localhost until Phases 12 to 14 are reviewed and merged.
 - The v2 security baseline (OWASP Top 10:2025, OWASP Top 10 for LLM Applications 2025, OWASP Top 10 for Agentic Applications 2026, and more) maps each control to code, test and status: [docs/security-baseline.md](docs/security-baseline.md). Threat model: [docs/threat-model.md](docs/threat-model.md).
@@ -184,7 +184,7 @@ Models are set only in **Settings → LLM providers and agents** (a provider per
 
 ## Limitations
 
-- Runs, tests and promotion still use one standalone Splunk Enterprise, the sandbox `lab`. Production environments can be registered and tested but receive nothing yet (Phase 18); no Splunk Cloud; no `inputs.conf`.
+- Runs, tests and promotion still use one standalone Splunk Enterprise, the sandbox `lab`. Production environments can be registered and tested but receive nothing yet (Phase 18), so a revert installs an older version on the sandbox only; no Splunk Cloud; no `inputs.conf`.
 - Four formats (JSON, key=value, syslog, CSV) and three CIM models (Authentication, Network_Traffic, Web).
 - Without an answer key, code proves every time and value, but not meaning: a wrongly stated timezone, or a value mapped to the wrong but allowed CIM value, passes the checks. The approval report lists those decisions for the human who approves.
 - The platform is for localhost only until Phases 12 to 14 are reviewed and merged. Directory users cannot create API tokens; the CLI needs a token from a local account. Safari needs the `https` profile, because it does not keep the `__Host-` session cookie on plain `http://localhost`.

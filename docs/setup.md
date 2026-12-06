@@ -409,7 +409,7 @@ Splunk Web is at http://localhost:8000 (user `admin`, password `SPLUNK_PASSWORD`
 1. Stop the old stack, keeping its data: `docker compose -p parsewright down` (never add `-v`).
 2. In `.env`, rename every `PARSEWRIGHT_*` key to `PARSEMAXXING_*` and set `PARSEMAXXING_TEST_INDEX=pmx_test`. The engine refuses to start while an old key is set, and names the new one.
 3. Run `make up`. It backs up the old `parsewright_*` volumes into `backups/`, copies them into the new `parsemaxxing_*` volumes, and leaves the old ones in place. The database migration renames the app role to `parsemaxxing_app`. The backup holds your v1 runs, so it can contain real log samples: delete `backups/v1-volumes-*` once the upgrade works, and within 30 days at most.
-4. Add-ons you already built keep their `TA-parsewright-*` names and can still be updated and rolled back. New add-ons are named `TA-parsemaxxing-*`. The old `pw_test` index is left alone; remove it by hand when you no longer need it.
+4. Add-ons you already built keep their `TA-parsewright-*` names and can still be updated and rolled back. On every start the one-shot `migrate` service also moves each registered version's package from the runs folder into the add-on package store and prints a report (stored, missing or mismatch per version). Check it with `docker compose logs migrate`, under **Add-ons** (admins), or run `parsemaxxing addons migrate-store` again on the host (exit code 5 when a package is missing or changed). A missing package is reported, never skipped silently. New add-ons are named `TA-parsemaxxing-*`. The old `pw_test` index is left alone; remove it by hand when you no longer need it.
 5. `make up` also created `secrets/` with a new KEK: [back it up](#back-up-the-kek). Your v1 `.env` keeps working; to move its values into the settings store and its secrets into the vault, see [Settings and secrets](#settings-and-secrets).
 
 ## Licence
@@ -422,7 +422,9 @@ Planned (Phase 21, design 7.19). Today nothing is deleted on a schedule: use syn
 
 When it lands: real samples (uploaded or pulled from Splunk), their copies in the `pmx_` test index, raw lines in evidence, reports and transcripts, and masking maps are deleted 30 days after the job ends by default. An admin can shorten this per client down to 0 days; nothing is kept longer than 30 days. Job metadata, ledger events, check results and numbers, add-on versions and each version's masked regression set stay.
 
-**Do not keep backups longer than 30 days**, so real logs in them age out too. `make backup` and `parsemaxxing backup` delete their own backups older than 30 days in the backup folder at each run; copies you made elsewhere are yours to delete ([Backups](#backups)).
+Built since Phase 17b: the samples kept with an add-on version forever are a **masked regression set**, never the real lines. When a run passes, its samples are masked (IPs, host names, users, emails, MACs, secrets, URL values and long free text replaced by fake values, with a random key that is thrown away), the set is checked by a secret scan and by a second check that no original token is left, and the run's final checks are re-run on it in the sandbox. The approval report shows the masked lines; the set is kept only if you approve with it shown. Otherwise the version has no regression set and the report says why. Masked sets and add-on packages are never deleted.
+
+**Do not keep backups longer than 30 days**, so real logs in them age out too. `make backup` and `parsemaxxing backup` delete their own backups older than 30 days in the backup folder at each run (`make backup` its add-on store files too); copies you made elsewhere are yours to delete ([Backups](#backups)).
 
 ## Stop, restart or reset
 
@@ -447,6 +449,8 @@ Bootstrap values live in `.env`; runtime settings in the settings store and secr
 | `https` | `COMPOSE_PROFILES=https` in `.env` | A Caddy reverse proxy with TLS and HSTS in front of the web UI ([HTTPS](#https)) |
 
 Both together: `COMPOSE_PROFILES=cli,https`.
+
+**Add-on package store.** Every registered add-on version's package lives in a write-once store, one `<sha256>.tgz` file per package. In Docker it is the named volume `ta-store` at `/var/lib/parsemaxxing/ta-store` (engine and `migrate` only). Outside Docker the engine uses `PARSEMAXXING_TA_STORE`, default `.ta-store/` in the repository (git-ignored). Never edit or delete files there: a changed file shows as "integrity failed" and blocks that version; recover it from a backup ([Backups](#backups)).
 
 **Using a self-hosted Muse Spark Open (on-prem mode).** Run Muse Spark Open, or any model, behind an OpenAI-compatible endpoint inside your network (for example `https://llm.example.com/v1`). Register it under **Settings → LLM providers and agents → Add provider** with hosting **On-prem**, the model name your server exposes and its key (any placeholder if none), **Test** it and assign it to every agent ([LLM providers and the data policy](#llm-providers-and-the-data-policy)). Sample logs then never leave your network, and runs start with hosted models still forbidden. Pointing `LLM_BASE_URL` at it is not enough on its own: that provider counts as hosted, and with an `http://` URL there no run can start. Never put a key in a URL: a base URL with a user name or password (`https://user:pass@...`) is refused.
 
@@ -489,8 +493,8 @@ age-keygen -o pmx-backup.key        # keep this file off the server; it prints t
 
 | Command | Backs up | Recipient (public key) from |
 | --- | --- | --- |
-| `make backup` | `pg_dump` of the database, piped into `age` in a container with no network, written to `backups/pmx-<UTC time>.dump.age` (folder 0700, file 0600) | `secrets/backup_recipients.txt` (yours to create and read), one `age1...` key per line, or the file named by `PMX_BACKUP_RECIPIENTS` |
-| `parsemaxxing backup [--out-dir backups]` (engine CLI, with the `cli` profile up) | The same dump, from the host | The setting `backup.age_recipient`, or `PARSEMAXXING_BACKUP_RECIPIENT` |
+| `make backup` | `pg_dump` of the database, piped into `age` in a container with no network, written to `backups/pmx-<UTC time>.dump.age` (folder 0700, file 0600), and the add-on package store, written to `backups/pmx-<UTC time>.store.tar.age` with its own `.sha256` file | `secrets/backup_recipients.txt` (yours to create and read), one `age1...` key per line, or the file named by `PMX_BACKUP_RECIPIENTS` |
+| `parsemaxxing backup [--out-dir backups]` (engine CLI, with the `cli` profile up) | The same database dump, from the host. It does not include the add-on package store: use `make backup` | The setting `backup.age_recipient`, or `PARSEMAXXING_BACKUP_RECIPIENT` |
 
 `make up` and `make secrets` change only their own four files in `secrets/` (`pmx_kek`, `postgres_password`, `postgres_app_password`, `pmx_proxy_hop`); `backup_recipients.txt` stays yours.
 
@@ -503,13 +507,15 @@ make restore FILE=backups/pmx-<UTC time>.dump.age IDENTITY=/path/to/pmx-backup.k
 make up
 ```
 
+Before it writes anything, `make backup` checks that every package the database refers to is in the store with its SHA-256; if one is missing or changed it stops, writes nothing and deletes no older backup. `make restore` restores the store file next to the dump first, when there is one: it adds each package through the store (an existing package is never overwritten), checks every package's hash, restores the database, and then checks that every package the database refers to is in the store. Any mismatch fails the restore. A backup made before Phase 17b has no store file, and the store is left as it is.
+
 `make restore` prints the recorded head; after `make up`, check the restored ledger with `.venv/bin/parsemaxxing ledger verify --expect-head <id>:<hash>` (`cli` profile up). On a fresh database volume, run `docker compose run --rm migrate` first, so the app role exists. `make restore-test` runs the whole round trip in a separate compose project and leaves your stack alone; CI runs it on every pull request.
 
-`parsemaxxing restore <file> --identity <key> --target-dsn <dsn> --yes` does the same from the host CLI and then verifies the restored ledger against the recorded head.
+`parsemaxxing restore <file> --identity <key> --target-dsn <dsn> --yes` does the same for the database from the host CLI (not the add-on store) and then verifies the restored ledger against the recorded head.
 
 `make up` and `make backup` also keep `backups/index/`: one empty file per backup, named like the backup, which the engine reads (read-only) to show the backup age in Security health. It holds no data. To keep backups elsewhere, set `PMX_BACKUP_DIR=/path` in `.env` (a value exported in your shell wins); `make up`, `make backup` and the engine's index mount all read it.
 
-What a backup does not hold: the KEK ([back it up separately](#back-up-the-kek)) and the add-on package store (**planned**, Phase 17b). **Do not keep backups longer than 30 days**; both backup commands delete their own backups (and `.sha256` files) older than 30 days in the backup folder after each new one.
+What a backup does not hold: the KEK ([back it up separately](#back-up-the-kek)). The add-on package store is the only copy of every released add-on version: keep `make backup` running, because a lost or changed store file can only be recovered from a backup. **Do not keep backups longer than 30 days**; both backup commands delete their own backups (and `.sha256` files) older than 30 days in the backup folder after each new one.
 
 ## HTTPS
 
@@ -580,7 +586,8 @@ Changing the servers or the CA bundle signs every directory user out, and so doe
 1. **New run:** upload a sample log from one source (JSON, key=value, syslog or CSV; at least 50 events, at most 10 MB). That is all that is needed; vendor, product and timezone are optional. Or choose a promoted TA to update it for a new log format.
 2. **Profile review:** confirm or correct what the Profiler found (vendor, product, sourcetype, timezone), with field coverage shown. Skippable, except when the timestamps carry no timezone and none was given: nothing in the file can prove which zone they are in, so the run asks.
 3. **Run workspace:** the "Now" banner names the agent at work; the phase rail opens any phase and attempt (`/runs/<job>?phase=extraction&attempt=2`). Each attempt shows the proposal, the guardrail gate's verdict, Splunk's checks (expected vs actual, failing events) and what changed since the previous attempt. The activity feed is grouped by phase and attempt.
-4. **Approval report:** CIM scores, attempts per phase and holdout; how the run was validated (against known answers, or mechanically); the decisions the agents made (how the timestamp is read, with the first event's result; field meanings; each source value → CIM value with its count), which are what you vouch for when you approve; raw vs parsed with one colour per field and a CIM view; the configuration as the `.conf` files themselves. Approve (bound to the package's SHA-256, with a second confirmation), reject, or download the `.tgz`.
+4. **Approval report:** CIM scores, attempts per phase and holdout; how the run was validated (against known answers, or mechanically); the decisions the agents made (how the timestamp is read, with the first event's result; field meanings; each source value → CIM value with its count), which are what you vouch for when you approve; raw vs parsed with one colour per field and a CIM view; the configuration as the `.conf` files themselves. Approve (bound to the package's SHA-256, with a second confirmation), reject, or download the `.tgz`. The "Masked regression set" section shows the masked samples that will be kept with the version, or why there are none.
+5. **Add-ons:** every registered add-on with its versions newest first and a lineage tree. A version page lists its files (open one to read it), downloads the package with its `SHA256SUMS` (the browser checks the hash), and, for admins, deprecates it with a reason or reverts the sandbox to it. Reverting keeps every newer version; roll forward the same way. Compare any two versions at `/addons/<app>/compare?from=1.0.0&to=1.2.0`. Reverting a production environment and comparing with what an environment runs are planned (Phase 18).
 
 **CLI**
 ```bash
@@ -588,7 +595,15 @@ Changing the servers or the CA bundle signs every directory user out, and so doe
 .venv/bin/parsemaxxing update TA-parsemaxxing-acme-fw new_format.log --token-file ~/.pmx-token
 .venv/bin/parsemaxxing approve <job> --sha256 <hash> --token-file ~/.pmx-token && .venv/bin/parsemaxxing promote <job> --token-file ~/.pmx-token
 ```
-These commands go through the engine API with an admin API token ([API token for the CLI](#api-token-for-the-cli)); `run`, `update` and `promote` wait for the engine's workers and print each attempt, check and the CIM score. A refusal prints the engine's message and request id and exits with code 4. `status`, `tas` and the host-only commands (`migrate`, `admin reset`, `setup-token`, `secrets rotate-kek`, `settings import-env`, `ledger verify`, `backup`, `restore`) use the database directly. `run --local` runs the pipeline without API and database.
+Add-on versions (through the API with your token; reads work with a viewer token, `rollback` needs an admin):
+```bash
+.venv/bin/parsemaxxing versions TA-parsemaxxing-acme-fw --token-file ~/.pmx-token
+.venv/bin/parsemaxxing show TA-parsemaxxing-acme-fw 1.1.0 default/props.conf --token-file ~/.pmx-token
+.venv/bin/parsemaxxing diff TA-parsemaxxing-acme-fw 1.0.0 1.2.0 --file default/props.conf --token-file ~/.pmx-token
+.venv/bin/parsemaxxing download TA-parsemaxxing-acme-fw 1.1.0 --out ./pkgs --token-file ~/.pmx-token   # checks the hash, writes SHA256SUMS
+.venv/bin/parsemaxxing rollback lab TA-parsemaxxing-acme-fw 1.0.0 --token-file ~/.pmx-token            # sandbox only; --confirm 1.0.0 if deprecated
+```
+`approve --masked-sha256 <hash>` keeps the masked regression set you reviewed (its hash is on the approval report). These commands go through the engine API with an admin API token ([API token for the CLI](#api-token-for-the-cli)); `run`, `update` and `promote` wait for the engine's workers and print each attempt, check and the CIM score. A refusal prints the engine's message and request id and exits with code 4. `status`, `tas` and the host-only commands (`migrate`, `admin reset`, `setup-token`, `secrets rotate-kek`, `settings import-env`, `ledger verify`, `backup`, `restore`) use the database directly. `run --local` runs the pipeline without API and database.
 
 ## Running tests and security checks
 
@@ -640,6 +655,8 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 │   │   ├── secrets/         the vault: AES-256-GCM envelope encryption under the KEK (built)
 │   │   ├── auth/            local accounts, sessions, MFA, API tokens, route policy, audit, LDAP (built)
 │   │   ├── environments/    customers, environments, nodes, discovery, connection tests, versions (built)
+│   │   ├── ta_store/        write-once add-on package store, package viewer, version compare (built)
+│   │   ├── masking/         masker for masked regression sets (built; at the LLM client planned)
 │   │   ├── cim_spec/        CIM 8.7.0 required fields and allowed values, pinned from Splunk_SA_CIM (built)
 │   │   └── generator/       synthetic logs in four formats + truth manifests; fixtures/ (built)
 │   └── tests/               engine tests
