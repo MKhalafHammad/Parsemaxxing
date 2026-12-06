@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { DIFF_MARKERS, expect, LEDGER, ldapCert, ldapView, mockRun, run, signedInAs, test, user, XSS } from "./fixtures";
+import { FW, mockAddons } from "./addons-fixtures";
 import { agent, CUSTOMERS, env, mockEnvironments, mockShell, node, provider, V1_PROVIDERS, VIEWS } from "./shell-fixtures";
 
 function watchDialogs(page: Page): string[] {
@@ -415,4 +416,36 @@ test("environment, customer, node and test strings from the engine render as tex
   await expect(page.getByRole("tabpanel")).toContainText(`Warning: ${XSS}`);
   await nothingInjected(page, dialogs);
   expect(await page.locator("header script, header img, nav script, nav img").count()).toBe(0);
+});
+
+test("add-on strings, file contents and compare rows render as text", async ({ page }) => {
+  const dialogs = watchDialogs(page);
+  await mockShell(page);
+  await mockAddons(page, { xss: XSS });
+  await page.goto("/addons");
+  await expect(page.getByRole("main")).toContainText(XSS); // vendor
+  await nothingInjected(page, dialogs);
+  await page.goto(`/addons/${FW}`);
+  await expect(page.getByRole("list", { name: `Versions of ${FW}, newest first` })).toContainText(`1.1.0 deprecated by ${XSS}: ${XSS}`);
+  await nothingInjected(page, dialogs);
+  await page.goto(`/addons/${FW}/versions/1.1.0`);
+  await expect(page.getByRole("status").filter({ hasText: "1.1.0 is deprecated." })).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+  await page.goto(`/addons/${FW}/versions/1.4.0?tab=changelog`);
+  await expect(page.getByRole("tabpanel")).toContainText(XSS);
+  await page.goto(`/addons/${FW}/versions/1.4.0`);
+  await expect(page.getByRole("tabpanel")).toContainText(`Not stored: ${XSS}`);
+  await page.goto(`/addons/${FW}/versions/1.4.0?file=default/props.conf`);
+  await expect(page.getByRole("region", { name: /^default\/props\.conf, / })).toContainText(XSS);
+  await page.goto(`/addons/${FW}/versions/1.2.0?file=README.txt`);
+  await expect(page.getByRole("region", { name: /^README\.txt, / })).toContainText("<script>alert(1)</script>");
+  await nothingInjected(page, dialogs);
+  await page.goto(`/addons/${FW}/compare?from=1.2.0&to=1.4.0&file=default/props.conf`);
+  await expect(page.getByRole("table", { name: "Settings changed in default/props.conf" })).toContainText(XSS);
+  await expect(page.getByRole("region", { name: /side by side$/ })).toContainText(XSS);
+  expect(await page.getByRole("main").innerText()).not.toMatch(DIFF_MARKERS);
+  // A file path from the URL that is not in the list is named as text, and never requested.
+  await page.goto(`/addons/${FW}/versions/1.3.0?file=${encodeURIComponent(XSS)}`);
+  await expect(page.getByText(`${XSS} isn't a file in ${FW} 1.3.0.`)).toBeVisible();
+  await nothingInjected(page, dialogs);
 });

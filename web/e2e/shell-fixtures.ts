@@ -1,5 +1,6 @@
 import type { Page, Route } from "@playwright/test";
 
+import { mockAddons } from "./addons-fixtures";
 import { user } from "./fixtures";
 
 // Synthetic engine answers for the Phase 15 shell and settings screens (example.com names only).
@@ -226,6 +227,7 @@ export async function mockShell(page: Page, opts: { needs?: object; setup?: obje
   await page.route("**/api/engine/llm/presets", (r) => r.fulfill({ json: { presets: PRESETS } }));
   await page.route("**/api/engine/llm/usage", (r) => r.fulfill({ json: opts.usage ?? USAGE }));
   await mockEnvironments(page);
+  await mockAddons(page);
 }
 
 /** /auth/me with session times, relative to now. */

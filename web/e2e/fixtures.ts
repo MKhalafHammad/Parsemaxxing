@@ -121,7 +121,11 @@ export const LEDGER = [
 export const sse = (events: object[]) =>
   events.map((e) => `id: ${(e as { id: number }).id}\nevent: ledger\ndata: ${JSON.stringify(e)}\n\n`).join("");
 
+/** GET /runs/{job}/masked-regression: the first masked lines, one carrying markup. */
+export const MASKED = { status: "ready", sha256: "9".repeat(64), line_count: 300, lines: ["2026-10-20T08:00:46Z user=user1@example.com src=198.18.0.7", `2026-10-20T08:00:47Z user=user2@example.com msg=${XSS}`] };
+
 export async function mockRun(page: Page, body: object, stream: object[] = []) {
+  await page.route("**/api/engine/runs/e2e00001/masked-regression", (r: Route) => r.fulfill({ json: MASKED }));
   await page.route("**/api/engine/runs/e2e00001", (r: Route) => r.fulfill({ json: body }));
   await page.route("**/api/engine/runs/e2e00001/stream", (r: Route) =>
     r.fulfill({ status: 200, contentType: "text/event-stream", body: sse(stream) }),

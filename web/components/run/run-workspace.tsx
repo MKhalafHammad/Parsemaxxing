@@ -9,7 +9,7 @@ import { obj, str, toEntries, type Entry, type PhaseId } from "@/lib/events";
 import { budget, currentPhase, describeNow, isUpdate, phases as phasesOf, railOf } from "@/lib/phases";
 
 import { ActivityFeed } from "./activity-feed";
-import { ApprovalView, DecisionBar } from "./approval";
+import { ApprovalView, DecisionBar, useMasked } from "./approval";
 import { EventSteps, PhaseHead, StagePhase } from "./phase-view";
 import { PhaseRail } from "./phase-rail";
 import { ProfileFindings, ProfileReview } from "./profile-review";
@@ -29,6 +29,7 @@ export function RunWorkspace({ id }: { id: string }) {
   const [run, setRun] = useState<RunDetail | null>(null);
   const [events, setEvents] = useState<LedgerEvent[]>([]);
   const [error, setError] = useState<string | Error>("");
+  const masked = useMasked(id, Boolean(run?.record.report));
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const params = useSearchParams();
 
@@ -95,7 +96,7 @@ export function RunWorkspace({ id }: { id: string }) {
       <div className="grid gap-4">
         <PhaseHead info={info} owner={info.owner} />
         {selected === "approval" && report ? (
-          <ApprovalView run={run} report={report} phases={list} fieldOrder={fieldOrder} tzNote={tzNoteOf(run)} />
+          <ApprovalView run={run} report={report} phases={list} fieldOrder={fieldOrder} tzNote={tzNoteOf(run)} masked={masked} />
         ) : null}
         {report && selected === "approval" && own.length > 0 ? (
           <details className="text-sm">
@@ -129,7 +130,7 @@ export function RunWorkspace({ id }: { id: string }) {
           <ActivityFeed job={run.job} entries={entries} />
         </div>
       </div>
-      {report && (run.status === "awaiting_approval" || selected === "approval") && <DecisionBar run={run} onDone={() => refresh()} />}
+      {report && (run.status === "awaiting_approval" || selected === "approval") && <DecisionBar run={run} masked={masked} onDone={() => refresh()} />}
     </div>
   );
 }

@@ -99,14 +99,15 @@ test("MFA step: the code field, then back to next", async ({ page }) => {
     return r.fulfill({ json: { stage: "full", user: user("admin") } });
   });
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
-  await login(page, "mfa", "?next=%2Ftas");
-  await expect(page).toHaveURL(/\/login\/mfa\?next=%2Ftas$/);
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
+  await login(page, "mfa", "?next=%2Faddons");
+  await expect(page).toHaveURL(/\/login\/mfa\?next=%2Faddons$/);
   const code = page.getByLabel("6-digit code");
   await expect(code).toHaveAttribute("autocomplete", "one-time-code");
   await expect(code).toHaveAttribute("inputmode", "numeric");
   await code.fill("123456");
   await page.getByRole("button", { name: "Verify" }).click();
-  await expect(page).toHaveURL(/\/tas$/);
+  await expect(page).toHaveURL(/\/addons$/);
   expect(sent).toEqual({ code: "123456" });
 });
 
@@ -127,6 +128,7 @@ test("a recovery code signs in and the shell says how many are left", async ({ p
   });
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   await login(page, "mfa");
   await page.getByRole("link", { name: "Use a recovery code instead" }).click();
   await page.getByRole("textbox", { name: "Recovery code" }).fill("rc0-abcd-efgh");
@@ -139,9 +141,10 @@ test("a session that needs enrolment is sent to /mfa/enrol; recovery codes are s
   await page.route("**/api/engine/auth/mfa/enrol", (r) => r.fulfill({ json: { secret: "JBSWY3DPEHPK3PXP", otpauth_uri: "otpauth://totp/Parsemaxxing:avery?secret=JBSWY3DPEHPK3PXP" } }));
   await page.route("**/api/engine/auth/mfa/confirm", (r) => r.fulfill({ json: { stage: "full", user: user("admin"), recovery_codes: CODES } }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   await signedInAs(page, "admin", "enrol");
-  await page.goto("/tas");
-  await expect(page).toHaveURL(/\/mfa\/enrol\?next=%2Ftas$/);
+  await page.goto("/addons");
+  await expect(page).toHaveURL(/\/mfa\/enrol\?next=%2Faddons$/);
   await expect(page.getByLabel("Setup key")).toHaveText("JBSWY3DPEHPK3PXP");
   await page.getByText("Show the setup link").click();
   await expect(page.getByLabel("Setup link")).toContainText("otpauth://totp/");
@@ -155,7 +158,7 @@ test("a session that needs enrolment is sent to /mfa/enrol; recovery codes are s
   await page.getByLabel("I have saved these codes").check();
   await signedInAs(page, "admin");
   await cont.click();
-  await expect(page).toHaveURL(/\/tas$/);
+  await expect(page).toHaveURL(/\/addons$/);
   expect(await page.content()).not.toContain(CODES[0]);
   expect(await page.evaluate(() => [localStorage.length, sessionStorage.length, document.cookie])).toEqual([0, 0, ""]);
 });
@@ -163,6 +166,7 @@ test("a session that needs enrolment is sent to /mfa/enrol; recovery codes are s
 test("next refuses anything that is not a same-origin path", async ({ page }) => {
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   for (const next of ["https://evil.example.com/x", "//evil.example.com/x", "/\\evil.example.com", "javascript:alert(1)", "/\r\n//evil.example.com"]) {
     await login(page, "full", `?next=${encodeURIComponent(next)}`);
     await expect(page, next).toHaveURL("http://localhost:3100/");
@@ -173,8 +177,8 @@ test("next refuses anything that is not a same-origin path", async ({ page }) =>
 test("a session that ended mid-use returns to sign-in with a message", async ({ page }) => {
   await page.route("**/api/engine/auth/me", (r) => r.fulfill(envelope(401, "Your session ended. Sign in again.")));
   await page.route("**/api/engine/setup", (r) => r.fulfill({ json: { needed: false } }));
-  await page.goto("/tas");
-  await expect(page).toHaveURL(/\/login\?next=%2Ftas&ended=1$/);
+  await page.goto("/addons");
+  await expect(page).toHaveURL(/\/login\?next=%2Faddons&ended=1$/);
   await expect(page.getByRole("status")).toContainText("Your session ended.");
 });
 
@@ -186,8 +190,9 @@ test("sign out ends the session and returns to sign-in", async ({ page }) => {
     return r.fulfill({ json: { signed_out: true } });
   });
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   await page.route("**/api/engine/setup", (r) => r.fulfill({ json: { needed: false } }));
-  await page.goto("/tas");
+  await page.goto("/addons");
   await expect(page.getByText("Admin", { exact: true })).toBeVisible(); // role badge
   await page.getByRole("button", { name: /^Account: / }).click(); // the user menu
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -199,6 +204,7 @@ test("a viewer sees every admin action disabled with Admin only", async ({ page 
   await signedInAs(page, "viewer");
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   await page.goto("/runs");
   await expect(page.getByText("Viewer", { exact: true })).toBeVisible();
   const newRun = page.getByRole("button", { name: "New run" });
@@ -403,6 +409,7 @@ test("the MFA code accepts a pasted '123 456' and states the rule otherwise", as
   await page.route("**/api/engine/auth/login/mfa", (r) => ((sent = JSON.parse(r.request().postData() ?? "{}")), r.fulfill({ json: { stage: "full", user: user("admin") } })));
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   await page.goto("/login/mfa");
   const code = page.getByLabel("6-digit code");
   await code.fill("12a");
@@ -516,6 +523,7 @@ test("a viewer's empty runs list says an admin starts runs", async ({ page }) =>
   await signedInAs(page, "viewer");
   await page.route("**/api/engine/runs", (r) => r.fulfill({ json: [] }));
   await page.route("**/api/engine/tas", (r) => r.fulfill({ json: [] }));
+  await page.route("**/api/engine/addons?*", (r) => r.fulfill({ json: { addons: [] } }));
   await page.goto("/runs");
   await expect(page.getByText("No runs yet. An admin starts runs.")).toBeVisible();
 });

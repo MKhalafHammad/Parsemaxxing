@@ -6,6 +6,10 @@ const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  // The v1 registry became Add-ons (Phase 17b): 308, the query string kept.
+  async redirects() {
+    return [{ source: "/tas", destination: "/addons", permanent: true }];
+  },
   async headers() {
     return [
       {

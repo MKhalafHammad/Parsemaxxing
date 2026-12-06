@@ -29,8 +29,7 @@ export const SECTIONS: Section[] = [
   { label: "Overview", icon: LayoutDashboard, href: "/", match: /^\/(setup\/continue)?$/ },
   { label: "Runs", icon: Workflow, href: "/runs", match: /^\/runs(\/|$)/ },
   { label: "Discovery", icon: Radar, planned: 21 },
-  // The v1 registry, until Add-ons replaces it (Phase 17b).
-  { label: "Add-ons", icon: Package, href: "/tas", match: /^\/tas(\/|$)/ },
+  { label: "Add-ons", icon: Package, href: "/addons", match: /^\/addons(\/|$)/ },
   { label: "Deployments", icon: Rocket, planned: 18 },
   { label: "Drift", icon: Activity, planned: 22 },
   { label: "Environments", icon: Server, href: "/environments", match: /^\/environments(\/|$)/ },

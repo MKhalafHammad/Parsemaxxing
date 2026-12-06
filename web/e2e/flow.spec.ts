@@ -42,7 +42,7 @@ test("keyboard-only: upload, confirm the profile, approve", async ({ page }) => 
   });
   await page.route("**/api/engine/runs/e2e00001/approve", (r) => {
     posts.push({ url: r.request().url(), csrf: r.request().headers()["x-parsemaxxing"] ?? null });
-    expect(JSON.parse(r.request().postData() ?? "{}")).toEqual({ sha256: "a".repeat(64) });
+    expect(JSON.parse(r.request().postData() ?? "{}").sha256).toBe("a".repeat(64)); // masked_sha256: addons.spec.ts
     state = "approved";
     return r.fulfill({ json: { job: "e2e00001", result: "approved" } });
   });
@@ -183,16 +183,16 @@ test("API errors show the envelope's message and request id", async ({ page }) =
   await expect(alert).toContainText("Request id 11111111-2222-4333-8444-555555555555");
   await expect(alert).not.toContainText("old detail text");
 
-  // A v1-shaped body: `detail` is the message, the request id comes from the header.
-  await page.route("**/api/engine/tas", (r) =>
+  // A v1-shaped body: the request id comes from the header (Add-ons shows its own error words).
+  await page.route("**/api/engine/addons?*", (r) =>
     r.fulfill({ status: 503, headers: { "X-Request-ID": "req-from-header" }, json: { detail: "registry unavailable" } }),
   );
-  await page.goto("/tas");
-  await expect(page.getByRole("main").getByRole("alert")).toContainText("registry unavailable");
+  await page.goto("/addons");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Couldn't load add-ons.");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("Request id req-from-header");
 
   // Through the real proxy (closed engine): the proxy's own envelope reaches the board.
-  await page.unroute("**/api/engine/tas");
+  await page.unroute("**/api/engine/addons?*");
   await page.goto("/runs");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("the engine is not reachable");
   await expect(page.getByRole("main").getByRole("alert")).toContainText(/Request id [0-9a-f-]{36}/);
