@@ -135,6 +135,8 @@ Acceptance checks below are written for Playwright. Each screen also gets: an ax
 
 ## Add-ons list (Phase 17b; replaces v1 TA registry `/tas`)
 
+Phase 17b spec: [screens-addons.md](screens-addons.md). It wins where it differs; the add-on sections below keep the Phase 18 target.
+
 - **Purpose:** every add-on, its latest version and where each version runs.
 - **Primary action:** none (admins deploy from an add-on); "New run" as a secondary link when empty.
 - **Content:** table: add-on (app name in monospace, vendor and product), sourcetype(s), latest version, versions count, where it runs (compact per environment, filtered by context), behind count ("2 environments behind"), overlay badge for overlay add-ons (21b). Filters: vendor, environment, behind only, deprecated.

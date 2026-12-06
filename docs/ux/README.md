@@ -10,6 +10,7 @@ Written in Phase 11 by the `ux` agent. These files are the spec the `frontend` a
 | [flows.md](flows.md) | First-run setup, sign in and MFA, connect an environment, build run, profile review with format check, approval with the data model decision, deploy to rollback, add-on versions (view, compare, download, revert, roll forward), discovery, drift, LDAP, API tokens, offline environments | planned (phase per flow) |
 | [screens.md](screens.md) | One section per screen: purpose, primary action, content, states, viewer vs admin, progressive disclosure, acceptance checks | planned (phase per screen) |
 | [screens-environments.md](screens-environments.md) | Environments list, customers, CIM library, per-environment tabs, add-environment wizard, inherited and overridden settings, isolation walkthrough | planned (Phase 17, 17c, 18) |
+| [screens-addons.md](screens-addons.md) | Add-ons list, add-on page (where it runs, timeline, lineage), version page (files, download, revert and roll forward on `lab`, deprecate), compare | ready (Phase 17b); compare with installed and per-production revert planned (Phase 18) |
 | [screens-settings.md](screens-settings.md) | Settings sub-pages | planned (Phases 13 to 21) |
 | [copy.md](copy.md) | Voice, vocabulary, status words, button labels, error pattern, confirmation dialogs, empty states | planned (Phase 15 for all screens) |
 | [accessibility.md](accessibility.md) | WCAG 2.2 AA requirements, axe and keyboard testing, light and dark tokens | planned (Phase 15) |
@@ -24,9 +25,9 @@ Written in Phase 11 by the `ux` agent. These files are the spec the `frontend` a
 | 15 | App shell, Overview (without KPIs), first-run setup wizard (F1), Settings (General, Users, API tokens, Security health, Audit log, About, Data policies page), user menu pages, search, light and dark tokens; **v1 screens rehomed**: runs board, new run sheet, run workspace, profile review, approval report | built (Phase 15, branch `phase-15-app-shell`), reviewed in [reviews/15.md](reviews/15.md): 3 blocking items open; Data policies page and Profile page not built |
 | 16 | LLM providers and agents, Budgets, kill switch, Data policies (egress only) | built (Phase 16, branch `phase-16-llm-providers`), reviewed in [reviews/16.md](reviews/16.md): 3 blocking items open |
 | 17 | Environments list, customers, environment page and tabs, add-environment wizard (F3), offline environments (F13 part), target environment in the new run sheet | built in part (Phase 17, branch `phase-17-environments`), reviewed in [reviews/17.md](reviews/17.md): 3 blocking items open; built and deferred listed in [screens-environments.md](screens-environments.md#phase-17-status) |
-| 17b | Add-ons list (replaces `/tas`), add-on page, version page, compare, compare with installed, revert on the sandbox (F8) | planned |
+| 17b | Add-ons list (replaces `/tas`), add-on page, version page, compare, revert and roll forward on the sandbox `lab`, deprecate (F8) | spec ready in [screens-addons.md](screens-addons.md); compare with installed moved to 18 |
 | 17c | CIM library, CIM and versions tab, spec bundle upload, format check in profile review (F5), data model decision in the approval report (F6) | planned |
-| 18 | Deployments list, new deployment dialog, deployment page with relay console and handoff runbook (F7), relay setup, revert per production environment | planned |
+| 18 | Deployments list, new deployment dialog, deployment page with relay console and handoff runbook (F7), relay setup, revert per production environment, compare with installed | planned |
 | 19 | Overview KPIs, Analytics | planned |
 | 20 | Knowledge (overview, sources, import, retrieval), references in the approval report, offline knowledge pack (F13 part) | planned |
 | 21 | Discovery (F9), retention and "Delete real data now" | planned |
