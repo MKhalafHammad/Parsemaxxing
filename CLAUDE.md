@@ -1,6 +1,6 @@
 # Parsemaxxing
 
-Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (TA) and delivers it to one or more Splunk Enterprise environments. Agents study the logs and propose the TA stage by stage (index-time, extraction, CIM mapping); deterministic code deploys each attempt to a standalone **sandbox** Splunk, ingests the samples into a `pmx_` test index, and fixed SPL checks decide pass or fail. A human approves the exact package (SHA-256) before it is registered, and approves each deployment to a production environment separately. Today it runs every job on one standalone Splunk (the sandbox `lab`) with logins, roles, a settings store, a vault and any LLM provider per agent, and it registers customers, environments and their nodes, discovers topology and tests each connection (Phase 17); the rest of the multi-environment platform (v2) is being built phase by phase and everything not built is marked **planned**.
+Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (TA) and delivers it to one or more Splunk Enterprise environments. Agents study the logs and propose the TA stage by stage (index-time, extraction, CIM mapping); deterministic code deploys each attempt to a standalone **sandbox** Splunk, ingests the samples into a `pmx_` test index, and fixed SPL checks decide pass or fail. A human approves the exact package (SHA-256) before it is registered, and approves each deployment to a production environment separately. Today it runs every job on one standalone Splunk (the sandbox `lab`) with logins, roles, a settings store, a vault and any LLM provider per agent, and it registers customers, environments and their nodes, discovers topology and tests each connection (Phase 17), and keeps every registered add-on version in a write-once package store with a file viewer, version compare, download, deprecation and sandbox revert (Phase 17b); the rest of the multi-environment platform (v2) is being built phase by phase and everything not built is marked **planned**.
 
 **Source of truth: [docs/design.md](docs/design.md)** and [docs/build-plan.md](docs/build-plan.md) (phases and status). Read the relevant section before any change. If a request conflicts with it, the design doc wins; raise the conflict instead of guessing.
 
@@ -20,8 +20,8 @@ First built during the Meta Global AI Developer Hackathon (October–November 20
 
 ```
 engine/parsemaxxing/  built: api orchestrator agents tools guardrails validator ta_builder ledger cim_spec generator
-                             settings secrets auth llm environments
-                      planned: deploy discovery drift routing knowledge masking analytics ta_store
+                             settings secrets auth llm environments ta_store masking (regression sets only)
+                      planned: deploy discovery drift routing knowledge analytics
 engine/tests/        engine tests
 relay/               planned: restricted SSH relay for Splunk hosts (stdlib-only Python, own tests)
 web/                 Next.js UI
@@ -115,9 +115,9 @@ Definitions in `.claude/agents/`. Agents never edit outside their area; they rai
 | `make test` | pytest over `engine/tests` and `tests`, then the web build and Playwright tests |
 | `make lint` | All pre-commit hooks over all files (ruff, gitleaks, file checks), ESLint, TypeScript |
 | `make security` | bandit, semgrep, pip-audit, npm audit, gitleaks (full history) |
-| `make secrets` | Planned (Phase 12): create Docker secret files, including the KEK |
-| `make backup` | Planned (Phase 12): encrypted backup of the database and the add-on store |
-| `make sbom` | Planned (Phase 12): software bill of materials |
+| `make secrets` | Create `.env` and the Docker secret files, including the KEK (never overwrites) |
+| `make backup` / `make restore` | Encrypted backup of the database and the add-on package store; restore verifies every stored package |
+| `make sbom` | Software bill of materials per built image |
 | `make e2e` | Planned: full end-to-end suite |
 | `make relay-test` | Planned (Phase 18): relay tests |
 
