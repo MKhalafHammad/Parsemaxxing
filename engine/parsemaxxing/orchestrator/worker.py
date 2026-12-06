@@ -213,7 +213,9 @@ class Worker:
         jid, form, state = job["id"], job["form"], job["state"] or {}
         llm = self.llm_for(job)
         self.hooks(llm, job)
-        records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
+        records = promote.PgRecords(
+            self.conn, self.settings.runs_dir, worker=self.id, store_root=self.settings.store_root
+        )
         result = run(
             Path(job["sample_path"]),
             llm,
@@ -251,8 +253,12 @@ class Worker:
         jid, form = job["id"], job["form"]
         llm = self.llm_for(job)
         self.hooks(llm, job)
-        records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
-        prod = load_production(self.store, self.settings.runs_dir, form["update_of"])
+        records = promote.PgRecords(
+            self.conn, self.settings.runs_dir, worker=self.id, store_root=self.settings.store_root
+        )
+        prod = load_production(
+            self.store, self.settings.runs_dir, form["update_of"], self.settings.store_root
+        )
         result = run_update(
             Path(job["sample_path"]),
             prod,
@@ -300,7 +306,9 @@ class Worker:
     # --- promotion -----------------------------------------------------------------------
 
     def promote(self, job: dict) -> None:
-        records = promote.PgRecords(self.conn, self.settings.runs_dir, worker=self.id)
+        records = promote.PgRecords(
+            self.conn, self.settings.runs_dir, worker=self.id, store_root=self.settings.store_root
+        )
         record = promote.promote(
             records,
             job["id"],

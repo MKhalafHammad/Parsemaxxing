@@ -372,18 +372,22 @@ class Store:
         ).fetchall()
 
     def ta_versions(self, app: str) -> list[dict]:
-        """Every version, oldest first, with the job that built it (its samples and profile)."""
+        """Every version, oldest first, with the job that built it (its samples and profile)
+        and the 17b metadata (NULL for versions registered before it)."""
         return self.conn.execute(
-            "SELECT v.version, v.job_id, v.sha256, v.created_at, j.sample_path,"
+            "SELECT v.version, v.job_id, v.sha256, v.created_at, v.parent_version,"
+            " v.test_sha256, v.changelog, v.approved_by, j.sample_path,"
             " j.content_sha256, j.form->>'manifest_sha256' AS manifest_sha256,"
-            " j.form->>'validation' AS validation,"
+            " j.form->>'validation' AS validation, j.record->>'sha256_test' AS job_sha256_test,"
+            " j.record->'masked_regression' AS masked_regression,"
             " j.state->'profile' AS profile FROM ta_versions v JOIN jobs j ON j.id = v.job_id"
             " WHERE v.app = %s ORDER BY v.created_at, v.version",
             (app,),
         ).fetchall()
 
-    def register_ta(self, record: dict, version: str, sha256: str) -> None:
-        """A newly promoted TA and its first version."""
+    def register_ta(self, record: dict, version: str, sha256: str, **meta: Any) -> None:
+        """A newly promoted TA and its first version. meta: parent_version, test_sha256,
+        changelog, approved_by (written once, at insert)."""
         with self.conn.transaction():
             self.conn.execute(
                 "INSERT INTO tas (app, sourcetype, vendor, product, owner_job, current_version)"
@@ -397,20 +401,97 @@ class Store:
                     version,
                 ),
             )
-            self.conn.execute(
-                "INSERT INTO ta_versions (app, version, job_id, sha256) VALUES (%s, %s, %s, %s)",
-                (record["app"], version, record["job"], sha256),
-            )
+            self._insert_version(record["app"], version, record["job"], sha256, meta)
             self.ta_event(record["app"], "registered", {"version": version, "job": record["job"]})
 
-    def add_version(self, app: str, previous: str, version: str, job: str, sha256: str) -> None:
+    def add_version(
+        self, app: str, previous: str, version: str, job: str, sha256: str, **meta: Any
+    ) -> None:
         """An update's new version; refused unless the registry is still at `previous`."""
         with self.conn.transaction():
-            self.conn.execute(
-                "INSERT INTO ta_versions (app, version, job_id, sha256) VALUES (%s, %s, %s, %s)",
-                (app, version, job, sha256),
-            )
+            self._insert_version(app, version, job, sha256, meta)
             self.set_current_version(app, previous, version, "updated", {"job": job})
+
+    def _insert_version(self, app: str, version: str, job: str, sha256: str, meta: dict) -> None:
+        unknown = set(meta) - {"parent_version", "test_sha256", "changelog", "approved_by"}
+        if unknown:
+            raise ValueError(f"unknown version field {', '.join(sorted(unknown))}")
+        changelog = meta.get("changelog")
+        self.conn.execute(
+            "INSERT INTO ta_versions (app, version, job_id, sha256, parent_version, test_sha256,"
+            " changelog, approved_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                app,
+                version,
+                job,
+                sha256,
+                meta.get("parent_version"),
+                meta.get("test_sha256"),
+                Jsonb(changelog) if changelog is not None else None,
+                meta.get("approved_by"),
+            ),
+        )
+
+    def add_artifact(self, app: str, version: str, kind: str, sha256: str, size: int) -> bool:
+        """Record a stored package of a version (insert-only). False if that kind is already
+        recorded with the same hash (a replay); a different hash is refused."""
+        with self.conn.transaction():
+            cur = self.conn.execute(
+                "INSERT INTO ta_artifacts (app, version, kind, sha256, size)"
+                " VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (app, version, kind, sha256, size),
+            )
+            if cur.rowcount == 1:
+                self.ta_event(app, "stored", {"version": version, "kind": kind, "sha256": sha256})
+                return True
+        row = self.artifact(app, version, kind)
+        if row is None or row["sha256"] != sha256:
+            raise RuntimeError(f"{app} {version} already has a different {kind} package")
+        return False
+
+    def artifact(self, app: str, version: str, kind: str) -> dict | None:
+        return self.conn.execute(
+            "SELECT * FROM ta_artifacts WHERE app = %s AND version = %s AND kind = %s",
+            (app, version, kind),
+        ).fetchone()
+
+    def artifacts(self, app: str, version: str | None = None) -> list[dict]:
+        return self.conn.execute(
+            "SELECT * FROM ta_artifacts WHERE app = %s AND (%s::text IS NULL OR version = %s)"
+            " ORDER BY version, kind",
+            (app, version, version),
+        ).fetchall()
+
+    def ta_events(
+        self, app: str, kinds: tuple[str, ...] | None = None, limit: int = 500
+    ) -> list[dict]:
+        """A TA's registry history, newest first (only `kinds`, when given)."""
+        return self.conn.execute(
+            "SELECT id, at, event, data FROM ta_events WHERE app = %s"
+            " AND (%s::text[] IS NULL OR event = ANY(%s)) ORDER BY id DESC LIMIT %s",
+            (app, list(kinds) if kinds else None, list(kinds) if kinds else None, limit),
+        ).fetchall()
+
+    def deprecations(self, app: str) -> dict[str, dict]:
+        """Versions deprecated now (their latest deprecated/undeprecated event is deprecated):
+        {version: {"reason", "by", "at"}}. Deprecation is history, never a version change."""
+        out: dict[str, dict] = {}
+        seen: set[str] = set()
+        for e in self.ta_events(app, ("deprecated", "undeprecated"), limit=100_000):
+            v = e["data"].get("version")
+            if v in seen:
+                continue
+            seen.add(v)
+            if e["event"] == "deprecated":
+                out[v] = {
+                    "reason": e["data"].get("reason"),
+                    "by": e["data"].get("by"),
+                    "at": e["at"],
+                }
+        return out
+
+    def deprecation(self, app: str, version: str) -> dict | None:
+        return self.deprecations(app).get(version)
 
     def set_current_version(
         self, app: str, previous: str, version: str, event: str, data: dict | None = None

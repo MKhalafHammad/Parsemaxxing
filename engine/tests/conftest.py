@@ -206,12 +206,12 @@ def pg(pg_dsn):
     from parsemaxxing.ledger import store as db
 
     conn = db.connect(pg_dsn)
-    append_only = ("ledger", "ta_versions", "ta_events", "auth_events")
+    append_only = ("ledger", "ta_versions", "ta_events", "ta_artifacts", "auth_events")
     with conn.transaction():
         for table in append_only:
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_update")
             conn.execute(f"ALTER TABLE {table} DISABLE TRIGGER {table}_no_truncate")
-        conn.execute("TRUNCATE ledger, ta_events, ta_versions, tas, jobs, usage")
+        conn.execute("TRUNCATE ledger, ta_events, ta_artifacts, ta_versions, tas, jobs, usage")
         conn.execute("TRUNCATE llm_assignments, llm_providers")
         conn.execute("TRUNCATE credentials, nodes, environment_customers")
         conn.execute("DELETE FROM environments WHERE sandbox_id IS NOT NULL")

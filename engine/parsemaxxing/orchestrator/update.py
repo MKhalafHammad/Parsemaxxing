@@ -15,13 +15,15 @@ Approval -> Promote in place.
 
 import difflib
 import hashlib
+import io
 import os
 import re
+import tarfile
 import time
 from collections import Counter
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from parsemaxxing import cim_spec
@@ -50,7 +52,6 @@ from parsemaxxing.orchestrator.run import (
 from parsemaxxing.ta_builder import package
 from parsemaxxing.ta_builder.conf_writer import write_conf
 from parsemaxxing.ta_builder.naming import (
-    require_job,
     require_pmx_index,
     stanza_prefix,
     test_app,
@@ -80,6 +81,8 @@ class Production:
     files: dict[str, str]  # its promoted package's files, as installed
     old: list[SampleSet]
     versions: tuple[str, ...] = ()  # every registered version
+    profile: LogProfile | None = None  # the current version's profile
+    notes: list[str] = field(default_factory=list)  # versions without a regression set
 
     @property
     def next_version(self) -> str:
@@ -92,41 +95,50 @@ class Production:
         return promote.confs_from_files(self.files)
 
 
-def load_production(store, runs_dir: Path, app: str) -> Production:
-    """The registry's current version of `app`, refused unless its package matches its hash."""
+def load_production(store, runs_dir: Path, app: str, store_root: Path | None = None) -> Production:
+    """The registry's current version of `app`, read from the package store (hash-verified),
+    refused unless it matches the registry's hash. Each registered version's regression set:
+    its stored masked set when it has one, else its v1 kept samples while they still exist,
+    else none (a visible note)."""
     ta = store.ta(app)
     if ta is None:
         raise promote.TransitionRefused(
             f"{app} is not in the TA registry: only TAs promoted by Parsemaxxing can be updated"
         )
+    root = store_root or runs_dir / "ta-store"
     versions = store.ta_versions(app)
     current = next((v for v in versions if v["version"] == ta["current_version"]), None)
     if current is None:
         raise promote.TransitionRefused(f"{app}: the registry has no {ta['current_version']}")
-    kept = promote.runs_root(runs_dir) / require_job(current["job_id"]) / "promoted.tgz"
-    data = kept.read_bytes()
+    data = promote.stored_package(store, root, app, current["version"], "promoted")
     if hashlib.sha256(data).hexdigest() != current["sha256"]:
         raise promote.TransitionRefused(
-            f"{app} {ta['current_version']}: the kept package does not match the registry's hash"
+            f"{app} {ta['current_version']}: the stored package does not match the registry's hash"
         )
-    old = []
+    old, notes = [], []
     for i, v in enumerate(versions, 1):
-        path, text = kept_samples(runs_dir, v)
+        profile = LogProfile.model_validate(v["profile"])
+        source = f"parsemaxxing_old_{i}"
+        if store.artifact(app, v["version"], "regression") is not None:
+            text = masked_samples(
+                promote.stored_package(store, root, app, v["version"], "regression")
+            )
+            name = f"v{v['version']}-masked.log"
+            manifest = {**mechanical.manifest_for(text, name), "_text": text}
+            label = f"v{v['version']} masked regression set"
+            old.append(SampleSet(label, Path(name), text, manifest, profile, source))
+            continue
+        try:
+            path, text = kept_samples(runs_dir, v)
+        except FileNotFoundError:  # purged (design 7.19) and no masked set was kept
+            notes.append(f"v{v['version']}: no regression set (samples purged, none masked)")
+            continue
         manifest = (  # the mode recorded at intake, never a file that appeared since (L4)
             {**mechanical.manifest_for(text, path.name), "_text": text}
             if v.get("validation") == "mechanical"
             else load_manifest(path)
         )
-        old.append(
-            SampleSet(
-                f"v{v['version']} samples",
-                path,
-                text,
-                manifest,
-                LogProfile.model_validate(v["profile"]),
-                f"parsemaxxing_old_{i}",
-            )
-        )
+        old.append(SampleSet(f"v{v['version']} samples", path, text, manifest, profile, source))
     return Production(
         app=ta["app"],
         sourcetype=ta["sourcetype"],
@@ -137,7 +149,25 @@ def load_production(store, runs_dir: Path, app: str) -> Production:
         files=promote.package_files(data, app),
         old=old,
         versions=tuple(v["version"] for v in versions),
+        profile=LogProfile.model_validate(current["profile"]),
+        notes=notes,
     )
+
+
+MASKED_SAMPLE = "masked.log"
+MASKED_MANIFEST = "manifest.json"
+
+
+def masked_samples(regression_tgz: bytes) -> str:
+    """The masked sample lines of a stored regression set (read in memory, never extracted)."""
+    with tarfile.open(fileobj=io.BytesIO(regression_tgz)) as tar:
+        member = tar.getmember(MASKED_SAMPLE)
+        if not member.isfile() or member.size > MAX_REGRESSION_BYTES:
+            raise promote.TransitionRefused("the stored regression set is malformed")
+        return tar.extractfile(member).read().decode("utf-8")
+
+
+MAX_REGRESSION_BYTES = 20 * 1024 * 1024
 
 
 def _read_nofollow(path: Path) -> bytes:
@@ -655,7 +685,7 @@ class UpdateRun(Run):
                 "Events already indexed keep their old line breaking and timestamps; re-ingest "
                 "them from the source if needed."
             )
-        old_report = self.report(self.prod.old[-1])
+        old_report = self.report(self.prod.old[-1]) if self.prod.old else {}
         return {
             "app": self.prod.app,
             "version_from": self.prod.version,
@@ -740,7 +770,7 @@ def run_update(
         path,
         path.read_text(encoding="utf-8"),
         manifest,
-        profile_for(prod.old[-1].profile, manifest),
+        profile_for(prod.profile or prod.old[-1].profile, manifest),
         NEW_SOURCE,
     )
     caps = caps or IngestCaps(None, job_mb=20, daily_mb=500)
@@ -771,6 +801,8 @@ def run_update(
         start_detail("update", path, manifest, max_attempts, llm)
         | {"app": prod.app, "version": prod.version, "registered_sets": len(prod.old)},
     )
+    for note in prod.notes:  # never skipped silently
+        r.emit_run("info", "orchestrator", f"regression: {note}", {"note": note})
     result = RunResult(job=job, status="stage_failed", attempts=0, tokens=0, app=r.app)
     with r.lock():  # a crashed attempt may have left this job's own test app installed
         splunk.uninstall(r.app)
@@ -810,6 +842,8 @@ def run_update(
                 }
                 review = r.update_review(info)
                 report = {**r.report(new), "update": review}
+                masked = r.masked_regression(new.profile)
+                report["masked_regression"] = masked[0]
                 record(
                     job,
                     r.last_pkg,
@@ -826,6 +860,7 @@ def run_update(
                         "version_to": review["version_to"],
                         "changed_keys": review["changed_keys"],
                     },
+                    masked=masked,
                 )
                 r.emit_run(
                     "human_wait",

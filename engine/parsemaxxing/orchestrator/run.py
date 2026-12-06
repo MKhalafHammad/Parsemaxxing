@@ -7,7 +7,12 @@ The run's state is checkpointed to PostgreSQL by the worker (worker.py), so a cr
 """
 
 import dataclasses
+import gzip
+import hashlib
+import io
 import json
+import secrets
+import tarfile
 import time
 import uuid
 from collections.abc import Callable
@@ -443,6 +448,87 @@ class Run:
             self.add_evidence("cim", cim, report.evidence())
         return False
 
+    # --- masked regression set (design 7.15, 7.19) ---------------------------------------
+
+    def masked_regression(self, profile: LogProfile) -> tuple[dict, bytes | None]:
+        """Mask this run's samples (fresh random key, held only here and discarded: no masking
+        map exists), require a clean secret scan, ingest them under the test identity (same
+        pmx_ index and sourcetype, their own source) and run the final checks on the installed
+        package. Pass and clean: ({"status": "ready", "sha256"}, regression .tgz bytes);
+        otherwise ({"status": "not_stored", "reason"}, None). Never fails the run."""
+        try:
+            from parsemaxxing.masking import mask_lines, secret_scan, survivors
+
+            original = [ln for ln in self.text.splitlines() if ln.strip()]
+            lines = mask_lines(original, secrets.token_bytes(32))
+            text = "\n".join(lines) + "\n"
+            if secret_scan(text):
+                return {"status": "not_stored", "reason": "secret scan"}, None
+            # An independent check: no real token may survive, except the package's own names
+            # and values (appsec P17b-H1); fail closed.
+            if survivors(original, lines, self.package_words(profile)):
+                return {"status": "not_stored", "reason": "unmasked tokens"}, None
+            manifest = {
+                **mechanical.manifest_for(text, MASKED_NAME),
+                "_text": text,
+                "multiline": profile.multiline,
+                "confirmed_tz": self.confs["index"].get("TZ"),
+            }
+            s = SampleSet(
+                "masked regression set", Path(MASKED_NAME), text, manifest, profile, MASKED
+            )
+            self.caps.reserve(len(text.encode("utf-8")))
+            if reason := self.abort():  # a lost lease stops before the next Splunk write
+                raise RunAborted(reason)
+            since = time.time() - 60
+            with self.lock():
+                self.splunk.ingest(self.index, self.st, text, MASKED)
+            self.splunk.wait_stable(self.index, self.st, source=MASKED)
+            index = index_validator.validate(
+                self.splunk,
+                self.index,
+                self.st,
+                manifest,
+                since,
+                self.app,
+                MASKED,
+                self.confs["index"],
+            )
+            cim = self.confs["cim"]
+            targets = {
+                k.split("-", 1)[1] for k in cim.get("props", {}) if k.startswith(CIM_PREFIXES)
+            }
+            scores = self.scores
+            final = self.cim_report(targets, s, cim=cim)
+            self.scores = scores  # the run's own scores stay the reported ones
+            report = Report(index.checks + final.checks)
+            self.show_report(report, "masked regression set")
+            if not report.passed:
+                return {"status": "not_stored", "reason": "checks failed"}, None
+            tgz = regression_tgz(text, self.job, len(lines))
+            return {"status": "ready", "sha256": hashlib.sha256(tgz).hexdigest()}, tgz
+        except (RunAborted, BudgetExhausted, IngestCapExceeded):
+            raise
+        except Exception as e:  # noqa: BLE001 - no masked set is a note, never a failed run
+            self.emit(
+                "info", "orchestrator", f"masked regression set: not kept ({type(e).__name__})"
+            )
+            return {"status": "not_stored", "reason": "error"}, None
+
+    def package_words(self, profile: LogProfile) -> set[str]:
+        """Names the package itself uses (app, sourcetypes, stanza names and conf keys, never
+        values: a model-written REGEX or EVAL could quote a real token, appsec P17b-L7)."""
+        words = {self.st, profile.sourcetype, self.app}
+
+        def walk(node) -> None:
+            if isinstance(node, dict):
+                for k, v in node.items():
+                    words.add(str(k))
+                    walk(v)
+
+        walk(self.confs)
+        return words
+
     # --- checks ------------------------------------------------------------------------
 
     def check_search_time(self, make_report: Callable[[], Report]) -> Report:
@@ -816,6 +902,7 @@ def run(
             )
             emit_scores(r)
             if record is not None and r.last_pkg is not None and stages == STAGES:
+                masked = r.masked_regression(r.prof)
                 record(
                     r.job,
                     r.last_pkg,
@@ -824,7 +911,8 @@ def run(
                     sourcetype=r.prof.sourcetype,
                     test_sourcetype=r.st,
                     sample=path,
-                    report=r.report(),
+                    report={**r.report(), "masked_regression": masked[0]},
+                    masked=masked,
                 )
                 r.emit_run(
                     "human_wait",
@@ -871,6 +959,31 @@ def run(
 
 
 PROFILE = {"stage": "profile", "attempt": None, "visit": None}
+MASKED = "parsemaxxing_masked"  # the masked regression set's source
+MASKED_NAME = "masked.log"
+CIM_PREFIXES = ("FIELDALIAS-", "EVAL-")
+
+
+def regression_tgz(text: str, job: str, lines: int) -> bytes:
+    """masked.log plus manifest.json (no real line, no key, no map), deterministic bytes."""
+    body = text.encode("utf-8")
+    manifest = json.dumps(
+        {
+            "job": job,
+            "lines": lines,
+            "sample_sha256": hashlib.sha256(body).hexdigest(),
+            "masking": "per-set random HMAC key, discarded; no masking map kept",
+        },
+        sort_keys=True,
+    ).encode("utf-8")
+    buf = io.BytesIO()
+    with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as gz:
+        with tarfile.open(fileobj=gz, mode="w") as tar:
+            for name, data in ((MASKED_NAME, body), ("manifest.json", manifest)):
+                info = tarfile.TarInfo(name)
+                info.size, info.mode = len(data), 0o444
+                tar.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
 
 
 def start_detail(job_type: str, path: Path, manifest: dict, max_attempts: int, llm) -> dict:
