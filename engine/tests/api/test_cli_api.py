@@ -285,14 +285,16 @@ def registered(pg) -> None:
 def fake_rollback(monkeypatch):
     calls = []
 
-    def rollback(store, runs_dir, app, version, splunk, packages_dir, out=print):
+    def rollback(store, runs_dir, app, version, splunk, packages_dir, out=print, **kw):
         calls.append((app, version))
         if version == "1.0.0":
             return "rolled back to 1.0.0"
         raise promote.TransitionRefused(f"{app} {version}: the kept package does not match")
 
     monkeypatch.setattr(promote, "rollback", rollback)
-    monkeypatch.setattr(api, "SplunkClient", lambda s: object())
+    from parsemaxxing.api import addons_api
+
+    monkeypatch.setattr(addons_api, "SplunkClient", lambda s: object())
     return calls
 
 
@@ -317,7 +319,9 @@ def test_rollback_checks_the_ta_and_version_exist_and_is_audited(pg, app, fake_r
         "SELECT actor, outcome, detail FROM auth_events WHERE event = 'ta_rollback'"
     ).fetchall()
     assert [(r["actor"], r["outcome"], r["detail"]["version"]) for r in rows] == [
-        ("ops9", "success", "1.0.0")
+        ("ops9", "failure", "1.0.0"),  # unknown add-on: refused 404s are audited too (L4)
+        ("ops9", "failure", "9.9.9"),
+        ("ops9", "success", "1.0.0"),
     ]
 
 
@@ -330,11 +334,11 @@ def test_cli_rollback_through_the_api_and_a_refusal(pg, run_cli, fake_rollback):
     )
     code, out, err, seen = run_cli("rollback", APP, "1.0.0", raw=raw)
     assert code == 0 and "rolled back to 1.0.0" in out, err
-    assert seen[0].full_url == f"{URL}/tas/{APP}/rollback"
+    assert seen[0].full_url == f"{URL}/addons/{APP}/versions/1.0.0/revert"  # the v1 form = lab
     code, _, err, _ = run_cli("rollback", APP, "1.1.0", raw=raw)
     assert code == 4 and "does not match" in err and "HTTP 409" in err
     outcomes = pg.conn.execute(
-        "SELECT outcome FROM auth_events WHERE event = 'ta_rollback' ORDER BY id"
+        "SELECT outcome FROM auth_events WHERE event = 'ta_revert' ORDER BY id"
     ).fetchall()
     assert [r["outcome"] for r in outcomes] == ["success", "failure"]
     code, _, err, _ = run_cli("rollback", "../../admin", "1.0.0", raw=raw)
@@ -364,14 +368,16 @@ def test_cli_success_output_is_printable_only(capsys):
 
     def send(request, timeout):
         path = request.full_url.removeprefix(URL)
-        if path.endswith("/approve") or path.endswith("/rollback"):
+        if path.endswith("/approve"):
             return 200, b'{"result": "ok\\u001b[2J\\u0007done"}'
+        if path.endswith("/revert"):
+            return 200, b'{"result": "ok\\u001b[2J\\u0007done", "previous_version": "1.1.0"}'
         return 200, b'{"status": "done", "record": {"smoke": "s\\u001b]0;x\\u0007ok"}}'
 
     a = Api(URL, WRONG, send)
     assert cli.api_approve(a, SimpleNamespace(job="cafe0001", sha256=SHA)) == 0
-    assert cli.api_rollback(a, SimpleNamespace(app=APP, version="1.0.0")) == 0
+    assert cli.api_rollback(a, SimpleNamespace(target=[APP, "1.0.0"], confirm=None)) == 0
     assert cli.api_promote(a, SimpleNamespace(job="cafe0001")) == 0
     out = capsys.readouterr().out
     assert "\x1b" not in out and "\x07" not in out
-    assert out.splitlines() == ["ok[2Jdone", "ok[2Jdone", "cafe0001: done s]0;xok"]
+    assert out.splitlines() == ["ok[2Jdone", "ok[2Jdone (was 1.1.0)", "cafe0001: done s]0;xok"]

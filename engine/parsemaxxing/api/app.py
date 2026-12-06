@@ -13,6 +13,7 @@ through the parameterised Store.
 """
 
 import asyncio
+import hashlib
 import ipaddress
 import json
 import logging
@@ -27,12 +28,14 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi import Path as PathParam
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from parsemaxxing import config
 from parsemaxxing.api import intake
+from parsemaxxing.api.addons_api import record_download, revert_lab
+from parsemaxxing.api.addons_api import router as addons_router
 from parsemaxxing.api.environments_api import router as environments_router
 from parsemaxxing.api.llm_api import router as llm_router
 from parsemaxxing.api.settings_api import router as settings_router
@@ -47,10 +50,11 @@ from parsemaxxing.config import REPO, Settings, load_env_file
 from parsemaxxing.environments import store as env_store
 from parsemaxxing.ledger import store as db
 from parsemaxxing.orchestrator import promote, providers
+from parsemaxxing.orchestrator.update import _read_nofollow as read_nofollow
+from parsemaxxing.orchestrator.update import masked_samples
 from parsemaxxing.orchestrator.worker import apply_corrections
 from parsemaxxing.secrets import Kek, VaultError
 from parsemaxxing.settings import SettingsError
-from parsemaxxing.tools.splunk_client import SplunkClient, SplunkError
 
 log = logging.getLogger("parsemaxxing.api")
 JobId = Annotated[str, PathParam(pattern=r"^[a-z0-9]{4,16}$")]
@@ -61,6 +65,7 @@ CSRF_HEADER = "X-Parsemaxxing"
 MAX_BODY = 31 * 1024 * 1024  # 10 MB sample + 20 MB manifest + form overhead
 MAX_SETTINGS_BODY = 1024 * 1024  # a settings write or an import document
 MAX_STREAMS = 20
+MASKED_SHOWN = 200  # masked regression lines shown for review
 RECHECK_S = 15  # an open event stream re-checks its session or token this often
 STREAMS = asyncio.Semaphore(MAX_STREAMS)
 SECURITY_HEADERS = {
@@ -150,7 +155,7 @@ def create_app(
     app.add_middleware(
         BodyLimit,
         limit=MAX_SETTINGS_BODY,
-        paths=("/settings", "/environments", "/customers"),
+        paths=("/settings", "/environments", "/customers", "/addons", "/tas"),
         require_length=False,
     )
     app.add_middleware(
@@ -252,6 +257,7 @@ def create_app(
     app.include_router(shell_router)
     app.include_router(llm_router)
     app.include_router(environments_router)
+    app.include_router(addons_router)
 
     @app.get("/health")
     def health(store: StoreDep) -> dict:
@@ -390,13 +396,17 @@ def create_app(
         model_config = ConfigDict(extra="forbid")
 
         sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+        # the masked regression set the human was shown; without it no set is kept
+        masked_sha256: str | None = Field(None, pattern=r"^[0-9a-f]{64}$")
 
     @app.post("/runs/{job}/approve")
     def approve(job: JobId, body: Approval, who: Admin, request: Request, store: StoreDep) -> dict:
         job_or_404(store, job)
         records = promote.PgRecords(store.conn, settings.runs_dir)
         try:
-            result = promote.approve(records, job, body.sha256)
+            result = promote.approve(
+                records, job, body.sha256, by=who.username, masked_sha256=body.masked_sha256
+            )
         except promote.TransitionRefused as e:
             raise HTTPException(409, str(e)) from None
         audit.record(
@@ -408,6 +418,7 @@ def create_app(
             client_ip(request),
             job=job,
             sha256=body.sha256,
+            masked_sha256=body.masked_sha256,
         )
         return {"job": job, "result": result}
 
@@ -428,21 +439,85 @@ def create_app(
         return {"job": job, "status": "rejected"}
 
     @app.get("/runs/{job}/package")
-    def download(job: JobId, _: Viewer, store: StoreDep) -> FileResponse:
+    def download(job: JobId, who: Viewer, request: Request, store: StoreDep) -> Response:
         row = job_or_404(store, job)
-        folder = promote.runs_root(settings.runs_dir) / job
-        name = "promoted.tgz" if row["status"] == "done" else "test.tgz"
-        path = folder / name
+        if row["status"] == "done":  # the registered package, from the store (hash-verified)
+            return _registered_package(store, row, who, request)
+        path = promote.runs_root(settings.runs_dir) / job / "test.tgz"
         if (
             row["status"] not in ("awaiting_approval", "approved", "promoting", "done")
             or not path.is_file()
             or path.is_symlink()
         ):
             raise HTTPException(404, "no package for this run yet")
-        app_name = (
-            row["record"].get("app") if name == "promoted.tgz" else row["record"].get("test_app")
+        app_name = row["record"].get("test_app")
+        audit.record(
+            store.conn,
+            "ta_download",
+            "success",
+            who.username,
+            who.user_id,
+            client_ip(request),
+            job=job,
+            kind="test",
+            sha256=row["record"].get("sha256_test"),
         )
         return FileResponse(path, media_type="application/gzip", filename=f"{app_name}.tgz")
+
+    def _registered_package(store: db.Store, row: dict, who, request: Request) -> Response:
+        app_name = (row["record"] or {}).get("app")
+        v = store.conn.execute(
+            "SELECT version FROM ta_versions WHERE app = %s AND job_id = %s",
+            (app_name, row["id"]),
+        ).fetchone()
+        if v is None:
+            raise HTTPException(404, "no package for this run yet")
+        try:
+            data = promote.stored_package(
+                store,
+                settings.store_root,
+                app_name,
+                v["version"],
+                "promoted",
+                who,
+                client_ip(request),
+            )
+        except promote.IntegrityFailed:
+            raise HTTPException(409, "integrity failed") from None
+        except promote.MissingArtifact:
+            raise HTTPException(404, "no package for this run yet") from None
+        record_download(store, who, request, app_name, v["version"], "promoted")
+        return Response(
+            data,
+            media_type="application/gzip",
+            headers={"Content-Disposition": f'attachment; filename="{app_name}.tgz"'},
+        )
+
+    @app.get("/runs/{job}/masked-regression")
+    def masked_regression(job: JobId, _: Viewer, store: StoreDep) -> dict:
+        """The masked regression set a run would keep, for the human who approves it: its first
+        lines, line count and hash (checked against the run's record), or why there is none."""
+        row = job_or_404(store, job)
+        info = (row["record"] or {}).get("masked_regression")
+        if not info:
+            raise HTTPException(404, "this run has no masked regression set")
+        if info.get("status") != "ready":
+            return {"status": info.get("status"), "reason": info.get("reason")}
+        path = promote.runs_root(settings.runs_dir) / job / promote.REGRESSION_FILE
+        try:
+            data = read_nofollow(path)
+        except OSError:
+            return {"status": "not_stored", "reason": "removed"}
+        if hashlib.sha256(data).hexdigest() != info.get("sha256"):
+            return {"status": "not_stored", "reason": "changed after the run"}
+        lines = masked_samples(data).splitlines()
+        return {
+            "status": "ready",
+            "sha256": info["sha256"],
+            "line_count": len(lines),
+            "lines": lines[:MASKED_SHOWN],
+            "approved": (row["record"] or {}).get("approved_masked_sha256") == info["sha256"],
+        }
 
     # --- TA registry ---------------------------------------------------------------------
 
@@ -468,45 +543,9 @@ def create_app(
     def rollback(
         app_name: TaName, body: Rollback, who: Admin, request: Request, store: StoreDep
     ) -> dict:
-        """Reinstall an exact earlier registered version (its kept, hash-checked bytes)."""
-        if store.ta(app_name) is None:
-            raise HTTPException(404, "no such TA in the registry")
-        if not any(v["version"] == body.version for v in store.ta_versions(app_name)):
-            raise HTTPException(404, "no such version of this TA")
-
-        def outcome(result: str, **detail) -> None:
-            audit.record(
-                store.conn,
-                "ta_rollback",
-                result,
-                who.username,
-                who.user_id,
-                client_ip(request),
-                app=app_name,
-                version=body.version,
-                **detail,
-            )
-
-        try:
-            message = promote.rollback(
-                store,
-                settings.runs_dir,
-                app_name,
-                body.version,
-                SplunkClient(settings),
-                settings.packages_dir,
-                out=lambda line, *_: log.info("rollback %s: %s", app_name, line),
-            )
-        except promote.TransitionRefused as e:  # its messages are written for the operator
-            outcome("failure", reason=type(e).__name__)
-            raise HTTPException(409, str(e)) from None
-        except (SplunkError, ValueError, RuntimeError) as e:  # these can name paths: log only
-            outcome("failure", reason=type(e).__name__)
-            log.warning("request %s: rollback refused: %s", _request_id(request), type(e).__name__)
-            status = 502 if isinstance(e, SplunkError) else 409
-            raise HTTPException(status, "rollback refused; see the engine log") from None
-        outcome("success")
-        return {"app": app_name, "version": body.version, "result": message}
+        """Alias of `POST /addons/{app}/versions/{v}/revert` with environment lab (v1 CLI)."""
+        out = revert_lab(request, store, who, app_name, body.version, "lab", None, "ta_rollback")
+        return {k: out[k] for k in ("app", "version", "result")}
 
     # --- live stream ---------------------------------------------------------------------
 
@@ -769,6 +808,8 @@ def _public(row: dict, detail: bool = False) -> dict:
                 "version_to",
                 "result",
                 "error",
+                "masked_regression",
+                "approved_masked_sha256",
             )
         }
     return out

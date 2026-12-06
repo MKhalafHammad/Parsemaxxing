@@ -119,6 +119,9 @@ def _path(path: str) -> str:
         .replace("{cid}", "acme")
         .replace("{nid}", str(uuid.uuid4()))
         .replace("{kind}", "search_token")
+        .replace("{app}", "TA-parsemaxxing-acme-firewall")
+        .replace("{version}", "1.0.0")
+        .replace("{path}", "default/app.conf")
     )
 
 

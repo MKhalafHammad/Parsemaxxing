@@ -79,6 +79,21 @@ class Api:
         )
         request.add_unredirected_header("Authorization", f"Bearer {self._token}")
         status, raw = self.send(request, timeout)
+        return self._answer(status, raw)
+
+    def raw(self, path: str, timeout: float = TIMEOUT_S) -> bytes:
+        """A GET whose answer is bytes (a package download, SHA256SUMS)."""
+        request = urllib.request.Request(  # noqa: S310 - http(s) only (config.api_url)
+            self.url + path, method="GET", headers={CSRF_HEADER: "1"}
+        )
+        request.add_unredirected_header("Authorization", f"Bearer {self._token}")
+        status, raw = self.send(request, timeout)
+        if 200 <= status < 300:
+            return raw
+        self._answer(status, raw)  # raises the envelope's error
+        raise ApiError(status, "unexpected answer from the engine API")
+
+    def _answer(self, status: int, raw: bytes) -> dict:
         try:
             out = json.loads(raw) if raw else {}
         except ValueError:
