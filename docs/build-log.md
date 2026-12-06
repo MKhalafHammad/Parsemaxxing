@@ -578,3 +578,59 @@ One entry per completed phase, appended at the end of the phase (see CLAUDE.md, 
 - MFA QR code at enrolment (no QR library in the tree, none added), customer switcher (Phase 17), LLM presets (Phase 16), public URL, allowed origins and removable `.env` keys on General (needs an engine API), filters and CSV export on Audit log and API tokens beyond "Mine", a Profile page, the `ux` follow-ups listed in the review.
 - The idle banner uses the browser clock (R25 open for that part). Security health is admin-only (owner decision whether viewers may read it). The owner's walkthrough on a clean install is not done yet.
 - R25 closed except the browser clock; R23 and R21 updated; the Splunk Test as a port oracle accepted under R26. Exposure beyond localhost is still refused by `make up`.
+
+## 2026-11-29 — Phase 16: LLM providers and per-agent models (in review)
+
+**Done**
+- `engine/parsemaxxing/llm/`: one `complete(schema, messages, budget)` interface over an `openai` SDK adapter (`openai_compatible`, `azure_openai`) and an `anthropic` SDK adapter (`anthropic` 2.8.0, hashed lock); 9 presets; a capability probe (strict JSON schema, then tool call, then JSON mode with validation, no SDK retries); a primary and fallback model per agent, the fallback only on infrastructure errors and never for bad output. SDK clients never follow redirects; a hosted provider needs https. Provider names appear only as preset data.
+- Registry and budgets: migration 010 (`llm_providers`, `llm_assignments`, `cost_usd` on `jobs` and `usage`), routes `/llm/presets`, `/llm/providers` (keys write-only in the vault), `/llm/providers/{id}/test`, `/llm/agents`, `/llm/usage`, audited in `auth_events`. One `llm_call` ledger event per call (no prompt or reply); per-run token and cost caps kept across a resume, a daily cost cap across providers, per-provider slots.
+- Egress: `data_policy.hosted_models_allowed` at platform, environment and client scope, default false until masking (Phase 21). Runs are refused at upload (409 with the reason), at claim and at the LLM client's one choke point. With an empty registry the `llm` settings are the hosted provider `default`, so `make first-run` and the API demos now need hosted models allowed or an on-prem provider; `scripts/first_run.py` prints the engine's reason.
+- Web: LLM providers and agents (providers, add and edit with presets, Test per mode, Remove, agents with primary and fallback, kill switch with confirmation), a kill-switch banner on every page, Budgets and Data policies; setup checklist item `data_policy`.
+
+**Test results**
+- pytest: 1115 passed, 1 skipped, 1 failed (`auth/test_ldap.py::test_padding_holds_no_worker_thread`, a timing test that also fails about 1 run in 4 on `main`; not caused by this phase). `make ldap-test`: 23 passed. Playwright (mocked engine): 127 passed.
+- `make lint` clean; bandit, semgrep, pip-audit, npm audit (0 vulnerabilities), npm audit signatures and gitleaks (136 commits, no leaks) clean; compose config valid; the engine image builds with the new lock.
+- appsec: High H1 (a forbidding environment scope was ignored), Mediums M1 to M4 (redirects, plain http for hosted, run caps reset on resume, no stored policy meant allowed) and Lows L1, L2, L4, L7, L8 fixed.
+
+**Cut or deferred**
+- Per-customer data policies (Phase 17, jobs carry no scope yet), masking at the choke point (Phase 21), budget hits per run (Phase 19).
+- Residual risks: R30 hosting flag declared by the admin (L3), R31 cost caps approximate (prices default to 0, L6; one call can overshoot the run cap; a bad-output fallback can be called again within the retry cap; a job stopped by the daily cap waits without a reason shown), R32 a removed provider's vault secret is overwritten, not deleted (L5), R33 `run --local` has no egress check. Probe errors show raw exception class names (`ux` review L8, handed off).
+- Owner actions open: enter API keys for two providers in the lab UI and run Test; confirm the hosted-off default. The two-provider acceptance runs against fake SDK clients until then.
+
+## 2026-12-03 — Phase 17: Customers, environments and topology (in review)
+
+**Done**
+- Migration 011 (`customers`, `environments`, `environment_customers`, `nodes`, `credentials`; `jobs` gains `customer_id`, `sandbox_id`, `kind`). The v1 Splunk is the sandbox `lab` (not `local-sandbox`, because settings, vault and URLs already use `lab`), with one virtual, read-only node from Settings → Sandbox Splunk. Routes in `api/environments_api.py` (viewer reads, admin-session writes, every write audited; another environment's ids are 404); settings scopes come from the tables.
+- `environments/`: discovery from one search head (nothing stored until ticked; the token only on the entry node), node connection tests (dns, tcp, tls, auth, capabilities, version, roles, token expiry; TLS verified by default, a CA per node, no redirects, 30 s per node, 120 s for "test all"), `net.check_url` against SSRF, the supported versions and CIM table in `versions.py`, the role script with the read role's indexes, and the tenant base-search helper (adversarially tested; overlaps and shared indexes refused; no production search calls it yet).
+- Egress per job: a job with a customer is checked at the platform, its sandbox, every environment the customer is in and its client scope when shared; a job without a customer at every stored scope. Only `lab` runs jobs until the worker builds a client per sandbox.
+- Web: Environments and Customers, environment pages (Overview, Connection, Credentials, Clients and indexes, Sandbox, Data policy, History, Danger zone), the add-environment wizard, the customer and environment switcher from the engine, a Customer picker on New run.
+
+**Test results**
+- pytest with PostgreSQL: 1342 passed, 1 skipped (the `pg_dump | age` round trip); this includes 115+ unit tests in `tests/environments/`, the API and acceptance tests for environments and the T16 adversarial cases. `make ldap-test`: 23 passed. Sign-in timing tests (`test_padding_holds_no_worker_thread`, `test_failed_sign_ins_are_padded_to_the_minimum`) failed now and then under heavy machine load and passed on their own.
+- Playwright: 100 passed on a temporary port (a11y, environments, flow, ldap, llm, shell, xss). `auth`, `proxy`, `proxy-hop` and `settings` specs hard-code ports 3100/3101, which leftover local servers held; CI runs them.
+- ESLint, TypeScript, pre-commit, bandit, semgrep, pip-audit, npm audit (signatures verified) and gitleaks (full history): clean. `docker compose config` valid; the engine image builds.
+- appsec: High P17-H1 (discovery token stored on every reported node) and P17-H2 (a run without a customer skipped other scopes), Medium P17-M1 (no overall deadline or body cap on node calls) and Lows P17-L1 to P17-L6, all fixed. `ux` review (`docs/ux/reviews/17.md`): three blocking items (focus under the sticky header, the wizard resuming from the switcher's `env`, confirmations without context), all fixed.
+
+**Cut or deferred**
+- Cut: the 15-minute scheduled connection test (button only) and per-environment export and import. Not built: runs on sandboxes other than `lab`, delivery and the relay (Phase 18), the CIM library (17c), per-client data-policy rows in the UI, the "Also registered in" notice and a re-discovery diff; the `ux` follow-ups listed in the review.
+- Residual risks: R34 (read role keeps `_internal`, `list_all_objects` and `rest_properties_get` until Q16), R35 (deployment server clients name themselves: marked unverified, no token), R36 (shared-index list needs owner review); R26 extended to Splunk node tests; R2 still open for the sandbox `lab`.
+- Owner actions open: run the role script on the lab, enter the tokens, and run discovery and the node tests against the lab topology (SHC, HFs, HF-DS, DS for HFs, indexers). Until then they run against fake transports only.
+
+## 2026-12-04 — Phase 17b: Add-on version control (in review)
+
+**Done**
+- `engine/parsemaxxing/ta_store/`: a write-once, content-addressed package store (`<sha256>.tgz`, 0444, hard link that never overwrites, no delete method, hash checked on every read), an in-memory package viewer (caps, exact path match) and a version compare (files, `.conf` stanza and key rows, side-by-side text rows, capped). Store root `PARSEMAXXING_TA_STORE`, Docker volume `ta-store`. Migration 012: version metadata set at insert only (`parent_version`, `test_sha256`, `changelog`, `approved_by`) and the insert-only `ta_artifacts` table instead of a `store_key` column, so no version row is ever updated. v1 packages move into the store at the end of `parsemaxxing migrate` (also `parsemaxxing addons migrate-store`), one `store_migration` event per version.
+- Masked regression sets with a minimal masker pulled forward from Phase 21 (`masking/`, per-set random key, no map stored): made when a run passes, kept only when the secret scan is clean, the independent survivor check finds no original token, the final checks pass on it and the approval names its SHA-256. Updates re-test against it, else the v1 kept samples, else a visible note.
+- `/addons` API and CLI (`versions`, `show`, `diff`, `download`, `rollback [environment]`, `approve --masked-sha256`): view, compare, download with `SHA256SUMS` (audited), deprecate and undeprecate, revert on the sandbox `lab` only (409 naming Phase 18 elsewhere). `/tas` routes kept as aliases. `make backup` / `make restore` and the CI `restore-test` include the store.
+- Web: Add-ons list, add-on page (timeline, lineage tree, where it runs: `lab` only), version page (files, escaped viewer, download with an in-browser hash check, revert, deprecate), compare page; `/tas` redirects to `/addons`; "Masked regression set" on the approval report.
+
+**Test results**
+- pytest with PostgreSQL: 1915 passed, 1 skipped, 3 xfailed (the three xfails are digit-only values that `survivors` skips by design; the masking rules cover them). Adversarial, masking and `ta_store` tests: 577 passed, 1 skipped, 3 xfailed. `make ldap-test`: 23 passed.
+- Playwright (mocked engine): 183 passed. `restore_test.sh` round trip with the store: passed locally (forged store backups refused; a backup with a missing or changed package fails).
+- `make lint`, `make security` (bandit, semgrep, pip-audit, npm audit, gitleaks full history): clean. `docker compose config` valid; engine image builds. A manual screen-reader pass was not done.
+- appsec: High P17b-H1 (masked set could keep real values), Mediums P17b-M1 to M4 (integrity alert on every path, run package download audit, non-Latin tokens, approval binds the masked hash) and Lows P17b-L1, L2, L4 to L10 fixed; L3 open (R37). `ux` review `docs/ux/reviews/17b.md`.
+
+**Cut or deferred**
+- Cut: compare with installed (Phase 18; shown as planned). Not built: revert per production environment (Phase 18), masking for drift and discovery with the vault key and the encrypted map (Phase 21), collapsing folders in the file tree, `ux` follow-ups F2 to F5 and F10 to F15. The manual screen-reader pass is not done (owner or qa before merge). `parsemaxxing backup` stays database-only.
+- Residual risks for the owner to accept: R37 revert accepts an admin API token while sandbox-only (P17b-L3), R38 the store is write-once by code, not by the filesystem, R39 masking misses are permanent, R40 restore parses a backup that is not sender-authenticated.
+- Owner action open: check the store migration report on the lab registry.

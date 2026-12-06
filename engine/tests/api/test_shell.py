@@ -597,10 +597,13 @@ def test_shell_routes_role_matrix_spot_checks(app, pg):
         assert anon.get("/settings/groups").status_code == 401
 
 
-def test_scope_helper_rejects_clients():
+def test_scope_helper_rejects_clients(pg):
+    """Phase 17: scopes come from the environments table; lab has no clients."""
     with pytest.raises(Exception):  # noqa: B017 - HTTPException
-        settings_api._scope("lab", "acme")
-    assert settings_api._scope("lab", "") == Scope("lab")
+        settings_api._scope(pg, "lab", "acme")
+    with pytest.raises(Exception):  # noqa: B017 - HTTPException
+        settings_api._scope(pg, "nowhere", "")
+    assert settings_api._scope(pg, "lab", "") == Scope("lab")
 
 
 # --- appsec review fixes (H1, H2, M1-M3, L1-L7) ----------------------------------------------

@@ -12,7 +12,7 @@ Parsemaxxing turns raw sample logs into a tested, CIM-compliant Splunk add-on (T
 
 **Solution.** A team of agents studies the logs, writes the TA stage by stage, deploys it to a standalone Splunk Enterprise instance, ingests the samples into a test index, and fixes its own work until fixed validation searches pass. A human approves before anything is promoted.
 
-**LLM (v1, built).** One OpenAI-compatible endpoint, set by `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. The default is the Meta Model API (`muse-spark-1.3`, standard mode); an on-prem mode is the same code with a self-hosted model behind a different `LLM_BASE_URL`, so logs never leave the network. **Superseded** by [7.6 LLM providers and per-agent models](#76-llm-providers-and-per-agent-models) (Phase 16).
+**LLM (v1, built).** One OpenAI-compatible endpoint, set by `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. The default is the Meta Model API (`muse-spark-1.3`, standard mode); an on-prem mode is the same code with a self-hosted model behind a different `LLM_BASE_URL`, so logs never leave the network. **Superseded** by [7.6 LLM providers and per-agent models](#76-llm-providers-and-per-agent-models) (built in Phase 16, in review); these settings still work as the one `default` provider while the registry is empty.
 
 **Summary:** from raw log to CIM-compliant add-on in minutes instead of hours, verified by Splunk, not by the model.
 
@@ -285,7 +285,7 @@ Credits are spent only on jobs someone started, and always inside hard budgets.
 | Sampling: the agents see 200 events, never the whole file | Sending whole log files to the model |
 | Duplicate check by content hash | Paying twice for logs already parsed; a repeat upload points to the earlier job |
 | Per-job token budget | One stubborn source draining credits |
-| Global daily token budget (2M) and kill switch | Runaway spend; workers stop claiming jobs and the UI shows why (v2 applies it across all providers with cost from registry prices: [7.6](#76-llm-providers-and-per-agent-models)) |
+| Global daily token budget (2M) and kill switch | Runaway spend; workers stop claiming jobs and the UI shows why (since Phase 16 across all providers, with a daily cost cap and a per-run cost cap from registry prices: [7.6](#76-llm-providers-and-per-agent-models)) |
 | Spend limit on the provider's billing page | Anything the code misses |
 
 In the lab, four uploads at once ran on four workers in parallel, one pausing for review while the others continued (`demo/04_parallel_jobs.sh`).
@@ -609,7 +609,7 @@ Plain Python, no agent framework: the flow is fixed and small, and readable code
 
 | Layer | Choice | Reason | Status |
 | --- | --- | --- | --- |
-| LLM client | `openai` SDK, `base_url=https://api.meta.ai/v1`, model `muse-spark-1.3` (env vars `LLM_BASE_URL`, `LLM_MODEL`) | One OpenAI-compatible client covers the hosted and the on-prem endpoint | Built (moves to `llm/` adapters in Phase 16) |
+| LLM client | `openai` SDK, `base_url=https://api.meta.ai/v1`, model `muse-spark-1.3` (env vars `LLM_BASE_URL`, `LLM_MODEL`) | One OpenAI-compatible client covers the hosted and the on-prem endpoint | Built; since Phase 16 the `openai_compatible` and `azure_openai` adapter in `llm/` (in review) |
 | Schemas | `pydantic` | Strict validation of every agent output and API body | Built |
 | Backend | FastAPI | Async API and server-sent events | Built |
 | Splunk | `splunk-sdk` over REST :8089, token auth | Official SDK for search, app install and ingest | Built |
@@ -621,7 +621,7 @@ Plain Python, no agent framework: the flow is fixed and small, and readable code
 | Password hashing | `argon2-cffi` 25.1.0 | Argon2id, the OWASP-recommended algorithm ([7.3](#73-authentication-and-authorization)) | Built (Phase 13) |
 | MFA | `pyotp` 2.10.0 | TOTP per RFC 6238 ([7.3](#73-authentication-and-authorization)) | Built (Phase 13) |
 | Encryption | `cryptography` | AES-256-GCM envelope encryption for the vault; no custom crypto ([7.5](#75-settings-from-the-ui-and-the-secrets-vault)) | Built (Phase 12) |
-| LLM client (Anthropic) | `anthropic` SDK | Adapter for the `anthropic` provider kind; the `openai` SDK stays for OpenAI-compatible and Azure ([7.6](#76-llm-providers-and-per-agent-models)) | Planned (Phase 16) |
+| LLM client (Anthropic) | `anthropic` SDK | Adapter for the `anthropic` provider kind; the `openai` SDK stays for OpenAI-compatible and Azure ([7.6](#76-llm-providers-and-per-agent-models)). `anthropic` 2.8.0, in the hashed lock | Built (Phase 16, in review) |
 | Vector search | `pgvector` extension (`pgvector/pgvector` image pinned by digest) | Retrieval inside the existing PostgreSQL, no extra service ([7.12](#712-knowledge-base-rag)) | Planned (Phase 20) |
 | Embeddings | `fastembed` (ONNX, small English model, files pinned by SHA-256) | Local embeddings, so nothing leaves the network and offline servers work ([7.12](#712-knowledge-base-rag)) | Planned (Phase 20; model choice is Q19) |
 | SSH client for the relay | `asyncssh` or `paramiko`, open question Q18 | Host key pinning and Ed25519 keys for the restricted relay ([7.2](#72-deployment-pipeline-build-and-deploy-are-separate)); picked after checking maintenance and CVE history | Planned (Phase 18; choice in Phase 11) |
@@ -658,7 +658,8 @@ Planned: send ledger events to a `pmx_audit` index with a small Splunk dashboard
 engine/parsemaxxing/
 ├── api/              FastAPI routes, upload checks, server-sent events
 ├── orchestrator/     run loop, parser updates, workers, approval and promotion, report
-├── agents/           LLM client; profiler, index_time, extraction, cim_mapper (prompt + schema each)
+├── agents/           profiler, index_time, extraction, cim_mapper (prompt + schema each)
+├── llm/              provider adapters, per-agent routing, probe, egress check (Phase 16)
 ├── tools/            Splunk client, search guard, test_regex, lab probes
 ├── guardrails/       index-time and search-time gates, final package gate
 ├── validator/        fixed checks per stage; mechanical checks for logs without a manifest
@@ -697,31 +698,31 @@ Each was tested against the real Meta Model API and Splunk; details and evidence
 | [v2 decisions](#v2-decisions) (D1–D11) | 11 (recorded), applied by the phases below | Planned |
 | [v2 principles](#v2-principles) | 11 (recorded), enforced from Phase 12 | Planned |
 | [v2 target architecture](#v2-target-architecture) | 12 to 23 | Planned |
-| [7.1 Environments, customers and topology](#71-environments-customers-and-topology) | 17 | Planned |
+| [7.1 Environments, customers and topology](#71-environments-customers-and-topology) | 17 | Partly built (Phase 17, in review): customers, environments, nodes, credentials, discovery, connection tests, versions table, role script, tenant helper, handoff-only environments, screens. The v1 Splunk is the sandbox `lab` (not `local-sandbox`). Cut: the 15-minute scheduled test. Only `lab` runs jobs; delivery, the relay and the parsing tier are Phase 18 |
 | [7.2 Deployment pipeline](#72-deployment-pipeline-build-and-deploy-are-separate) | 18 | Planned |
 | [7.3 Authentication and authorization](#73-authentication-and-authorization) | 13 | Built (Phase 13, in review); Reset MFA and Unlock routes and the idle-timeout banner built in Phase 15 (in review); not built: an MFA QR code, raw-sample audit and masking for viewers (with customers, 17 and 21); LDAP is 7.4 |
 | [7.4 LDAP](#74-ldap) | 14 | Built (Phase 14, in review); the `ad_nested` group mode is tested against a mock only |
-| [7.5 Settings and the secrets vault](#75-settings-from-the-ui-and-the-secrets-vault) | 12 (environment and client scopes with 17) | Partly built (Phase 12: settings service, vault, v1 import, database backups; Phase 15: settings API and screens, export and import in the UI; per-job snapshots, the removable `.env` keys list, expiry tracking and package-store backups planned) |
-| [7.6 LLM providers and per-agent models](#76-llm-providers-and-per-agent-models) | 16 | Planned |
+| [7.5 Settings and the secrets vault](#75-settings-from-the-ui-and-the-secrets-vault) | 12 (environment and client scopes with 17) | Partly built (Phase 12: settings service, vault, v1 import, database backups; Phase 15: settings API and screens, export and import in the UI; Phase 17: environment and client scopes from the tables, clone without secrets, Splunk token expiry per node; per-job snapshots, the removable `.env` keys list, per-environment export and import (cut from 17) and package-store backups planned) |
+| [7.6 LLM providers and per-agent models](#76-llm-providers-and-per-agent-models) | 16 | Built (Phase 16, in review); since Phase 17 the egress policy is decided per job from its sandbox and customer; masking at the choke point is a pass-through until 21, so hosted models are off by default |
 | [7.7 Security baseline](#77-security-baseline) | 11 (document), every phase, verified in 24 | Partly built (Phase 12 rows of A02, A03, A04, A08, A10; see the baseline doc) |
 | [7.8 Analytics](#78-analytics) | 19 | Planned |
 | [7.9 Discovery](#79-discovery) | 21 | Planned |
-| [7.10 Drift pipeline and masking](#710-drift-pipeline-multi-environment-and-masking) | Masking 21, drift 22 | Planned |
+| [7.10 Drift pipeline and masking](#710-drift-pipeline-multi-environment-and-masking) | Masking 21, drift 22 | Planned; a minimal masker for masked regression sets only was built in Phase 17b (in review), with no stored map |
 | [7.11 Mixed-feed routing](#711-mixed-feed-routing-topology-aware) | 23 | Planned |
 | [7.12 Knowledge base (RAG)](#712-knowledge-base-rag) | 20 (spec key table in 17c) | Planned |
-| [7.13 UX, navigation and the platform UI](#713-ux-navigation-and-the-platform-ui) | 15 (Docker part 12, Add-ons screens 17b, environment screens 17) | Docker part built (Phase 12); shell, wizard, settings screens and themes built (Phase 15, in review); customer switcher, Add-ons and environment screens planned (17, 17b) |
+| [7.13 UX, navigation and the platform UI](#713-ux-navigation-and-the-platform-ui) | 15 (Docker part 12, Add-ons screens 17b, environment screens 17) | Docker part built (Phase 12); shell, wizard, settings screens and themes built (Phase 15, in review); customer and environment switcher and environment screens built (Phase 17, in review); Add-ons screens built (Phase 17b, in review) except compare with installed (Phase 18) |
 | [7.14 Data onboarding governance](#714-data-onboarding-governance-design-only) | 25 (design only, no code) | Planned |
-| [7.15 Add-on version control](#715-add-on-version-control) | 17b (per environment once 18 lands) | Planned |
+| [7.15 Add-on version control](#715-add-on-version-control) | 17b (per environment once 18 lands) | Built (Phase 17b, in review): package store, version metadata, v1 store migration, view, compare, download, deprecate, revert on the sandbox `lab`, store in backups. Planned (Phase 18): compare with installed, revert per production environment through the deployment pipeline |
 | [7.16 CIM data models and data model selection](#716-cim-data-models-from-each-environment-and-data-model-selection) | 17c | Planned |
 | [7.17 Log formats](#717-log-formats) | 17c | Planned |
 | [7.18 Overlay fixes for existing add-ons](#718-fixing-existing-add-ons-with-overlays) | 21b (after lab question Q23) | Planned |
-| [7.19 Real log retention](#719-real-log-retention-30-days-at-most) | 21 (masked regression sets in 17b) | Planned |
+| [7.19 Real log retention](#719-real-log-retention-30-days-at-most) | 21 (masked regression sets in 17b) | Masked regression sets built (Phase 17b, in review); retention, the purge job and the rest planned (Phase 21) |
 
 ### What v2 supersedes in v1
 
 | v1 part (built) | Replaced by | Phase |
 | --- | --- | --- |
-| One standalone Splunk set in `.env` | Environments, linked sandboxes and topology (7.1); the v1 Splunk becomes the sandbox `local-sandbox` by migration | 17 |
+| One standalone Splunk set in `.env` | Environments, linked sandboxes and topology (7.1); the v1 Splunk is the sandbox `lab` (migration 011) | 17 |
 | One LLM endpoint (`LLM_BASE_URL`, `LLM_MODEL`) | Provider registry and per-agent models (7.6) | 16 |
 | No users, localhost only (R1) | Roles, local accounts, sessions, API tokens (7.3, built in Phase 13), LDAP (7.4) | 13, 14 |
 | Settings only in `.env` | Settings service and vault; `.env` keeps bootstrap values only (7.5) | 12 |
@@ -748,7 +749,7 @@ Decisions made with the owner. They apply to every v2 section.
 | D6 | **Two roles only:** `viewer` (sees everything except secret values, changes nothing) and `admin` (operates the platform). No per-customer scoping in v2. Any admin can approve any deployment, including one they requested. An optional four-eyes setting (a different admin must approve) exists per environment and is off by default. | 13 |
 | D7 | **Build and deploy are separate objects.** A build job ends with an approved TA version in the registry, environment-independent. A deployment puts one TA version on one environment, with its own plan, approval, verification and rollback. One TA version can be deployed to many environments. | 18 |
 | D8 | **Keep the stack:** Python 3.12, FastAPI, Pydantic, PostgreSQL engine; Next.js and shadcn/ui web; plain Python orchestration, no agent framework. New libraries need a row in the [tech stack table](#tech-stack) with the reason. | All |
-| D9 | **Version control for add-ons:** every version is kept forever in a content-addressed package store; revert means "install version X here", never "delete what came after"; any version can be viewed file by file, downloaded, compared with any other version of the same add-on, and redeployed later (7.15). | 17b |
+| D9 | **Version control for add-ons:** every version is kept forever in a content-addressed package store; revert means "install version X here", never "delete what came after"; any version can be viewed file by file, downloaded, compared with any other version of the same add-on, and redeployed later (7.15). | 17b: built (in review) for the sandbox `lab`; redeploying to a production environment with 18 |
 | D10 | **Supported Splunk Enterprise versions: 10.2 and later** (10.2, 10.4, 10.6 today; a new release is added only after the lab probes pass on it). Older versions are out of scope everywhere in v2. The sandbox defaults to the current 10.6.x image. **CIM minimum:** Splunk Enterprise 10.2 to 10.6 need `Splunk_SA_CIM` 6.3.0 or later; 10.7 and later need 8.5.0 or later (owner-provided, confirmed in the lab as Q22). | 17 |
 | D11 | **Parsing happens on heavy forwarders; indexers are never a deployment target.** Index-time settings go only to heavy forwarders, search-time settings to search heads. No cluster manager bundle pushes and no installs on indexers in v2. At least one heavy forwarder usually also acts as the deployment server for universal forwarders (HF-DS); larger estates may have a separate deployment server that manages only the heavy forwarders. | 18 |
 
@@ -823,13 +824,13 @@ flowchart TB
 | `settings/` | Typed, versioned, scoped settings store | 12 |
 | `secrets/` | Envelope-encrypted vault | 12 |
 | `auth/` | Local users, sessions, MFA, API tokens, route policy registry, LDAP | 13, 14 |
-| `llm/` | Provider adapters, moved out of `agents/llm.py` | 16 |
-| `environments/` | Customers, environments, nodes, credentials, connectivity tests, supported versions (`environments/versions.py`) | 17 |
-| `ta_store/` | Content-addressed, write-once add-on package store | 17b |
+| `llm/` | Provider adapters, moved out of `agents/llm.py` (built, in review) | 16 |
+| `environments/` | Customers, environments, nodes, credentials, connectivity tests, topology discovery, supported versions (`environments/versions.py`), the tenant base-search helper, the role script (built, in review) | 17 |
+| `ta_store/` | Content-addressed, write-once add-on package store, in-memory package viewer, version compare (built, in review) | 17b |
 | `deploy/` | Deployment plans, approval, delivery adapters, verify, rollback | 18 |
 | `analytics/` | Read-only views and endpoints | 19 |
 | `knowledge/` | Spec ingest, chunking, offline packs, embeddings, retrieval, evaluation, project notes | 20 |
-| `masking/` | Format-preserving pseudonyms at the LLM client | 21 |
+| `masking/` | Format-preserving pseudonyms at the LLM client. A minimal version for masked regression sets was built in 17b (in review): per-set random key, no map | 17b, 21 |
 | `discovery/` | Read-only health searches and verdicts | 21 |
 | `drift/` | Collector, alert templates, drift jobs | 22 |
 | `routing/` | Routing checks for mixed feeds | 23 |
@@ -846,14 +847,14 @@ One migration per phase, numbered from `006_` (`005_` is the rename migration, a
 | `secrets` | id, purpose, ciphertext, nonce, wrapped_dek, kek_id, aad_version, created_at, rotated_at, expires_at | 12 |
 | `ledger` gains `prev_hash`, `hash` | SHA-256 chain, checked by `parsemaxxing ledger verify` | 12 |
 | `users`, `user_mfa`, `sessions`, `api_tokens`, `auth_events` (append-only) | Accounts, MFA, sessions, tokens, audit | 13 |
-| `llm_providers`, `agent_models` | Provider registry, per-agent assignment | 16 |
-| `customers` | Slug `^[a-z0-9-]{2,32}$`, display name, data policy (hosted models allowed, real-sample retention 0 to 30 days after job end, default 30) | 17 |
+| `llm_providers`, `llm_assignments`; `jobs` and `usage` gain `cost_usd` | Provider registry (config, vault key id, last probe), per-agent primary and fallback, model cost per job and per day (built as migration `010_llm_providers.sql`) | 16 |
+| `customers` | Slug `^[a-z0-9-]{2,32}$` (built as `^[a-z0-9][a-z0-9-]{1,31}$`, a scope name), display name, real-sample retention 0 to 30 days after job end, default 30 (stored; deletion enforced in Phase 21). The hosted-models flag is the `data_policy` settings group at the customer's scopes. Built as migration `011_environments.sql` with the four rows below | 17 |
 | `environments` | kind `sandbox` or `production`, model `dedicated` or `msp_shared`, customer_id (dedicated), linked sandbox, delivery mode, Splunk version, CIM version, settings | 17 |
-| `environment_customers` | msp_shared only: customer and index allowlist patterns (for example `cus_acme_*`), plus the customer's own HFs and HF-DS | 17 |
-| `nodes` | environment_id, roles as a set (`standalone`, `search_head`, `shc_deployer`, `shc_member`, `cluster_manager`, `indexer`, `heavy_forwarder`, `deployment_server`), `serves` for a DS (`universal_forwarders`, `heavy_forwarders` or both), `customer_id` for HFs and DSs that belong to one client, management URL, TLS CA secret, verify_tls, relay settings, last check result. `cluster_manager` and `indexer` are for discovery and read-only searches only | 17 |
-| `credentials` | node_id, kind (`search_token`, `deploy_token`, `relay_ssh_key`), secret_id, expires_at, last_verified_at | 17 |
-| `jobs` gains `created_by`, `customer_id`, `sandbox_id`, `settings_snapshot_hash`, `kind` (`build`, `update`, `drift`, `discovery`) | Who started a job, for whom, where, with which settings | 13, 17 |
-| `ta_versions` gains `parent_version`, `test_sha256`, `store_key`, `changelog` (jsonb row diff summary), `approved_by` | Version lineage and store link; the no-update/no-delete trigger stays with no exception. Deprecation is `ta_events` rows (`deprecated`, `undeprecated`); the current state is the latest row | 17b |
+| `environment_customers` | msp_shared only: customer and index allowlist exceptions; the allowlist is the environment's `index_pattern` (for example `cus_<client>_*`) with the customer id filled in, plus the exceptions. The customer's own HFs and HF-DS are `nodes` with its `customer_id` | 17 |
+| `nodes` | environment_id, roles as a set (`standalone`, `search_head`, `shc_deployer`, `shc_member`, `cluster_manager`, `indexer`, `heavy_forwarder`, `deployment_server`), `serves` for a DS (`universal_forwarders`, `heavy_forwarders` or both), `customer_id` for HFs and DSs that belong to one client, management URL, TLS CA secret, verify_tls, relay settings (planned, 18), last check result, Splunk version, `ds_node_id` for an HF that is a client of a DS for HFs. `cluster_manager` and `indexer` are for discovery and read-only searches only | 17 |
+| `credentials` | node_id, kind (`search_token`, `deploy_token`; `relay_ssh_key` planned, 18), secret_id, expires_at, last_verified_at | 17 |
+| `jobs` gains `created_by`, `customer_id`, `sandbox_id`, `settings_snapshot_hash`, `kind` (`build`, `update`, `drift`, `discovery`) | Who started a job, for whom, where, with which settings. Built: `created_by` (13), `customer_id`, `sandbox_id` (default `lab`) and `kind` (17, migration 011); `settings_snapshot_hash` planned | 13, 17 |
+| `ta_versions` gains `parent_version`, `test_sha256`, `changelog` (jsonb row diff summary), `approved_by`; new `ta_artifacts` (app, version, kind `promoted`, `tested` or `regression`, sha256, size) | Version lineage; the no-update/no-delete trigger stays with no exception, so the new columns are set at insert only (NULL for v1 versions). The store link is the insert-only `ta_artifacts` table instead of a `store_key` column, so the v1 migration never updates a version row. Deprecation is `ta_events` rows (`deprecated`, `undeprecated`); the current state is the latest row. Built as migration `012_addon_versions.sql` (in review) | 17b |
 | `deployments`, `deployment_events` (append-only), `environment_tas` | Deployments, their history, and which version runs where per tier | 18 |
 | `knowledge_sources`, `knowledge_chunks`, `run_references` | Vector, tsvector, trust tier, Splunk version range, content hash; chunks used per attempt | 20 |
 | `discovery_scans`, `discovery_findings` | Counts and verdicts only, never events | 21 |
@@ -861,7 +862,16 @@ One migration per phase, numbered from `006_` (`005_` is the rename migration, a
 
 ## 7.1 Environments, customers and topology
 
-**Status: planned (Phase 17).**
+**Status: partly built (Phase 17, in review).** Code: `engine/parsemaxxing/environments/` ([README](../engine/parsemaxxing/environments/README.md)), routes in `api/environments_api.py`, migration `011_environments.sql`, screens `web/app/(app)/environments/`. Tests: `engine/tests/environments/`, `api/test_environments_api.py`, `api/test_environments_acceptance.py`, the tenant cases in `adversarial/test_adversarial.py`, `web/e2e/environments.spec.ts`.
+
+As built:
+- **The v1 sandbox is `lab`, not `local-sandbox`.** Settings rows, vault secrets and URLs already use `lab`, so the migration inserts the environment `lab` (kind sandbox). Its one node is virtual and read-only: it comes from the `splunk` settings group (Settings → Sandbox Splunk) and is tested there.
+- **Only `lab` runs jobs.** Other sandboxes can be registered, linked and tested; an upload or a claimed job on another sandbox is refused until the worker builds a Splunk client per sandbox.
+- **Discovery** reads the entry node and proposes nodes; nothing is stored until the admin ticks it. The token is stored only on the entry node. Deployment server clients report their own host names, so they are marked "Reported by the node, not verified" and get no token from discovery (R35).
+- **Connection test** per node and "test all" (button only; the 15-minute schedule was cut). 30 s overall per node test or discovery, 120 s for "test all".
+- **Shared environments:** each client's allowlist is the `<client>` pattern plus exceptions. Overlapping allowlists and any entry that names or matches a shared index (`main`, `summary`, `notable`, ...) are refused; the shared-index list is ours and needs owner review (R36). The tenant base-search helper is built and adversarially tested; no production search calls it yet.
+- **Service accounts:** the role script takes the read role's `indexes` (default: none, or every client's allowlist on a shared environment). The read role also keeps `_internal`, `list_all_objects` and `rest_properties_get` until Q16 (R34).
+- **Not built:** delivery, the relay and the parsing tier (Phase 18); the CIM library (17c); the "Also registered in" notice for a host in two environments; a removed-or-changed diff on re-discovery (Phase 22).
 
 **Customers** are tenants. A dedicated environment belongs to exactly one customer.
 
@@ -901,7 +911,7 @@ The rule behind both: **an HF that is a client of a deployment server for HFs ge
 
 ### Connectivity test per node
 
-A button, and a scheduled run every 15 minutes. Checks: DNS, TCP, TLS handshake with certificate validation against the node's CA, token auth, the role's capabilities compared with what Parsemaxxing needs for that node (`authentication/current-context`), Splunk version, cluster role, token expiry. For relay nodes: the SSH host key fingerprint matches the pinned one and the relay `status` verb answers. Results are stored and shown as environment health.
+A button, and a scheduled run every 15 minutes (the schedule is cut from Phase 17; button only). Checks: DNS, TCP, TLS handshake with certificate validation against the node's CA, token auth, the role's capabilities compared with what Parsemaxxing needs for that node (`authentication/current-context`), Splunk version, cluster role, token expiry. For relay nodes: the SSH host key fingerprint matches the pinned one and the relay `status` verb answers. Results are stored and shown as environment health.
 
 ### Splunk service accounts per environment
 
@@ -926,7 +936,7 @@ An environment may have no network path from Parsemaxxing at all (offline or air
 
 ### Migration from v1
 
-The current single-Splunk setup becomes a sandbox environment named `local-sandbox`, created by migration from the current `.env` values.
+The current single-Splunk setup becomes a sandbox environment. As built (Phase 17) it keeps the id `lab`, because settings rows, vault secrets and URLs already use it; its connection stays in the `splunk` settings group (from the `.env` values by `parsemaxxing settings import-env`).
 
 ## 7.2 Deployment pipeline (build and deploy are separate)
 
@@ -1106,7 +1116,7 @@ Design as written in Phase 11:
 
 ## 7.5 Settings from the UI, and the secrets vault
 
-**Status: partly built (Phase 12).** Built: the settings service (`engine/parsemaxxing/settings/`: groups, versions, history, snapshots by hash, environment overrides read-only, export and import with a diff, explicit scopes), the vault (`engine/parsemaxxing/secrets/`, `rotate-kek`), the bootstrap slim-down with `parsemaxxing settings import-env`, and encrypted database backups with a restore tested in CI. Built in Phase 15 (in review): the settings API (`engine/parsemaxxing/api/settings_api.py`: secret fields write-only into the vault, `expected_version` on every write, the `auth` group needs the admin's password, import applied only with the reviewed plan hash) and the General, LLM provider, Sandbox Splunk and Settings history screens. Planned: the list of removable `.env` keys, public URL and allowed origins in the UI (needs an engine API); job snapshots wired into each job (today settings are read at process start); environments and clients beyond the one v1 environment `lab` (Phase 17); expiry tracking (Phase 17); relay SSH keys (Phase 18); the package store in backups (Phase 17b).
+**Status: partly built (Phase 12).** Built: the settings service (`engine/parsemaxxing/settings/`: groups, versions, history, snapshots by hash, environment overrides read-only, export and import with a diff, explicit scopes), the vault (`engine/parsemaxxing/secrets/`, `rotate-kek`), the bootstrap slim-down with `parsemaxxing settings import-env`, and encrypted database backups with a restore tested in CI. Built in Phase 15 (in review): the settings API (`engine/parsemaxxing/api/settings_api.py`: secret fields write-only into the vault, `expected_version` on every write, the `auth` group needs the admin's password, import applied only with the reviewed plan hash) and the General, LLM provider, Sandbox Splunk and Settings history screens. Built in Phase 17 (in review): scopes come from the `environments` and `environment_customers` tables (an unknown environment, or a client not in that shared environment, is 404; the `splunk` group only at `lab`), clone without secrets, and Splunk token expiry per node (read from the token; a warning at 14 days and on expiry on the environment). Built in Phase 17b (in review): the add-on package store in the Docker backup and restore scripts. Planned: the list of removable `.env` keys, public URL and allowed origins in the UI (needs an engine API); job snapshots wired into each job (today settings are read at process start); per-environment export and import (cut from Phase 17); expiry warnings at 3 days and in analytics (Phase 19); relay SSH keys (Phase 18).
 
 ### Bootstrap `.env`
 
@@ -1133,8 +1143,8 @@ Only what is needed to start: PostgreSQL connection values, the path of the KEK 
 - A secret belongs to exactly one environment (or one client in it) and can never be selected from another; changing or testing environment A can never change, read or test environment B. Every settings read in code takes the environment (and client) explicitly; there is no "current environment" global in the engine.
 - **Effective value, always visible:** each setting shows its value and where it comes from ("default", "set for this environment", "set for this client", "managed by environment variable"), with **Reset to inherited** next to every override.
 - **History per scope**, filterable per environment and client.
-- **Clone without secrets:** "New environment from this one" copies non-secret settings into a draft; nodes, credentials and keys are never copied.
-- **Export and import per environment** (non-secret, JSON, diff before apply).
+- **Clone without secrets:** "New environment from this one" copies non-secret settings into a draft; nodes, credentials and keys are never copied. As built (Phase 17) it copies them into the new environment as it is created; there are no drafts.
+- **Export and import per environment** (non-secret, JSON, diff before apply). Cut from Phase 17; planned.
 - **Job snapshots** record the platform, environment and client settings they ran with, by hash.
 
 ### Vault
@@ -1147,11 +1157,19 @@ Only what is needed to start: PostgreSQL connection values, the path of the KEK 
 
 ### Backups
 
-`parsemaxxing backup` covers the database and the add-on package store (7.15; the package store is planned, Phase 17b). It writes an encrypted dump (`pg_dump` piped to `age` with a public key from settings) and a `<file>.sha256` beside it: line 1 in `sha256sum` format, line 2 `ledger-head <id>:<hash>`. Restore refuses a missing or mismatched sidecar and then runs `ledger verify` against the recorded head (the shell `make restore` prints the head for a manual check). Both backup commands delete their own backups older than 30 days; child processes get a minimal environment. Restore is documented and tested in CI. `docs/setup.md` states in bold that losing the KEK loses every secret, and how to back it up. Backup retention should not exceed 30 days (7.19).
+`parsemaxxing backup` covers the database; `make backup` (`scripts/backup.sh`) covers the database and the add-on package store (7.15, built in Phase 17b): it first checks every key in `ta_artifacts` against the store and refuses (pruning nothing) on a missing or changed package, then writes `pmx-<ts>.store.tar.age` with its own `.sha256`, and `make restore` adds each package back through the store's `put`, verifies every hash and requires every `ta_artifacts` key. The CLI `parsemaxxing backup` stays database-only (planned: the store there too). It writes an encrypted dump (`pg_dump` piped to `age` with a public key from settings) and a `<file>.sha256` beside it: line 1 in `sha256sum` format, line 2 `ledger-head <id>:<hash>`. Restore refuses a missing or mismatched sidecar and then runs `ledger verify` against the recorded head (the shell `make restore` prints the head for a manual check). Both backup commands delete their own backups older than 30 days; child processes get a minimal environment. Restore is documented and tested in CI. `docs/setup.md` states in bold that losing the KEK loses every secret, and how to back it up. Backup retention should not exceed 30 days (7.19).
 
 ## 7.6 LLM providers and per-agent models
 
-**Status: planned (Phase 16).** Supersedes the single `LLM_BASE_URL` / `LLM_MODEL` setup.
+**Status: built (Phase 16, in review).** Supersedes the single `LLM_BASE_URL` / `LLM_MODEL` setup. Code: `engine/parsemaxxing/llm/` ([README](../engine/parsemaxxing/llm/README.md)), the registry in `orchestrator/providers.py`, routes in `api/llm_api.py`, migration `010_llm_providers.sql`, settings groups `data_policy` and `run` (cost caps), screens `web/app/(app)/settings/{llm,budgets,data-policies}/`. Tests: `engine/tests/llm/`, `api/test_llm_api.py`, `api/test_llm_api_adversarial.py`, `ledger/test_worker_llm.py`, `web/e2e/llm.spec.ts`.
+
+As built:
+- **Egress default and scope.** `data_policy.hosted_models_allowed` (platform, environment, client scopes) defaults to **false**, fail safe, because the masker at the choke point is a pass-through until Phase 21. Since Phase 17 the decision is per job: a job with a customer is checked at the platform, its sandbox, every environment the customer is in and, in a shared environment, its client scope; a job without a customer is refused while any stored scope forbids hosted models (fail closed, appsec P17-H2), and the New run sheet has a Customer picker. A run is refused at upload (409, with the agent, provider and scope named and the way out) and again at claim (fail closed), and the client refuses a forbidden hosted call before sending it.
+- **v1 provider.** With an empty registry, the `llm` settings group (or `LLM_*`) is the provider `default`, counted as hosted. An `http://` v1 URL cannot be used: register it as an `on_prem` provider. So `make first-run` and the demos that run through the API need hosted models allowed (Settings → Data policies) or an on-prem provider.
+- **Transport.** A hosted provider needs https; SDK clients never follow redirects (the key and samples cannot be sent to another host) and never read their own environment variables; the probe makes no SDK retries.
+- **Budgets.** Per-run token and cost caps (they survive a job resume), the daily token budget, a daily cost cap across providers, global and per-provider concurrency slots, and the kill switch (checked again after a slot wait). Cost per call comes from the registry prices, which default to 0. The run cost cap is checked before each call, so one call can go over it.
+- **Ledger and audit.** One `llm_call` event per call (agent, provider, model, mode, tokens, cost, latency, outcome; no prompt or reply). Provider and assignment writes and Tests are audited in `auth_events` with the changed fields and, for an endpoint change, the old and new base URL and hosting.
+- **Not built:** masking (Phase 21), budget hits per run (Phase 19). `run --local` (no database) uses the v1 provider with no egress check. The `hosting` flag is what the admin declares (audited).
 
 | Area | Design |
 | --- | --- |
@@ -1256,7 +1274,7 @@ PostgreSQL views (read through the `analytics_ro` role) and API endpoints with f
 
 ## 7.10 Drift pipeline (multi-environment) and masking
 
-**Status: planned.** Masking module in Phase 21; drift pipeline in Phase 22 (replaces old Phase 8).
+**Status: planned.** Masking module in Phase 21; drift pipeline in Phase 22 (replaces old Phase 8). A minimal masker (`engine/parsemaxxing/masking/`, the table below plus a strict pass and an independent survivor check) was built in Phase 17b (in review) for masked regression sets only: per-set random key, discarded, no map stored. It is not yet at the LLM client.
 
 **Drift.** As in the v1 [Drift pipeline](#drift-pipeline-planned) design, extended:
 
@@ -1341,7 +1359,7 @@ As in the v1 [Mixed feeds and sourcetype assignment](#mixed-feeds-and-sourcetype
 
 ## 7.13 UX, navigation and the platform UI
 
-**Status: partly built (Phase 15, in review).** Built: the app shell (sidebar, top bar, environment switcher with the one sandbox `lab`, search over runs and add-ons with `Ctrl K` / `Cmd K`, "Needs you" bell and Overview list, user menu with theme), Overview with the setup checklist, the first-run wizard (LLM provider, sandbox Splunk, KEK backup acknowledgement; production shown as planned), Settings (General, LLM provider, Sandbox Splunk, Authentication and LDAP, Users, API tokens, Audit log, Security health, Settings history, About), `<AdminOnly>`, light and dark themes, and the v1 run screens rehomed. Not built: the customer switcher and environment screens (Phase 17), the Add-ons screens (Phase 17b), LLM presets and per-agent models (Phase 16), Budgets and Data policies, list filters and CSV export on Audit log and API tokens, a Profile page, an MFA QR code. Security health is admin-only (owner decision whether viewers may read it). The Docker part is built (Phase 12). The `ux` agent writes the specs first in `docs/ux/` (information architecture, flows, screens, copy).
+**Status: partly built (Phase 15, in review).** Built: the app shell (sidebar, top bar, environment switcher with the one sandbox `lab`, search over runs and add-ons with `Ctrl K` / `Cmd K`, "Needs you" bell and Overview list, user menu with theme), Overview with the setup checklist, the first-run wizard (LLM provider, sandbox Splunk, KEK backup acknowledgement; production shown as planned), Settings (General, LLM provider, Sandbox Splunk, Authentication and LDAP, Users, API tokens, Audit log, Security health, Settings history, About), `<AdminOnly>`, light and dark themes, and the v1 run screens rehomed. Built in Phase 16 (in review): LLM providers and agents (presets, Test, per-agent models, the kill switch), Budgets, Data policies (hosted models per platform and `lab`) and the kill-switch banner. Not built: the customer switcher and environment screens (Phase 17), the Add-ons screens (Phase 17b), per-customer data policies and the retention setting (17, 21), list filters and CSV export on Audit log and API tokens, a Profile page, an MFA QR code. Security health is admin-only (owner decision whether viewers may read it). The Docker part is built (Phase 12). The `ux` agent writes the specs first in `docs/ux/` (information architecture, flows, screens, copy).
 
 - **App shell:** collapsible left sidebar; top bar with a customer → environment context switcher, global search over runs, TAs and environments, a user menu (profile, MFA, API tokens, sign out), and notifications ("Needs you": profile reviews, approvals, failed deployments, drift jobs, expiring tokens). The context switcher filters every list, chart and action; the selected environment always shows in the top bar and in every deploy, revert and approve dialog.
 - **Navigation:** Overview · Runs · Discovery · Add-ons · Deployments · Drift · Environments · Knowledge · Analytics · Settings (General, LLM providers and agents, Budgets, Authentication and LDAP, Users, API tokens, Data policies, Security health, Audit log, About).
@@ -1369,7 +1387,17 @@ Separate Docker networks (`edge`, `app`, `data`, `splunk`); PostgreSQL not publi
 
 ## 7.15 Add-on version control
 
-**Status: planned (Phase 17b;** revert per production environment once Phase 18 lands**).**
+**Status: built (Phase 17b, in review)** for the sandbox `lab`. Planned (Phase 18): compare with installed and revert per production environment through the deployment pipeline.
+
+**Built in 17b:** the package store (`engine/parsemaxxing/ta_store/`, `PARSEMAXXING_TA_STORE`, Docker volume `ta-store`); migration 012 (version metadata and `ta_artifacts`); promotion stores the promoted package, the approved test package and the kept masked regression set; the v1 store migration (`parsemaxxing migrate`, `parsemaxxing addons migrate-store`, `GET /addons/migration`); the `/addons` API, CLI and Add-ons screens; deprecate and undeprecate; revert on `lab` from the stored bytes; the store in `make backup` and `make restore`.
+
+**Decisions in 17b (with the owner's phase contract):**
+
+- **Revert is sandbox-only until Phase 18.** There is no deployment pipeline yet, so a revert is the v1 rollback reading its bytes from the store: `POST /addons/{app}/versions/{v}/revert` with `environment: "lab"`; any other environment is refused with 409 naming Phase 18. `POST /tas/{app}/rollback` and `parsemaxxing rollback <TA> <version>` stay as aliases. The revert accepts an admin API token as well as an admin session so the CLI works (residual risk R37; Phase 18 requires an admin session and a deployment approval).
+- **Store keys go in `ta_artifacts`, not a `store_key` column on `ta_versions`.** `ta_versions` keeps its no-update trigger with no exception; moving v1 packages into the store must not update a version row, so the keys live in a separate insert-only table (one row per version and kind).
+- **The masked regression set is bound to the approval.** A run's masked set is kept with the version only when the approval names its SHA-256 (`masked_sha256`), so a human has seen the exact masked lines before they are stored forever.
+- **Minimal masker, no stored map.** The masker was pulled forward from Phase 21 for regression sets only, with a per-set random HMAC key that is discarded. No masking map exists, which is stricter than 7.10; Phase 21 adds the vault key and the encrypted map for drift and discovery. An independent `survivors` check (no shared patterns with the masker, fails closed) must find no original token before a set is kept.
+- **Cut from 17b:** compare with installed and `/addons/{app}/compare-installed` (Phase 18); the UI shows them as planned.
 
 **Built in v1 (kept):** `ta_versions` and `ta_events` are append-only by trigger; each promoted version's package is kept and hash-checked; `parsemaxxing rollback <TA> <version>` reinstalls an exact earlier version; an update is one minor above the highest version ever registered, so numbers are never reused after a rollback; promotion in place keeps `local/`.
 
@@ -1378,19 +1406,19 @@ Separate Docker networks (`edge`, `app`, `data`, `splunk`); PostgreSQL not publi
 | Area | Design |
 | --- | --- |
 | What a version is | The promoted package (real names) and its tested package, both SHA-256s, the build or update job, who approved it and when, the parent version, a changelog (the review's row-diff summary), and its masked regression set (7.19) plus the manifest. All immutable |
-| Package store | `engine/parsemaxxing/ta_store/`, content-addressed, `ta-store/<sha256>.tgz` on its own Docker volume, separate from the runs folders. Write once: temp file, verify hash, atomic rename, then read-only; an existing key is never overwritten. Every read verifies the hash; a mismatch blocks the use, shows the version as "integrity failed" and raises an audit alert. The store is in every backup; the restore test checks every hash |
+| Package store | `engine/parsemaxxing/ta_store/`, content-addressed, `ta-store/<sha256>.tgz` on its own Docker volume, separate from the runs folders. Write once: temp file, fsync, verify hash, hard link to the final name (which fails if it exists), then read-only (0444); an existing key is never overwritten. Every read verifies the hash; a mismatch blocks the use, shows the version as "integrity failed" and raises an audit alert. The store is in every backup; the restore test checks every hash |
 | Never lost | No delete path for versions, packages or masked regression sets. They contain no real logs, so the real-log purge has nothing to skip. The only state change is **deprecate** (admin, with a reason): the version stays viewable, downloadable and comparable; deploying it needs a typed confirmation. Deprecating and undoing it are new `ta_events` rows |
-| Revert without losing newer versions | Reverting an environment (or the sandbox) to version X is a deployment of X's stored bytes through the deployment pipeline. Newer versions stay and can be redeployed (roll forward). `environment_tas` shows what runs now; `deployment_events` keeps every install, revert and roll forward. A later update after a revert gets the next number above the highest ever registered, and its `parent_version` is the version it patched, so the lineage is a tree. The review states that reverting an index-time change only affects data indexed after the revert; a revert that removes a routing transform re-runs the negative routing test (7.11) |
+| Revert without losing newer versions | **Built for the sandbox `lab` only (17b):** the stored bytes are installed directly, newer versions stay registered and downloadable. **Planned (Phase 18):** reverting an environment (or the sandbox) to version X is a deployment of X's stored bytes through the deployment pipeline. Newer versions stay and can be redeployed (roll forward). `environment_tas` shows what runs now; `deployment_events` keeps every install, revert and roll forward. A later update after a revert gets the next number above the highest ever registered, and its `parent_version` is the version it patched, so the lineage is a tree. The review states that reverting an index-time change only affects data indexed after the revert; a revert that removes a routing transform re-runs the negative routing test (7.11) |
 | View any version | Metadata and lineage; the file tree (package allowlist only); each file read from the stored package in memory with the safe-tar rules (never extracted to disk), size-capped, rendered as escaped text; `.conf` files in the editor-style pane with "Explain settings"; CSV lookups as a table |
 | Compare any two versions | In either order, adjacent or not, across a revert: files added, removed, changed; per `.conf` file, stanzas and keys added, removed or changed (parsed by the gate's conf parser); text side by side; row diffs only (no unified-diff markers); deep-linkable (`/addons/<app>/compare?from=1.2.0&to=1.4.0&file=default/props.conf`) |
-| Compare with installed | A version vs what an environment runs (effective settings read back over REST, `local/` overrides flagged) |
+| Compare with installed | **Planned (Phase 18).** A version vs what an environment runs (effective settings read back over REST, `local/` overrides flagged) |
 | Download any version | The promoted `.tgz` (and the tested package on request) with a `SHA256SUMS` file and the hash shown. Viewers may view, compare and download; every download is audited with user, version and hash |
 
-**API:** `GET /addons`, `/addons/{app}/versions`, `/addons/{app}/versions/{v}`, `/addons/{app}/versions/{v}/files`, `/addons/{app}/versions/{v}/files/{path}`, `/addons/{app}/versions/{v}/download`, `/addons/{app}/compare?from=&to=`, `/addons/{app}/compare-installed?version=&environment=`; `POST /addons/{app}/versions/{v}/deprecate` (admin). Reverts are `POST /deployments` with the chosen version. File paths are validated against the version's own file list, never joined onto a filesystem path.
+**API (built in 17b):** `GET /addons`, `/addons/{app}`, `/addons/migration` (admin session), `/addons/{app}/versions`, `/addons/{app}/versions/{v}` (with its file list), `/addons/{app}/versions/{v}/files/{path}`, `/addons/{app}/versions/{v}/download?package=promoted|tested`, `/addons/{app}/versions/{v}/sha256sums`, `/addons/{app}/compare?from=&to=&file=`; `POST /addons/{app}/versions/{v}/deprecate` and `/undeprecate` (admin session, with a reason), `POST /addons/{app}/versions/{v}/revert` (`lab` only). **Planned (Phase 18):** `/addons/{app}/compare-installed?version=&environment=`; production reverts are `POST /deployments` with the chosen version. File paths are validated against the version's own file list, never joined onto a filesystem path.
 
-**CLI (through the API):** `parsemaxxing versions <TA>`, `parsemaxxing show <TA> <version> [path]`, `parsemaxxing diff <TA> <v1> <v2> [--file path]`, `parsemaxxing download <TA> <version>`, `parsemaxxing rollback <environment> <TA> <version>` (creates a deployment awaiting approval).
+**CLI (through the API):** `parsemaxxing versions <TA>`, `parsemaxxing show <TA> <version> [path]`, `parsemaxxing diff <TA> <v1> <v2> [--file path]`, `parsemaxxing download <TA> <version> [--tested] [--out DIR]` (verifies the hash, writes `SHA256SUMS`), `parsemaxxing rollback [environment] <TA> <version> [--confirm]` (built for `lab` only; with Phase 18 it creates a deployment awaiting approval). All built in 17b.
 
-**Migration from v1:** copy every registered version's kept package from the runs folders into the store, verify it against `ta_versions.sha256`, set `store_key`, and record a `ta_events` row. A missing or mismatching package is reported, never silently skipped.
+**Migration from v1:** copy every registered version's kept package from the runs folders into the store, verify it against `ta_versions.sha256`, add a `ta_artifacts` row, and record a `store_migration` `ta_events` row. A missing or mismatching package is reported, never silently skipped. Built in 17b: it runs at the end of `parsemaxxing migrate` and as `parsemaxxing addons migrate-store` (exit 5 on a missing or mismatched package).
 
 **Legacy names:** add-ons built as `TA-parsewright-<vendor>-<product>` keep their names (a Splunk app's name is its folder). The naming guardrail accepts the old prefix only for add-on names already in the ledger; version history, rollback and downloads keep working for them. Moving one to the new prefix is a new add-on at `1.0.0` with a handoff note to remove the old app, never automatic.
 
@@ -1471,7 +1499,7 @@ No add-on is perfect, vendor add-ons included: a wrong `TIME_FORMAT` for a firmw
 
 ## 7.19 Real log retention (30 days at most)
 
-**Status: planned (Phase 21;** masked regression sets in Phase 17b**).** Owner decision.
+**Status: planned (Phase 21);** masked regression sets built in Phase 17b (in review). Owner decision.
 
 Real logs are needed only while a job runs and for a short time after (to inspect or re-run a recent job). Discovery can pull them again from Splunk, so Parsemaxxing does not keep them longer.
 
@@ -1480,7 +1508,7 @@ Real logs are needed only while a job runs and for a short time after (to inspec
 | What counts as a real log | Uploaded sample files; events pulled from Splunk by discovery, drift and the search-time preview; the sandbox's copies in the `pmx_` test index; raw lines inside evidence, approval reports, drift bundles and the live console transcript; masking maps (they link fake values to real ones) |
 | When it is deleted | 30 days after the job ends (approved, rejected, failed or cancelled). Per client, an admin can shorten this to anything from 0 days (delete at job end). A job still waiting on a human expires after 30 days, then its real data is deleted. No setting allows more than 30 days |
 | What stays | Job metadata, ledger events, check results and numbers (counts, coverage, offsets), add-on versions and packages, fix memory (configs and check messages only), and the masked regression set of each registered version. Approval reports and evidence are rewritten at purge time: raw lines replaced by their masked versions, numbers kept |
-| Masked regression set | When a version is registered, a fully masked copy of its samples is stored: same structure and formats, every IP, hostname, user, email, MAC and free-text secret replaced by consistent fake values (7.10 rules, plus a stricter pass that also replaces long free-text values the masker cannot classify). Before storing, the version's sandbox checks must still pass on it and a secret scan must find nothing; a set that fails either is not stored, and the version page says updates will need fresh samples. Updates and overlay re-tests run against it, plus fresh samples from discovery when available |
+| Masked regression set | When a version is registered, a fully masked copy of its samples is stored: same structure and formats, every IP, hostname, user, email, MAC and free-text secret replaced by consistent fake values (7.10 rules, plus a stricter pass that also replaces long free-text values the masker cannot classify). Before storing, the version's sandbox checks must still pass on it and a secret scan must find nothing; a set that fails either is not stored, and the version page says updates will need fresh samples. Updates and overlay re-tests run against it, plus fresh samples from discovery when available. **Built in 17b (in review):** the set is made when a build or update run passes, before approval: masked with a fresh random key (no map stored), `secret_scan` clean, no original token left (`survivors`, allowing only the package's own app, sourcetypes, stanza names and conf keys), and the final checks re-run on it in the sandbox under the test identity. It is shown in the approval report and kept only if the approval names its SHA-256; otherwise the run records why it was not stored. Updates use each version's stored set, else the v1 kept samples while they exist, else skip that version with a visible note. Overlay re-tests and discovery samples are planned (21, 21b) |
 | Sandbox index | The shared `pmx_` test index has a short retention (`frozenTimePeriodInSecs` no longer than the longest client setting, at most 30 days). Removing a job's events right at job end is decided by the lab (Q24) without giving Parsemaxxing the `delete` capability |
 | Purge job | Runs at least hourly, deletes files and database rows, records what it deleted in the ledger (counts and ids, never content), idempotent |
 | Backups | Encrypted backups age out on their own schedule; `docs/setup.md` states that backup retention should not exceed 30 days |

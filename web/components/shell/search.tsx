@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 const PER_GROUP = 5;
 
-export const resultHref = (r: SearchResult) => (r.kind === "run" ? `/runs/${r.job}` : "/tas");
+export const resultHref = (r: SearchResult) => (r.kind === "run" ? `/runs/${r.job}` : `/addons/${encodeURIComponent(r.app)}`);
 export const resultTitle = (r: SearchResult) => (r.kind === "run" ? `Run ${r.job}` : r.app);
 export const resultDetail = (r: SearchResult) =>
   r.kind === "run"

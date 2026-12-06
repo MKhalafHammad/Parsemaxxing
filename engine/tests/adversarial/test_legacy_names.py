@@ -179,8 +179,14 @@ class LegacyStore:
     def ta_lock(self, app):
         yield
 
-    def set_current_version(self, app, previous, version, event):
+    def set_current_version(self, app, previous, version, event, data=None):
         self.current = version
+
+    def artifact(self, app, version, kind):
+        return {"sha256": KEPT[-1]} if KEPT else None
+
+    def deprecation(self, app, version):
+        return None
 
 
 class Updates:
@@ -191,11 +197,13 @@ class Updates:
         self.updated.append(pkg)
 
 
+KEPT: list[str] = []
+
+
 def _kept(tmp_path, data: bytes) -> None:
-    runs = tmp_path / "runs"
-    (runs / OWNER).mkdir(parents=True, mode=0o700)
-    runs.chmod(0o700)
-    (runs / OWNER / "promoted.tgz").write_bytes(data)
+    from parsemaxxing.ta_store import PackageStore
+
+    KEPT.append(PackageStore(tmp_path / "runs" / "ta-store").put(data))
 
 
 def test_a_registered_legacy_app_rolls_back_exactly(tmp_path, pkgs):

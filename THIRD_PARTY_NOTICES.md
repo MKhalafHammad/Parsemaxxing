@@ -12,6 +12,7 @@ Parsemaxxing's own code is under the PolyForm Shield License 1.0.0 (see `LICENSE
 | psycopg, psycopg-binary | LGPL-3.0-only (used unmodified as a separate library) |
 | splunk-sdk | Apache-2.0 |
 | openai | Apache-2.0 |
+| anthropic (with docstring-parser, MIT) | Apache-2.0 |
 | regex | Apache-2.0 AND CNRI-Python |
 | python-multipart | Apache-2.0 |
 | cryptography | Apache-2.0 OR BSD-3-Clause |

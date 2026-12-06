@@ -1,15 +1,16 @@
 "use client";
 
 import { Download, ShieldAlert, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ActorAvatar } from "@/components/actors/actor";
 import { AdminOnly } from "@/components/auth/session";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Dialog } from "@/components/ui/dialog";
 import { ErrorText } from "@/components/ui/error-text";
 import { Meter, ToneIcon } from "@/components/ui/status";
-import { postJson, type Report, type RunDetail, type UpdateReview } from "@/lib/api";
+import { api, ApiError, postJson, type Report, type RunDetail, type UpdateReview } from "@/lib/api";
 import { STAGE_LABEL } from "@/lib/events";
 import type { Phase } from "@/lib/phases";
 import { changesFromUnified, confRows } from "@/lib/settings-diff";
@@ -226,7 +227,7 @@ export function UpdateNotes({ update }: { update: UpdateReview }) {
   );
 }
 
-export function ApprovalView({ run, report, phases, fieldOrder, tzNote }: { run: RunDetail; report: Report; phases: Phase[]; fieldOrder: string[]; tzNote?: string }) {
+export function ApprovalView({ run, report, phases, fieldOrder, tzNote, masked }: { run: RunDetail; report: Report; phases: Phase[]; fieldOrder: string[]; tzNote?: string; masked: MaskedState }) {
   return (
     <div className="grid gap-8">
       <ApprovalSummary report={report} phases={phases} source={typeof run.form.validation === "string" ? run.form.validation : undefined} />
@@ -249,6 +250,7 @@ export function ApprovalView({ run, report, phases, fieldOrder, tzNote }: { run:
         </h3>
         <ConfigView rows={Object.entries(report.confs).flatMap(([file, text]) => confRows(file, text))} />
       </section>
+      <MaskedRegression masked={masked} />
       {run.status === "done" && (
         <p role="status" className="flex items-center gap-2 rounded-md bg-good-bg p-3 text-sm">
           <ToneIcon tone="good" /> Promoted as <span className="font-mono">{run.record.app}</span> · smoke test {run.record.smoke}
@@ -258,8 +260,94 @@ export function ApprovalView({ run, report, phases, fieldOrder, tzNote }: { run:
   );
 }
 
+type Masked = { status: "ready"; sha256: string; line_count: number; lines: string[] } | { status: "not_stored"; reason: string };
+/** The masked set as the approver has it: `seen` once its lines were shown on the report. */
+export type MaskedState = { m: Masked | null; error: string | Error; loaded: boolean; seen: boolean; markSeen: () => void };
+export const UNLOADED_MASKED = "The masked sample set couldn't be loaded, so it won't be kept with this version.";
+
+/** GET /runs/{job}/masked-regression once the report exists. A 404 is a run from before masked sets. */
+export function useMasked(job: string, enabled: boolean): MaskedState {
+  const [m, setM] = useState<Masked | null>(null);
+  const [error, setError] = useState<string | Error>("");
+  const [loaded, setLoaded] = useState(false);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    api<Masked>(`/runs/${job}/masked-regression`).then(
+      (r) => (setM(r), setLoaded(true)),
+      (e) => (setError(e instanceof ApiError && e.status === 404 ? "" : e), setLoaded(true)),
+    );
+  }, [job, enabled]);
+  const markSeen = useCallback(() => setSeen(true), []);
+  return { m, error, loaded, seen, markSeen };
+}
+
+/** The masked sample set kept with the version for update tests: the approver checks it (appsec). */
+export function MaskedRegression({ masked }: { masked: MaskedState }) {
+  const { m, error, markSeen } = masked;
+  const ready = m?.status === "ready";
+  useEffect(() => {
+    if (ready) markSeen();
+  }, [ready, markSeen]);
+  if (!m && !error) return null; // loading, or a run from before masked sets
+  return (
+    <section aria-labelledby="masked" className="grid gap-3">
+      <h3 id="masked" className="scroll-mt-4 text-base font-semibold">
+        Masked regression set
+      </h3>
+      {error ? (
+        <div role="alert" className="grid gap-1 text-sm">
+          <p className="flex items-start gap-2">
+            <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+            {UNLOADED_MASKED}
+          </p>
+          <span className="text-muted">
+            <ErrorText error={error} />
+          </span>
+        </div>
+      ) : m!.status === "not_stored" ? (
+        <p className="flex items-start gap-2 text-sm">
+          <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+          <span>No masked sample set will be kept: {m!.reason}. Updates will need fresh samples.</span>
+        </p>
+      ) : (
+        <>
+          <p className="text-sm">Approving also keeps this masked sample set with the version for future update tests. Check that no real names, hosts or secrets remain.</p>
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">SHA-256</span>
+            <code className="font-mono text-[13px] break-all">{m!.sha256}</code>
+            <CopyButton text={m!.sha256} failed="Select the hash and copy it." name="Copy SHA-256 of the masked regression set" />
+          </p>
+          <section
+            role="region"
+            aria-label={`Masked sample lines, ${m!.lines.length} of ${m!.line_count}`}
+            tabIndex={0}
+            className="max-h-96 overflow-auto rounded-xl border border-line focus-visible:ring-2 focus-visible:ring-focus focus-visible:outline-none"
+          >
+            <ol className="py-2 font-mono text-[13px] leading-6">
+              {m!.lines.map((l, i) => (
+                <li key={i} className="grid grid-cols-[3.25rem_1fr]">
+                  <span aria-hidden className="border-r border-line pr-3 text-right text-subtle select-none">
+                    {i + 1}
+                  </span>
+                  <span className="pl-3 whitespace-pre-wrap break-all">{l}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+          {m!.line_count > m!.lines.length && (
+            <p className="text-[13px] text-muted">
+              Showing the first {m!.lines.length} of {m!.line_count} lines.
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 /** Sticky decision bar: Approve (with the SHA-256 and a second confirmation), Reject, Download. */
-export function DecisionBar({ run, onDone }: { run: RunDetail; onDone: () => void }) {
+export function DecisionBar({ run, onDone, masked }: { run: RunDetail; onDone: () => void; masked: MaskedState }) {
   const [confirming, setConfirming] = useState<"approve" | "reject" | null>(null);
   const [error, setError] = useState<string | Error>("");
   const [busy, setBusy] = useState(false);
@@ -272,7 +360,9 @@ export function DecisionBar({ run, onDone }: { run: RunDetail; onDone: () => voi
     setBusy(true);
     setError("");
     try {
-      await postJson(`/runs/${run.job}/${kind}`, kind === "approve" ? { sha256: sha } : {});
+      // The masked set is kept only when the approver was shown it (appsec P17b-M4).
+      const keep = masked.seen && masked.m?.status === "ready" ? { masked_sha256: masked.m.sha256 } : {};
+      await postJson(`/runs/${run.job}/${kind}`, kind === "approve" ? { sha256: sha, ...keep } : {});
       setConfirming(null);
       onDone();
     } catch (err) {
@@ -332,6 +422,7 @@ export function DecisionBar({ run, onDone }: { run: RunDetail; onDone: () => voi
             : "Reject this run? Nothing is promoted."}
         </p>
         {confirming === "approve" && <p className="break-all rounded bg-surface-2 p-2 font-mono text-[12px]">SHA-256 {sha}</p>}
+        {confirming === "approve" && masked.error && <p className="text-sm">{UNLOADED_MASKED}</p>}
         {update && confirming === "approve" && <p className="text-sm">To undo later: <code className="font-mono text-[13px]">{update.rollback}</code></p>}
         {error && (
           <p role="alert" className="text-sm text-bad">

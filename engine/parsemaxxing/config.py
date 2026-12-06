@@ -210,6 +210,12 @@ def backups_dir() -> Path:
     return Path(os.environ.get("PARSEMAXXING_BACKUPS_DIR") or REPO / "backups")
 
 
+def ta_store_dir() -> Path:
+    """The write-once add-on package store (design 7.15): every registered version's packages
+    and masked regression set, keyed by SHA-256. A bootstrap path, not a runtime setting."""
+    return Path(os.environ.get("PARSEMAXXING_TA_STORE") or REPO / ".ta-store")
+
+
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 
@@ -341,8 +347,15 @@ class Settings:
     daily_tokens: int = 2_000_000
     llm_slots: int = 2
     max_attempts: int = 5
+    run_cost_cap_usd: float = 5.0
+    daily_cost_cap_usd: float = 50.0
     dsn: str = ""
+    ta_store: Path | None = None  # None: <runs_dir>/ta-store (tests); runtime() sets it
     secrets: Secrets = field(default_factory=Secrets, repr=False, compare=False)
+
+    @property
+    def store_root(self) -> Path:
+        return self.ta_store or self.runs_dir / "ta-store"
 
     def __repr__(self) -> str:  # never print tokens, keys or the connection string
         return (
@@ -416,11 +429,14 @@ def runtime(local: bool = False) -> Settings:
         test_index=splunk.test_index,
         run_token_ceiling=llm.run_token_ceiling,
         runs_dir=runs_dir(),
+        ta_store=ta_store_dir(),
         job_ingest_mb=ingest.job_ingest_mb,
         daily_ingest_mb=ingest.daily_ingest_mb,
         daily_tokens=runs.daily_token_budget,
         llm_slots=runs.llm_slots,
         max_attempts=runs.max_attempts,
+        run_cost_cap_usd=runs.run_cost_cap_usd,
+        daily_cost_cap_usd=runs.daily_cost_cap_usd,
         dsn=dsn,
         secrets=Secrets(refs, dsn=dsn, kek=kek_path(), legacy=legacy),
     )

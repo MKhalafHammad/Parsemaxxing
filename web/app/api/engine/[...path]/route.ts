@@ -13,11 +13,18 @@ const ENGINE_URL = process.env.ENGINE_URL ?? "http://127.0.0.1:8080";
 const JOB = "[a-z0-9]{4,16}";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const GROUP = "[a-z][a-z0-9_]{0,62}";
+const PROVIDER = "[a-z0-9][a-z0-9_-]{0,62}"; // engine llm/types.py Provider.id
+const ENV = "[a-z0-9][a-z0-9_-]{0,62}"; // engine settings Scope name, environments.id
+const CUSTOMER = "[a-z0-9][a-z0-9-]{1,31}"; // engine CustomerId
+const APP = "TA-(parsemaxxing|parsewright)-[a-z0-9_:-]{1,100}"; // engine api/addons_api.py APP_RE
+const VERSION = "[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}"; // VERSION_RE
+const FILE = "[A-Za-z0-9_.-]{1,100}(/[A-Za-z0-9_.-]{1,100}){0,3}"; // a package member; the engine matches its file list
+const AGENT = "(profiler|index_time|extraction|cim_mapper|router|drift_analyst)";
 const SESSION_COOKIE = "__Host-pmx_session";
 const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^runs$/ },
   { method: "GET", pattern: new RegExp(`^runs/${JOB}$`) },
-  { method: "GET", pattern: new RegExp(`^runs/${JOB}/(events|stream|package)$`) },
+  { method: "GET", pattern: new RegExp(`^runs/${JOB}/(events|stream|package|masked-regression)$`) },
   { method: "GET", pattern: /^admin\/status$/ },
   { method: "GET", pattern: /^tas$/ },
   { method: "POST", pattern: /^uploads$/ },
@@ -40,6 +47,25 @@ const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "POST", pattern: /^settings\/(import\/(plan|apply)|(llm|splunk)\/test)$/ },
   { method: "POST", pattern: /^(setup\/kek-backup-acknowledged|security\/health\/verify|auth\/session\/extend)$/ },
   { method: "POST", pattern: new RegExp(`^auth/users/${UUID}/(mfa/reset|unlock)$`) },
+  // Phase 16 LLM providers, per-agent models and use today.
+  { method: "GET", pattern: /^llm\/(presets|providers|agents|usage)$/ },
+  { method: "POST", pattern: /^llm\/providers$/ },
+  { method: "PUT", pattern: new RegExp(`^llm/providers/${PROVIDER}$`) },
+  { method: "DELETE", pattern: new RegExp(`^llm/providers/${PROVIDER}$`) },
+  { method: "POST", pattern: new RegExp(`^llm/providers/${PROVIDER}/test$`) },
+  { method: "PUT", pattern: new RegExp(`^llm/agents/${AGENT}$`) },
+  // Phase 17 customers, environments, nodes and their write-only credentials.
+  { method: "GET", pattern: /^(environments|customers)$/ },
+  { method: "GET", pattern: new RegExp(`^(environments/${ENV}(/(credentials|indexes|role-script))?|customers/${CUSTOMER})$`) },
+  { method: "POST", pattern: /^(environments|customers)$/ },
+  { method: "POST", pattern: new RegExp(`^environments/${ENV}/(test|discover|discover/confirm|nodes|nodes/${UUID}/test)$`) },
+  { method: "PUT", pattern: new RegExp(`^(environments/${ENV}(/(customers/${CUSTOMER}|nodes/${UUID}(/credentials/(search_token|deploy_token))?))?|customers/${CUSTOMER})$`) },
+  { method: "DELETE", pattern: new RegExp(`^(environments/${ENV}(/(customers/${CUSTOMER}|nodes/${UUID}(/credentials/(search_token|deploy_token))?))?|customers/${CUSTOMER})$`) },
+  // Phase 17b add-on versions: reads (downloads are binary, passed through), deprecate and revert (admin).
+  { method: "GET", pattern: /^addons(\/migration)?$/ },
+  { method: "GET", pattern: new RegExp(`^addons/${APP}(/(versions|compare))?$`) },
+  { method: "GET", pattern: new RegExp(`^addons/${APP}/versions/${VERSION}(/(download|sha256sums|files/${FILE}))?$`) },
+  { method: "POST", pattern: new RegExp(`^addons/${APP}/versions/${VERSION}/(deprecate|undeprecate|revert)$`) },
 ];
 
 // The https proxy proves it set X-Forwarded-For by sending this secret as X-Pmx-Hop. Read once;
@@ -116,7 +142,7 @@ async function forward(req: NextRequest, path: string[]): Promise<Response> {
     return errorResponse(502, "bad_gateway", "the engine is not reachable");
   }
   const out = new Headers();
-  for (const h of ["content-type", "content-disposition", "cache-control", "x-request-id", "retry-after"]) {
+  for (const h of ["content-type", "content-disposition", "cache-control", "x-request-id", "retry-after", "x-parsemaxxing-sha256"]) {
     const v = upstream.headers.get(h);
     if (v) out.set(h, v);
   }
@@ -133,6 +159,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   return forward(req, (await ctx.params).path);
 }
 export async function PUT(req: NextRequest, ctx: Ctx) {
+  return forward(req, (await ctx.params).path);
+}
+export async function DELETE(req: NextRequest, ctx: Ctx) {
   return forward(req, (await ctx.params).path);
 }
 export const dynamic = "force-dynamic";

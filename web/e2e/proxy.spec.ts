@@ -108,6 +108,27 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["POST", "settings/llm/test"], ["POST", "settings/splunk/test"], ["GET", "setup/status"], ["POST", "setup/kek-backup-acknowledged"],
     ["GET", "security/health"], ["POST", "security/health/verify"], ["GET", "about"], ["GET", "needs-you"], ["GET", "search"],
     ["POST", "auth/session/extend"], ["POST", `auth/users/${id}/mfa/reset`], ["POST", `auth/users/${id}/unlock`],
+    // Phase 16 LLM providers and agents.
+    ["GET", "llm/presets"], ["GET", "llm/providers"], ["GET", "llm/agents"], ["GET", "llm/usage"], ["POST", "llm/providers"],
+    ["PUT", "llm/providers/acme-gpt_2"], ["DELETE", "llm/providers/acme-gpt_2"], ["POST", "llm/providers/default/test"],
+    ["PUT", "llm/agents/extraction"], ["PUT", "llm/agents/drift_analyst"], ["PUT", "settings/data_policy"], ["GET", "settings/data_policy"],
+    // Phase 17 customers, environments, nodes and credentials.
+    ["GET", "environments"], ["POST", "environments"], ["GET", "environments/globex-prod"], ["PUT", "environments/globex-prod"],
+    ["DELETE", "environments/globex-prod"], ["GET", "environments/globex-prod/credentials"], ["GET", "environments/msp_1/indexes"],
+    ["GET", "environments/globex-prod/role-script"], ["POST", "environments/globex-prod/test"], ["POST", "environments/globex-prod/discover"],
+    ["POST", "environments/globex-prod/discover/confirm"], ["POST", "environments/globex-prod/nodes"], ["PUT", `environments/globex-prod/nodes/${id}`],
+    ["DELETE", `environments/globex-prod/nodes/${id}`], ["POST", `environments/globex-prod/nodes/${id}/test`],
+    ["PUT", `environments/globex-prod/nodes/${id}/credentials/search_token`], ["DELETE", `environments/globex-prod/nodes/${id}/credentials/deploy_token`],
+    ["PUT", "environments/msp-1/customers/globex"], ["DELETE", "environments/msp-1/customers/globex"],
+    ["GET", "customers"], ["POST", "customers"], ["GET", "customers/globex"], ["GET", "customers/g1"], ["PUT", "customers/globex"], ["DELETE", "customers/globex"],
+    // Phase 17b add-on versions, and the masked regression set on the approval report.
+    ["GET", "runs/abcd1234/masked-regression"],
+    ["GET", "addons"], ["GET", "addons/migration"], ["GET", "addons/TA-parsemaxxing-acme-fw"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions"], ["GET", "addons/TA-parsewright-acme-dns/versions"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/default/props.conf"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/README.txt"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/download?package=tested"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/sha256sums"], ["GET", "addons/TA-parsemaxxing-acme-fw/compare?from=1.2.0&to=1.4.0"],
+    ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.1.0/deprecate"], ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.1.0/undeprecate"],
+    ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/revert"],
   ];
   for (const [method, path] of forwarded) {
     const r = await request.fetch(`/api/engine/${path}`, { method, headers: SAME });
@@ -122,8 +143,27 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["PUT", "settings/import/plan"], ["GET", "settings/import/apply"], ["GET", "setup/kek-backup-acknowledged"],
     ["POST", "security/health"], ["GET", "security/health/verify"], ["POST", "about"], ["POST", "needs-you"],
     ["POST", "search"], ["GET", "auth/session/extend"], ["POST", "auth/users/not-a-uuid/unlock"], ["POST", `auth/users/${id}/mfa`],
+    ["PUT", "llm/providers"], ["DELETE", "llm/providers"], ["GET", "llm/providers/acme"], ["POST", "llm/providers/acme"],
+    ["PUT", "llm/providers/Acme"], ["DELETE", "llm/providers/-acme"], ["GET", "llm/providers/acme/test"], ["POST", "llm/usage"],
+    ["PUT", "llm/agents/gate"], ["GET", "llm/agents/extraction"], ["POST", "llm/agents/extraction"], ["DELETE", "llm/agents/extraction"],
+    ["DELETE", "settings/llm"], ["DELETE", "runs/abcd1234"],
+    ["DELETE", "environments"], ["PUT", "environments"], ["GET", "environments/Globex"], ["GET", "environments/-x"], ["POST", "environments/globex-prod"],
+    ["GET", "environments/globex-prod/test"], ["GET", "environments/globex-prod/discover"], ["PUT", "environments/globex-prod/credentials"],
+    ["GET", `environments/globex-prod/nodes/${id}`], ["PUT", `environments/globex-prod/nodes/${id}/credentials/ssh_key`],
+    ["GET", `environments/globex-prod/nodes/${id}/credentials/search_token`], ["POST", `environments/globex-prod/nodes/${id}/credentials/search_token`],
+    ["PUT", "environments/globex-prod/nodes/not-a-uuid"], ["PUT", "environments/msp-1/customers/g"], ["POST", "environments/msp-1/customers/globex"],
+    ["PUT", "customers"], ["GET", "customers/Globex"], ["GET", "customers/-globex"], ["GET", `customers/${"a".repeat(33)}`], ["POST", "customers/globex"], ["GET", "environments/globex-prod/export"],
+    ["POST", "runs/abcd1234/masked-regression"], ["POST", "addons"], ["DELETE", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0"], ["PUT", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0"],
+    ["GET", "addons/TA-other-acme-fw/versions"], ["GET", "addons/ta-parsemaxxing-acme-fw/versions"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/v1.2.0"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/a/b/c/d/e"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/default%2Fprops.conf"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/..%2f..%2fetc%2fpasswd"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/%2e%2e/app.conf"],
+    ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/revert"], ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/download"],
+    ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/delete"], ["POST", "addons/TA-parsemaxxing-acme-fw/rollback"], ["GET", "addons/TA-parsemaxxing-acme-fw/compare-installed"],
   ];
-  // PUT is a state change: the same CSRF checks as POST.
+  // PUT and DELETE are state changes: the same CSRF checks as POST.
+  expect((await request.delete("/api/engine/llm/providers/acme", { headers: { Origin: SAME.Origin } })).status()).toBe(403);
+  expect((await request.delete("/api/engine/llm/providers/acme", { headers: { ...SAME, Origin: "https://evil.example.com" } })).status()).toBe(403);
   expect((await request.put("/api/engine/auth/ldap", { headers: { Origin: SAME.Origin }, data: {} })).status()).toBe(403);
   expect((await request.put("/api/engine/auth/ldap", { headers: { ...SAME, Origin: "https://evil.example.com" }, data: {} })).status()).toBe(403);
   for (const [method, path] of refused) {

@@ -113,11 +113,14 @@ Each status is an icon, a word and a colour token; never colour alone. Tones: ru
 
 | State | Word | Tone |
 | --- | --- | --- |
-| latest registered | Latest | good |
+| latest registered | Latest | info (neutral; "good" is kept for Runs on lab) |
 | older, not deprecated | (no badge) | neutral |
 | deprecated | Deprecated | warning |
 | hash mismatch in the store | Integrity failed | bad |
 | masked regression set missing | No regression set | warning, with "updates will need fresh samples" |
+| installed on the sandbox | Runs on lab | good (replaces v1 "Current version"; from Phase 18 "Runs on <environment>") |
+| package not in the store (v1 migration) | Package missing | bad |
+| v1 name kept | Legacy name | neutral |
 
 Where it runs: "Runs on globex-prod (search heads, heavy forwarders)"; "Newer version available: 1.4.0" (warning, never automatic).
 
@@ -146,6 +149,19 @@ Where it runs: "Runs on globex-prod (search heads, heavy forwarders)"; "Newer ve
 | `owned by another app: overlay fix possible` | Owned by another add-on: overlay fix possible | warning |
 | `samples unusable: upload the raw file` | Samples unusable: upload the raw file | bad |
 
+### LLM providers (capability probe)
+
+| State | Word | Tone |
+| --- | --- | --- |
+| probe passed | Passed (with the mode and latency) | good |
+| probe failed | Failed | bad |
+| never tested, or test cleared by a change to base URL, kind or model | Not tested | neutral |
+| hosting | Hosted / On-prem (cloud or server icon) | neutral |
+| kill switch | Model calls are on / Model calls are stopped | good / bad |
+| daily meter | Near the cap (80 %) / Cap reached | warning / bad |
+
+Unbuilt items show "Planned (Phase N)" (sidebar, Settings nav, agent rows, Data policies); the phase number stays visible, as built in Phases 15 and 16.
+
 ### Drift
 
 Open · Analysing · Not a real change (dismissed by the Drift Analyst or an admin) · Update running · Deployment proposed · Resolved.
@@ -164,8 +180,8 @@ Verbs, sentence case, naming the object when the screen has more than one. A tra
 | New run sheet | Start run | Cancel | |
 | Profile review | Confirm profile | Reset my changes | |
 | Approval report (build) | Approve version… | Download package | Reject… |
-| Add-on page | Deploy… | Compare versions, Download | |
-| Version page | Deploy this version… | Compare with…, Compare with installed…, Download | Deprecate… |
+| Add-on page | Deploy… (Phase 18); 17b: Compare versions | Compare versions, Download; 17b: Roll lab forward to 1.4.0… | |
+| Version page | Deploy this version… (Phase 18); 17b: Download package | Revert lab to this version…, Roll lab forward to this version…, Install on lab… (17b), Compare with…, Compare with installed… (Phase 18), Download tested package, Download SHA256SUMS | Deprecate…, Remove deprecation… |
 | Compare | (none; viewing) | Swap, Download both | |
 | Deployments list | New deployment | | |
 | Deployment, planned | Request approval | Edit targets, Cancel deployment | |
@@ -188,7 +204,9 @@ Verbs, sentence case, naming the object when the screen has more than one. A tra
 | Users | Add user | Reset MFA… | Disable user… |
 | LDAP | Save | Test connection, Test a user lookup | |
 | Retention | | | Delete real data now… |
-| Kill switch | | | Stop all model calls… |
+| Kill switch | | Resume model calls… (when on) | Stop all model calls… |
+| LLM providers | Add provider | Test, Edit… | Remove… (blocked while an agent uses it) |
+| Agent row | Save | | |
 
 Never: "OK", "Submit", "Yes" alone, "Click here".
 
@@ -238,7 +256,10 @@ A confirmation is required for every production action, every irreversible actio
 | Approve deployment, shared | Deploy TA-parsemaxxing-acme-fw 1.3.0 to msp-shared-1 for Initech? | Index-time part: Initech's heavy forwarders only (hf-initech-1). Search-time part: the shared search heads, used by 2 customers; the shared search head check passed for Globex and Initech. | Yes (shared search heads) | Approve and deploy |
 | Revert | Revert globex-prod to TA-parsemaxxing-acme-fw 1.2.0? | globex-prod runs 1.4.0 now. This installs 1.2.0's stored package through a new deployment (plan, impact, approval, verify). **Newer versions (1.3.0, 1.4.0) are kept** and can be deployed again at any time. Index-time changes affect only data indexed after the revert. | Yes | Create revert deployment |
 | Roll back | Roll back deployment d-0142 on globex-prod? | Heavy forwarders go back to 1.2.0 (what they ran before). Search heads were not changed. Uses the same approval rules. Version 1.3.0 is kept. | Only when high risk | Create rollback deployment |
-| Deprecate version | Deprecate TA-parsemaxxing-acme-fw 1.1.0? | It stays viewable, downloadable and comparable. Deploying it will need a typed confirmation. Reason (required). | No | Deprecate 1.1.0 |
+| Revert lab (Phase 17b, sandbox) | Revert lab to TA-parsemaxxing-acme-fw 1.2.0? | Sandbox · lab, not a production environment. lab runs 1.4.0 now; this installs 1.2.0's stored package now. **Newer versions (1.3.0, 1.4.0) are kept**; you can roll lab forward at any time. Index-time changes affect only data indexed after the revert. No production environment is touched. SHA-256 … | Only for a deprecated version (type the version) | Revert lab to 1.2.0 |
+| Roll lab forward (17b) | Roll lab forward to TA-parsemaxxing-acme-fw 1.4.0? | lab runs 1.2.0 now; this installs 1.4.0's stored package now. All versions are kept. SHA-256 … | Only for a deprecated version | Roll lab forward to 1.4.0 |
+| Deprecate version | Deprecate TA-parsemaxxing-acme-fw 1.1.0? | It stays viewable, downloadable and comparable. Installing it will need its version typed. Nothing is deleted. Reason (required). | No | Deprecate 1.1.0 |
+| Remove deprecation | Remove the deprecation of TA-parsemaxxing-acme-fw 1.1.0? | It becomes a normal version again. The deprecation stays in its history. Reason (required). | No | Remove deprecation |
 | Mark delivered (handoff) | Mark delivery to globex-prod as done? | Confirms that a Splunk admin ran the runbook steps. Verification starts now (read-only). | No | Mark delivered |
 | Cancel deployment | Cancel deployment d-0142? | Nothing more is delivered. Tiers already done stay as they are; you can roll them back. | No | Cancel deployment |
 | Remove environment | Remove globex-prod? | Deletes its nodes, credentials, relay keys and settings. Add-on versions, deployments history and the ledger are kept. | Yes | Remove globex-prod |
@@ -246,6 +267,9 @@ A confirmation is required for every production action, every irreversible actio
 | Revoke token | Revoke token "ci-runner"? | Anything using it stops working at once. | No | Revoke token |
 | Delete real data now | Delete real data for run 3f9a21c0 now? | Deletes samples, the sandbox copies and raw lines in evidence; reports keep masked lines and numbers. Can't be undone. | Run ID | Delete real data |
 | Kill switch | Stop all model calls? | Every running run pauses at its next model call. No data is lost. | No | Stop model calls |
+| Resume model calls | Resume model calls? | Runs continue from their next model call, within their budgets. | No | Resume model calls |
+| Remove provider | Remove provider Acme hosted? | Removes the provider and deletes its stored API key. Past runs keep their record of the model they used. | No | Remove provider |
+| Allow hosted models | Allow hosted models? | Samples from every customer without its own policy can be sent to hosted providers, unmasked until masking lands (Phase 21). | No | Allow hosted models |
 | Disable user | Disable Avery? | Signs them out everywhere. Their approvals and history stay. | No | Disable user |
 
 The customer list in "Approve deployment, shared" comes from the plan's impact results, never typed by hand.

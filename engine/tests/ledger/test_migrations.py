@@ -131,3 +131,77 @@ def test_leftover_old_role_that_cannot_be_dropped_loses_its_login(fresh_db, pg_d
         with psycopg.connect(admin, autocommit=True) as conn:
             conn.execute(f"REVOKE CONNECT ON DATABASE postgres FROM {OLD}")
             conn.execute(f"DROP ROLE IF EXISTS {OLD}")
+
+
+def test_012_add_on_versions_on_a_fresh_database(fresh_db):
+    """Migration 012: the new version columns and their checks, the insert-only ta_artifacts
+    table (triggers refuse UPDATE, DELETE and TRUNCATE even for the owner) and the app role's
+    SELECT/INSERT-only grant; rerunning the file changes nothing."""
+    with db.connect(fresh_db) as conn:
+        assert "012_addon_versions.sql" in db.migrate(conn)
+        cols = {
+            r["column_name"]
+            for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_name = 'ta_versions'"
+            )
+        }
+        assert {"parent_version", "test_sha256", "changelog", "approved_by"} <= cols
+        conn.execute(
+            "INSERT INTO jobs (id, status, source_key, content_sha256, sample_path)"
+            " VALUES (%s, 'done', 'k', %s, 'x')",
+            (JOB, "a" * 64),
+        )
+        _insert_ta(conn, "TA-parsemaxxing-acme-fw")
+        conn.execute(
+            "INSERT INTO ta_versions (app, version, job_id, sha256)"
+            " VALUES ('TA-parsemaxxing-acme-fw', '1.0.0', %s, %s)",
+            (JOB, "b" * 64),
+        )
+        for bad in (
+            "parent_version = 'x'",
+            "test_sha256 = 'ABC'",
+            "approved_by = repeat('a', 201)",
+        ):
+            with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+                col, _, value = bad.partition(" = ")
+                conn.execute(
+                    f"INSERT INTO ta_versions (app, version, job_id, sha256, {col})"  # noqa: S608
+                    f" VALUES ('TA-parsemaxxing-acme-fw', '1.0.1', %s, %s, {value})",
+                    (JOB, "b" * 64),
+                )
+        insert = (
+            "INSERT INTO ta_artifacts (app, version, kind, sha256, size)"
+            " VALUES ('TA-parsemaxxing-acme-fw', %s, %s, %s, %s)"
+        )
+        conn.execute(insert, ("1.0.0", "promoted", "c" * 64, 10))
+        for args, error in (
+            (("1.0.0", "promoted", "d" * 64, 10), psycopg.errors.UniqueViolation),
+            (("1.0.0", "other", "d" * 64, 10), psycopg.errors.CheckViolation),
+            (("1.0.0", "tested", "D" * 64, 10), psycopg.errors.CheckViolation),
+            (("1.0.0", "tested", "d" * 64, -1), psycopg.errors.CheckViolation),
+            (("9.9.9", "tested", "d" * 64, 1), psycopg.errors.ForeignKeyViolation),
+        ):
+            with pytest.raises(error), conn.transaction():
+                conn.execute(insert, args)
+        for sql in (
+            "UPDATE ta_artifacts SET size = 1",
+            "DELETE FROM ta_artifacts",
+            "TRUNCATE ta_artifacts",
+            "DELETE FROM ta_versions",
+        ):
+            with pytest.raises(psycopg.errors.RaiseException), conn.transaction():
+                conn.execute(sql)
+        conn.execute(f"SET ROLE {NEW}")
+        try:
+            conn.execute(insert, ("1.0.0", "tested", "e" * 64, 5))
+            assert len(conn.execute("SELECT * FROM ta_artifacts").fetchall()) == 2
+            for sql in ("UPDATE ta_artifacts SET size = 1", "DELETE FROM ta_artifacts"):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+                    conn.execute(sql)
+        finally:
+            conn.execute("RESET ROLE")
+        sql = (db.MIGRATIONS / "012_addon_versions.sql").read_text(encoding="utf-8")
+        conn.execute(sql)  # idempotent by hand too
+        assert len(conn.execute("SELECT * FROM ta_artifacts").fetchall()) == 2
+        assert db.migrate(conn) == []

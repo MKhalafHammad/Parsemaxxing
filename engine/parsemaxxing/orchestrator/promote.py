@@ -48,6 +48,7 @@ from parsemaxxing.tools.splunk_client import SplunkClient
 AWAITING, APPROVED, PROMOTING, DONE = "awaiting_approval", "approved", "promoting", "done"
 FAILED, SMOKE_FAILED = "promotion_failed", "smoke_failed"
 SMOKE_LINES = 20
+REGRESSION_FILE = "regression.tgz"  # the masked regression set, in the job's runs folder
 
 
 class TransitionRefused(RuntimeError):
@@ -78,8 +79,12 @@ class PgRecords:
     checked, inside a SELECT ... FOR UPDATE transaction: the database enforces the transitions.
     """
 
-    def __init__(self, conn, runs_dir: Path, worker: str | None = None):
+    def __init__(
+        self, conn, runs_dir: Path, worker: str | None = None, store_root: Path | None = None
+    ):
         self.conn, self.runs_dir, self.worker = conn, runs_dir, worker
+        # the add-on package store (design 7.15); Settings.store_root's default when not given
+        self.store_root = store_root or runs_dir / "ta-store"
 
     def dir(self, job: str) -> Path:
         d = runs_root(self.runs_dir) / require_job(job)
@@ -196,10 +201,12 @@ def record_passed_run(
     sample: Path,
     report: dict | None = None,
     update: dict | None = None,
+    masked: tuple[dict, bytes | None] | None = None,
 ) -> dict:
     """Keep the exact passing test package and record the run as awaiting approval.
 
-    update: {"update_of", "owner_job", "version_from", "version_to"} for a parser update."""
+    update: {"update_of", "owner_job", "version_from", "version_to"} for a parser update.
+    masked: the masked regression set's outcome and, when it is ready, its .tgz bytes."""
     d = _dir(runs_dir, job)
     d.mkdir(mode=0o700, exist_ok=isinstance(runs_dir, PgRecords))
     data = test_pkg.path.read_bytes()
@@ -208,6 +215,9 @@ def record_passed_run(
     _write_nofollow(d / "test.tgz", data)
     lines = [ln for ln in sample.read_text(encoding="utf-8").splitlines() if ln][:SMOKE_LINES]
     _write_nofollow(d / "smoke.log", ("\n".join(lines) + "\n").encode("utf-8"))
+    info, regression = masked or ({"status": "not_stored", "reason": "not run"}, None)
+    if regression is not None:
+        _write_nofollow(d / REGRESSION_FILE, regression)
     record = {
         "job": job,
         "status": AWAITING,
@@ -221,6 +231,7 @@ def record_passed_run(
         "report": report or {},
         "owner_job": job,
         "version_to": "1.0.0",
+        "masked_regression": info,
     }
     if update is not None:
         if update["update_of"] != record["app"]:
@@ -232,9 +243,14 @@ def record_passed_run(
     return record
 
 
-def approve(runs_dir: Path, job: str, sha256: str) -> str:
-    """awaiting_approval -> approved for exactly this hash. A replay of the same approval is a
-    no-op; anything else is refused."""
+def approve(
+    runs_dir: Path, job: str, sha256: str, by: str | None = None, masked_sha256: str | None = None
+) -> str:
+    """awaiting_approval -> approved for exactly this hash, recording who approved (`by`, the
+    approving principal; it becomes the version's approved_by). The masked regression set is
+    kept only if `masked_sha256` names it: the hash of the set the human was shown (appsec
+    P17b-M4); otherwise the approval stands and the event says why no set is kept. A replay of
+    the same approval is a no-op; anything else is refused."""
     with _locked(runs_dir, job):
         record = load(runs_dir, job)
         if record["status"] != AWAITING:
@@ -244,7 +260,19 @@ def approve(runs_dir: Path, job: str, sha256: str) -> str:
         if sha256 != record["sha256_test"]:
             raise TransitionRefused("that hash is not the validated package's hash")
         record["status"], record["approved_sha256"] = APPROVED, sha256
-        _event(record, "approved", sha256=sha256)
+        if by is not None:
+            record["approved_by"] = by
+        masked = record.get("masked_regression") or {}
+        if masked.get("status") != "ready":
+            regression = "none to keep"
+        elif masked_sha256 is None:
+            regression = "not kept: the approval did not name the masked set"
+        elif masked_sha256 != masked.get("sha256"):
+            regression = "not kept: the approval named another masked set"
+        else:
+            record["approved_masked_sha256"] = masked_sha256
+            regression = "kept"
+        _event(record, "approved", sha256=sha256, by=by, masked_regression=regression)
         _save(runs_dir, job, record)
     return f"approved {sha256}"
 
@@ -353,9 +381,13 @@ def _promote(runs_dir, job, splunk, packages_dir, test_index, caps, out, start) 
             splunk.update_app(real, expected_version=record["version_from"])
         else:
             splunk.install(real, promotion=True)  # update=False: Splunk refuses an existing app
-        _write_nofollow(_dir(runs_dir, job) / "promoted.tgz", real.path.read_bytes())
+        promoted = real.path.read_bytes()
+        if hashlib.sha256(promoted).hexdigest() != real.sha256:
+            raise RuntimeError("the promoted package changed after it was built")
+        # v1 compatibility only: the registry reads the package store, never this file
+        _write_nofollow(_dir(runs_dir, job) / "promoted.tgz", promoted)
         real.path.unlink(missing_ok=True)
-        _register(runs_dir, record, version, real.sha256)
+        _register(runs_dir, record, version, real.sha256, {"promoted": promoted, "tested": data})
     except Exception as e:
         _finish(runs_dir, job, FAILED, "promotion_failed", reason=type(e).__name__)
         raise
@@ -453,29 +485,83 @@ def _registered(runs, app: str) -> bool:
     return Store(runs.conn).ta(app) is not None
 
 
-def _register(runs, record: dict, version: str, sha256: str) -> None:
+def _register(runs, record: dict, version: str, sha256: str, packages: dict[str, bytes]) -> None:
+    """Put the promoted and the approved test package (and the masked regression set, when the
+    run kept one) in the write-once store, then register the version with its metadata and
+    store keys in one transaction. Bytes go in first: a crash leaves unreferenced bytes,
+    never a version without its package."""
     if not isinstance(runs, PgRecords):
         return  # file mode (run --local) has no registry
     from parsemaxxing.ledger.store import Store
+    from parsemaxxing.ta_store import IntegrityError, PackageStore
 
     store = Store(runs.conn)
-    if record.get("kind") == "update":
-        store.add_version(record["app"], record["version_from"], version, record["job"], sha256)
-    else:
-        store.register_ta(record, version, sha256)
+    # Only the masked set a human saw at approval (its hash) is kept (appsec P17b-H1).
+    approved = record.get("approved_masked_sha256")
+    regression = record.get("masked_regression") or {}
+    if approved and regression.get("status") == "ready" and regression.get("sha256") == approved:
+        kept = (_dir(runs, record["job"]) / REGRESSION_FILE).read_bytes()
+        if hashlib.sha256(kept).hexdigest() == approved:
+            packages = {**packages, "regression": kept}
+    expected = {"promoted": sha256, "tested": record["approved_sha256"]}
+    pkgs, keys = PackageStore(runs.store_root), {}
+    for kind, data in packages.items():
+        try:
+            keys[kind] = pkgs.put(data)
+        except (IntegrityError, OSError):  # a tampered stored copy, or a link in its place
+            detail = {"version": version, "kind": kind, "sha256": hashlib.sha256(data).hexdigest()}
+            store.event(record["job"], "integrity_failed", detail)
+            if store.ta(record["app"]) is not None:
+                store.ta_event(record["app"], "integrity_failed", detail)
+            integrity_alert(runs.conn, None, "", app=record["app"], **detail)
+            raise
+        if kind in expected and keys[kind] != expected[kind]:
+            raise RuntimeError(f"the stored {kind} package does not have the expected hash")
+    update = record.get("kind") == "update"
+    meta = {
+        "parent_version": record["version_from"] if update else None,
+        "test_sha256": record["approved_sha256"],
+        "changelog": changelog(record),
+        "approved_by": record.get("approved_by"),
+    }
+    with runs.conn.transaction():
+        if update:
+            store.add_version(
+                record["app"], record["version_from"], version, record["job"], sha256, **meta
+            )
+        else:
+            store.register_ta(record, version, sha256, **meta)
+        for kind, data in packages.items():
+            store.add_artifact(record["app"], version, kind, keys[kind], len(data))
+
+
+CHANGELOG_ROWS = 200
+
+
+def changelog(record: dict) -> dict:
+    """What changed, by code: the update review's changed settings, or "first version"."""
+    if record.get("kind") != "update":
+        return {"summary": "first version"}
+    review = (record.get("report") or {}).get("update") or {}
+    rows = [r for r in review.get("changes", []) if r.get("change") != "unchanged"]
+    return {
+        "summary": f"update {record['version_from']} -> {record.get('version_to')}",
+        "patched": review.get("patched", []),
+        "changed_keys": record.get("changed_keys", []),
+        "changes": rows[:CHANGELOG_ROWS],
+        "truncated": len(rows) > CHANGELOG_ROWS,
+    }
 
 
 def package_files(data: bytes, app: str) -> dict[str, str]:
-    """A kept package's files. Refused unless every member is a plain file of this app on the
-    package allowlist: no path outside the TA, no link, no unexpected file."""
-    files = {}
-    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        for member in tar.getmembers():
-            top, _, rel = member.name.partition("/")
-            if not member.isfile() or top != app or not package.ALLOWED_FILES.fullmatch(rel):
-                raise TransitionRefused(f"unexpected member {member.name!r} in {app}'s package")
-            files[rel] = tar.extractfile(member).read().decode("utf-8")
-    return files
+    """A kept package's files (ta_store.package_view rules); refused as TransitionRefused."""
+    from parsemaxxing.ta_store.package_view import PackageRefused
+    from parsemaxxing.ta_store.package_view import package_files as view
+
+    try:
+        return view(data, app)
+    except PackageRefused as e:
+        raise TransitionRefused(str(e)) from None
 
 
 def rollback(
@@ -486,21 +572,80 @@ def rollback(
     splunk: SplunkClient,
     packages_dir: Path,
     out: Callable[..., None] = print,
+    store_root: Path | None = None,
+    confirm: str | None = None,
+    by: str | None = None,
+    who=None,
+    ip: str = "",
 ) -> str:
-    """Reinstall exactly an earlier registered version of a promoted TA, in place.
+    """Revert the sandbox to exactly an earlier registered version of a promoted TA, in place.
 
-    The version's kept package must match its registry hash; it is parsed under the package
-    allowlist and rebuilt by the same writer, and the rebuild must give the same hash, so what
-    is installed is byte for byte the version that was approved. Nothing is deleted: the
-    install replaces default/ and keeps local/.
+    The version's package is read from the write-once store (hash-verified on read) and must
+    match its registry hash; it is parsed under the package allowlist and rebuilt by the same
+    writer, and the rebuild must give the same hash, so what is installed is byte for byte the
+    version that was approved. Nothing is deleted: newer versions stay registered and stored,
+    and the install replaces default/ and keeps local/. A deprecated version needs
+    `confirm == version`.
     """
     with store.ta_lock(
         require_real_app(app, registered=True)
     ):  # registry checked inside  # never alongside a promotion of this TA (M2)
-        return _rollback(store, runs_dir, app, version, splunk, packages_dir, events.sink(out))
+        return _rollback(
+            store,
+            app,
+            version,
+            splunk,
+            packages_dir,
+            events.sink(out),
+            store_root or runs_dir / "ta-store",
+            confirm,
+            by,
+            (who, ip),
+        )
 
 
-def _rollback(store, runs_dir, app, version, splunk, packages_dir, out) -> str:
+def stored_package(
+    store, store_root: Path, app: str, version: str, kind: str, who=None, ip: str = ""
+) -> bytes:
+    """A version's package from the store. Every read verifies the hash; a failure is an
+    `integrity_failed` registry event, a `ta_integrity_failed` audit alert (actor `who`, else
+    "system") and IntegrityFailed. No artifact or no file: MissingArtifact."""
+    from parsemaxxing.ta_store import IntegrityError, MissingPackage, PackageStore
+
+    art = store.artifact(app, version, kind)
+    if art is None:
+        raise MissingArtifact("package missing")
+    try:
+        return PackageStore(store_root).get(art["sha256"])
+    except (IntegrityError, OSError):  # OSError: a link in place of the stored file (ELOOP)
+        store.ta_event(
+            app, "integrity_failed", {"version": version, "kind": kind, "sha256": art["sha256"]}
+        )
+        integrity_alert(store.conn, who, ip, app=app, version=version, kind=kind)
+        raise IntegrityFailed("integrity failed") from None
+    except MissingPackage:
+        raise MissingArtifact("package missing") from None
+
+
+def integrity_alert(conn, who=None, ip: str = "", **detail) -> None:
+    """The audit alert for a store read or write whose bytes fail their hash."""
+    from parsemaxxing.auth import events as audit
+
+    actor, user_id = (who.username, who.user_id) if who is not None else ("system", None)
+    audit.record(conn, "ta_integrity_failed", "failure", actor, user_id, ip, **detail)
+
+
+class MissingArtifact(TransitionRefused):
+    pass
+
+
+class IntegrityFailed(TransitionRefused):
+    pass
+
+
+def _rollback(
+    store, app, version, splunk, packages_dir, out, store_root, confirm, by, caller=(None, "")
+) -> str:
     ta = store.ta(app)
     if ta is None:
         raise TransitionRefused(f"{app} is not in the TA registry")
@@ -509,9 +654,11 @@ def _rollback(store, runs_dir, app, version, splunk, packages_dir, out) -> str:
         raise TransitionRefused(f"{app} has no registered version {version}")
     if version == ta["current_version"]:
         return f"{app} is already at {version}: nothing to do"
-    data = (runs_root(runs_dir) / require_job(target["job_id"]) / "promoted.tgz").read_bytes()
+    if store.deprecation(app, version) is not None and confirm != version:
+        raise TransitionRefused("type the version to confirm")
+    data = stored_package(store, store_root, app, version, "promoted", *caller)
     if hashlib.sha256(data).hexdigest() != target["sha256"]:
-        raise TransitionRefused(f"{app} {version}: the kept package does not match its hash")
+        raise TransitionRefused(f"{app} {version}: the stored package does not match its hash")
     confs = confs_from_files(package_files(data, app))
     conf_gate.check(confs, ta["owner_job"], ta["sourcetype"], app)
     pkg = package.build_promoted(packages_dir, app, version, confs, registered=True)
@@ -521,9 +668,12 @@ def _rollback(store, runs_dir, app, version, splunk, packages_dir, out) -> str:
         splunk.update_app(pkg, expected_version=ta["current_version"])
     finally:
         pkg.path.unlink(missing_ok=True)
-    store.set_current_version(app, ta["current_version"], version, "rolled_back")
+    # shortcut: the sandbox lab only, until the deployment pipeline (Phase 18) reverts others
+    store.set_current_version(
+        app, ta["current_version"], version, "reverted", {"environment": "lab", "by": by}
+    )
     out(
-        f"rolled back {app} {ta['current_version']} -> {version} (sha256 {pkg.sha256})",
+        f"reverted {app} {ta['current_version']} -> {version} on lab (sha256 {pkg.sha256})",
         events.meta(
             "deploy",
             "orchestrator",

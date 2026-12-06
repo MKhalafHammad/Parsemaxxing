@@ -74,7 +74,7 @@ def profile(
     user = f"{len(samples)} sample events follow.{form}\n\n" + as_data(
         "samples", "\n".join(samples)
     )
-    result = llm.structured(SYSTEM, user, LogProfile)
+    result = llm.structured(SYSTEM, user, LogProfile, agent="profiler")
     v, p = clean_name(vendor or result.vendor), clean_name(product or result.product)
     sourcetype = clean_name(result.sourcetype)
     if (vendor or product) and not sourcetype.startswith(f"{v}:{p}"):

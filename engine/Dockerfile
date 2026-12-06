@@ -28,7 +28,9 @@ RUN pip install --no-deps --no-build-isolation . \
     # The packages folder must be owned by the engine user and not group/world-writable
     # (T5.9); Splunk reads it read-only through the shared volume.
     && install -d -o parsemaxxing -g parsemaxxing -m 0755 /opt/parsemaxxing/packages \
-    && install -d -o parsemaxxing -g parsemaxxing -m 0700 /app/.runs
+    && install -d -o parsemaxxing -g parsemaxxing -m 0700 /app/.runs \
+    # The add-on package store (named volume ta-store): a new volume copies this owner and mode.
+    && install -d -o parsemaxxing -g parsemaxxing -m 0700 /var/lib/parsemaxxing/ta-store
 
 # The commit shown in the UI's About and Security health (scripts/up.sh and CI pass it). Last,
 # so a new commit rebuilds only these layers.
@@ -37,7 +39,8 @@ LABEL org.opencontainers.image.revision=$PARSEMAXXING_GIT_COMMIT
 ENV PARSEMAXXING_GIT_COMMIT=$PARSEMAXXING_GIT_COMMIT
 
 USER parsemaxxing
-ENV PARSEMAXXING_PACKAGES_DIR=/opt/parsemaxxing/packages PARSEMAXXING_RUNS_DIR=/app/.runs
+ENV PARSEMAXXING_PACKAGES_DIR=/opt/parsemaxxing/packages PARSEMAXXING_RUNS_DIR=/app/.runs \
+    PARSEMAXXING_TA_STORE=/var/lib/parsemaxxing/ta-store
 EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=5s --retries=5 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"

@@ -8,7 +8,14 @@ and audit; the engine's worker pool does the work and the CLI waits for it:
   parsemaxxing approve <job> --sha256 <hash> approve exactly the validated package
   parsemaxxing reject <job>                  reject a run awaiting approval
   parsemaxxing promote <job>                 wait for the approved TA's promotion
-  parsemaxxing rollback <app> <version>      reinstall an exact earlier version of a TA
+  parsemaxxing rollback <environment> <app> <version> [--confirm <version>]
+                                             revert an environment (today the sandbox lab) to
+                                             a stored version; `rollback <app> <version>` = lab
+  parsemaxxing versions <app>                an add-on's versions, newest first
+  parsemaxxing show <app> <version> [path]   one version (its files), or one file's text
+  parsemaxxing diff <app> <v1> <v2> [--file path]  compare any two versions
+  parsemaxxing download <app> <version> [--tested] [--out DIR]  the .tgz and SHA256SUMS,
+                                             hash checked locally
   parsemaxxing kill on|off|status            the kill switch: stop claims and model calls
 
 Read-only, straight from the database (app role): status <job>, tas.
@@ -16,7 +23,9 @@ The engine itself: worker [--id w1], serve [--workers 4].
 
 Host-only, straight to the database by design: they must work when the API is down, before the
 first admin exists, or need the owner account or the KEK, which the API never holds:
-  parsemaxxing migrate                       apply migrations (database owner)
+  parsemaxxing migrate                       apply migrations (database owner), then move v1
+                                             packages into the add-on store (prints the report)
+  parsemaxxing addons migrate-store          the v1 package store migration on its own
   parsemaxxing secrets rotate-kek --new-kek-file <path>  rewrap every vault data key
   parsemaxxing settings import-env [--env-file .env] [--dry-run]  move v1 .env values into
                                              settings and secrets into the vault (once)
@@ -61,7 +70,19 @@ from parsemaxxing.orchestrator.run import run
 from parsemaxxing.ta_builder.naming import require_job
 from parsemaxxing.tools.splunk_client import SplunkClient
 
-API_COMMANDS = ("run", "update", "approve", "reject", "promote", "rollback", "kill")
+API_COMMANDS = (
+    "run",
+    "update",
+    "approve",
+    "reject",
+    "promote",
+    "rollback",
+    "kill",
+    "versions",
+    "show",
+    "diff",
+    "download",
+)
 BUSY = ("queued", "running", "approved", "promoting")  # the engine's workers are on it
 POLL_S = 2.0
 
@@ -107,6 +128,9 @@ def main(argv: list[str] | None = None, api_send=None) -> int:
     )
     a.add_argument("job")
     a.add_argument("--sha256", required=True)
+    a.add_argument(
+        "--masked-sha256", help="the masked regression set you reviewed (kept only if named)"
+    )
     j = sub.add_parser(
         "reject", parents=[via], allow_abbrev=False, help="reject a run awaiting approval"
     )
@@ -140,8 +164,27 @@ def main(argv: list[str] | None = None, api_send=None) -> int:
         allow_abbrev=False,
         help="reinstall an exact earlier version of a promoted TA",
     )
-    b.add_argument("app")
-    b.add_argument("version")
+    b.add_argument("target", nargs="+", metavar="[environment] app version")
+    b.add_argument("--confirm", help="the version again, to revert to a deprecated version")
+    vs = sub.add_parser("versions", parents=[via], allow_abbrev=False, help="add-on versions")
+    vs.add_argument("app")
+    sh = sub.add_parser("show", parents=[via], allow_abbrev=False, help="one add-on version")
+    sh.add_argument("app")
+    sh.add_argument("version")
+    sh.add_argument("path", nargs="?")
+    df = sub.add_parser("diff", parents=[via], allow_abbrev=False, help="compare two versions")
+    df.add_argument("app")
+    df.add_argument("v1")
+    df.add_argument("v2")
+    df.add_argument("--file")
+    dl = sub.add_parser("download", parents=[via], allow_abbrev=False, help="download a version")
+    dl.add_argument("app")
+    dl.add_argument("version")
+    dl.add_argument("--tested", action="store_true", help="the approved test package")
+    dl.add_argument("--out", type=Path, default=Path("."))
+    ao = sub.add_parser("addons", help="the add-on package store (host)")
+    ao_sub = ao.add_subparsers(dest="addons_command", required=True)
+    ao_sub.add_parser("migrate-store", help="move v1 packages into the store (owner)")
     sec = sub.add_parser("secrets", help="the secrets vault")
     sec_sub = sec.add_subparsers(dest="secrets_command", required=True)
     rk = sec_sub.add_parser("rotate-kek", help="rewrap every data key with a new KEK")
@@ -178,6 +221,8 @@ def main(argv: list[str] | None = None, api_send=None) -> int:
     if args.command == "migrate":  # needs only the database owner, not the LLM or Splunk
         migrate()
         return 0
+    if args.command == "addons":
+        return migrate_store()
     if args.command == "secrets":  # needs only the database and the KEK files
         return rotate_kek(args.new_kek_file)
     if args.command == "settings":
@@ -276,6 +321,21 @@ def migrate(optional: bool = False) -> None:
                 applied or "up to date",
                 "| WARNING: POSTGRES_APP_PASSWORD not set; the engine uses the owner account",
             )
+    migrate_store()
+
+
+def migrate_store() -> int:
+    """Move v1 packages into the add-on store and print the report (owner, host)."""
+    from parsemaxxing.orchestrator import store_migration
+
+    try:
+        with db.connect(database_url(admin=True)) as conn:
+            out = store_migration.migrate_store(conn, config.runs_dir(), config.ta_store_dir())
+    except (OSError, ValueError, RuntimeError, psycopg.Error) as e:
+        print(f"add-on store migration: refused ({type(e).__name__})", file=sys.stderr)
+        return 4
+    store_migration.print_report(out)
+    return 0 if not (out["counts"]["missing"] or out["counts"]["mismatch"]) else 5
 
 
 def rotate_kek(new_file: Path) -> int:
@@ -496,7 +556,15 @@ def api_run(api, args) -> int:
 def api_approve(api, args) -> int:
     job = require_job(args.job)
     print(
-        _printable(str(api.call("POST", f"/runs/{job}/approve", {"sha256": args.sha256})["result"]))
+        _printable(
+            str(
+                api.call(
+                    "POST",
+                    f"/runs/{job}/approve",
+                    {"sha256": args.sha256, "masked_sha256": getattr(args, "masked_sha256", None)},
+                )["result"]
+            )
+        )
     )
     return 0
 
@@ -519,8 +587,103 @@ def api_promote(api, args) -> int:
 
 
 def api_rollback(api, args) -> int:
-    path = f"/tas/{quote(args.app, safe='')}/rollback"
-    print(_printable(str(api.call("POST", path, {"version": args.version}, timeout=600)["result"])))
+    """`rollback <environment> <app> <version>`, or the v1 form `rollback <app> <version>`."""
+    if len(args.target) == 2:
+        environment, (app, version) = "lab", args.target
+    elif len(args.target) == 3:
+        environment, app, version = args.target
+    else:
+        raise ValueError("usage: rollback [environment] <app> <version>")
+    path = f"{_addon(app)}/versions/{quote(version, safe='')}/revert"
+    body = {"environment": environment, "confirm": args.confirm}
+    out = api.call("POST", path, body, timeout=600)
+    print(_printable(f"{out['result']} (was {out['previous_version']})"))
+    return 0
+
+
+def _addon(app: str) -> str:
+    return f"/addons/{quote(app, safe='')}"
+
+
+def api_versions(api, args) -> int:
+    for v in api.call("GET", f"{_addon(args.app)}/versions")["versions"]:
+        flags = [
+            f
+            for f, on in (
+                ("current", v["current"]),
+                ("deprecated", v["deprecated"]),
+                (f"integrity {v['integrity']}", v["integrity"] in ("failed", "missing")),
+                (f"regression {v['regression']}", True),
+            )
+            if on
+        ]
+        line = (
+            f"{v['version']}  parent {v['parent_version'] or '-'}  {v['created_at'][:19]}  "
+            f"by {v['approved_by'] or 'v1'}  {v['sha256']}  {', '.join(flags)}"
+        )
+        print(_printable(line))
+    return 0
+
+
+def api_show(api, args) -> int:
+    base = f"{_addon(args.app)}/versions/{quote(args.version, safe='')}"
+    if args.path:
+        out = api.call("GET", f"{base}/files/{quote(args.path, safe='/')}")
+        if out["text"] is None:
+            print(_printable(f"{out['path']}: binary, {out['size']} bytes, sha256 {out['sha256']}"))
+        else:  # control characters are dropped, line by line (terminal safety)
+            for line in out["text"].splitlines():
+                print("".join(c for c in line if c.isprintable() or c == "\t"))
+        return 0
+    v = api.call("GET", base)
+    print(
+        _printable(f"{args.app} {v['version']}  sha256 {v['sha256']}  integrity {v['integrity']}")
+    )
+    print(
+        _printable(f"  parent {v['parent_version'] or '-'}  approved by {v['approved_by'] or 'v1'}")
+    )
+    for f in v["files"]:
+        print(_printable(f"  {f['sha256'][:12]}  {f['size']:>8}  {f['path']}"))
+    return 0
+
+
+def api_diff(api, args) -> int:
+    query = f"from={quote(args.v1)}&to={quote(args.v2)}"
+    if args.file:
+        query += f"&file={quote(args.file, safe='')}"
+    out = api.call("GET", f"{_addon(args.app)}/compare?{query}")
+    marks = {"same": " ", "add": ">", "remove": "<", "change": "|"}
+    for f in out["files"]:
+        if f["status"] == "same":
+            continue
+        print(_printable(f"{f['status']}: {f['path']}"))
+        for r in out["text"].get(f["path"], []):
+            if r["op"] != "same":
+                print(_printable(f"  {marks[r['op']]} {r['from'] or ''}  ->  {r['to'] or ''}"))
+    return 0
+
+
+def api_download(api, args) -> int:
+    """The package and SHA256SUMS, checked locally against the hash the registry lists."""
+    import hashlib
+
+    kind = "tested" if args.tested else "promoted"
+    base = f"{_addon(args.app)}/versions/{quote(args.version, safe='')}"
+    listed = {p["kind"]: p["sha256"] for p in api.call("GET", base)["packages"]}
+    if kind not in listed:
+        raise ValueError(f"no stored {kind} package for this version")
+    data = api.raw(f"{base}/download?package={kind}", timeout=600)
+    if hashlib.sha256(data).hexdigest() != listed[kind]:
+        raise ValueError("the downloaded package does not match its registry hash; not saved")
+    require_ta = intake.safe_name(f"{args.app}-{args.version}.tgz")  # names from the CLI's args
+    name = require_ta.removesuffix(".tgz") + ("-tested.tgz" if args.tested else ".tgz")
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / name).write_bytes(data)
+    sums = args.out / "SHA256SUMS"  # one line per file: a second download adds its own
+    kept = sums.read_text(encoding="ascii").splitlines() if sums.is_file() else []
+    lines = [ln for ln in kept if not ln.endswith(f"  {name}")] + [f"{listed[kind]}  {name}"]
+    sums.write_text("\n".join(lines) + "\n", encoding="ascii")
+    print(f"{args.out / name}  sha256 {listed[kind]} (verified)")
     return 0
 
 
@@ -541,6 +704,10 @@ API_HANDLERS = {
     "promote": api_promote,
     "rollback": api_rollback,
     "kill": api_kill,
+    "versions": api_versions,
+    "show": api_show,
+    "diff": api_diff,
+    "download": api_download,
 }
 
 

@@ -112,7 +112,9 @@ jobs:
           .venv/bin/pip install -e 'engine[dev]'
       - run: make ldap-test
 
-  # Encrypted backup and restore round trip against a real PostgreSQL (scripts/restore_test.sh).
+  # Encrypted backup and restore round trip against a real PostgreSQL and the add-on store: a
+  # package put before the backup must come back with its hash; tampered backups or packages fail
+  # the restore (scripts/restore_test.sh).
   restore-test:
     runs-on: ubuntu-latest
     steps:
