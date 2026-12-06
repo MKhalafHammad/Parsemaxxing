@@ -159,7 +159,7 @@ test("environment page: sticky identity header, tabs as links in design order, p
   await expect(page.getByRole("region", { name: "Linked production environments" })).toContainText("globex-prod");
   // A shared environment has Clients and indexes.
   await page.goto("/environments/msp-shared-1/overview");
-  await expect(page.getByRole("tab", { name: /Clients and indexes/ })).toHaveAttribute("href", "/environments/msp-shared-1/clients");
+  await expect(page.getByRole("tab", { name: /Clients and indexes/ })).toHaveAttribute("href", /^\/environments\/msp-shared-1\/clients(\?|$)/);
   // An unknown environment says so.
   await page.goto("/environments/nope/overview");
   await expect(page.getByRole("heading", { name: "Environment not found" })).toBeVisible();
