@@ -2,7 +2,8 @@
 (passed with `python -I -c`; the store is PARSEMAXXING_TA_STORE).
 
   verify   every stored package against its hash, and every key read from stdin (the
-           database's ta_artifacts) must be present; exit 1 on any mismatch or missing key.
+           database's ta_artifacts and cim_packages) must be present; exit 1 on any mismatch or
+           missing key.
   restore  read a store backup (tar) from stdin and add each package through PackageStore.put,
            which checks the hash against the name and never overwrites. Any member that is not
            a regular file named <sha256>.tgz within the size cap refuses the restore (P17b-L1):

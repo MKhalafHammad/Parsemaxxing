@@ -197,7 +197,11 @@ def test_images_ship_the_third_party_notices() -> None:
 def test_engine_sees_only_the_backup_index_read_only() -> None:
     """backups/ (0700, encrypted dumps) never reaches a container; the engine gets the empty
     name markers in backups/index, read-only, and no other service gets either."""
-    (mount,) = [v for v in SERVICES["engine"]["volumes"] if isinstance(v, dict)]
+    (mount,) = [
+        v
+        for v in SERVICES["engine"]["volumes"]
+        if isinstance(v, dict) and v["type"] == "bind"
+    ]
     assert mount["source"] == "${PMX_BACKUP_DIR:-./backups}/index"
     assert mount["target"] == "/app/backups"
     assert mount["read_only"] is True and mount["bind"]["create_host_path"] is False
@@ -209,6 +213,31 @@ def test_engine_sees_only_the_backup_index_read_only() -> None:
             src = v["source"] if isinstance(v, dict) else v.split(":")[0]
             if "backups" in src:
                 assert (name, src) == ("engine", "${PMX_BACKUP_DIR:-./backups}/index")
+
+
+def test_splunk_etc_reaches_the_engine_only_as_read_only_spec_subpaths() -> None:
+    """splunk-etc holds splunk.secret, passwd and credentials: only Splunk mounts it whole; the
+    engine gets the spec, default and version subpaths read-only, no other service gets any."""
+    allowed = {"system/README", "system/default", "splunk.version"}
+    seen = set()
+    for name, svc in SERVICES.items():
+        for v in svc.get("volumes", []):
+            src = v["source"] if isinstance(v, dict) else v.split(":")[0]
+            if src != "splunk-etc" or name == "splunk":
+                continue
+            assert name == "engine", name
+            assert isinstance(v, dict) and v["read_only"] is True, v
+            subpath = v["volume"]["subpath"]
+            assert subpath in allowed and v["volume"]["nocopy"] is True, v
+            assert v["target"] == f"/opt/splunk-specs/{subpath}", v
+            seen.add(subpath)
+    assert seen == allowed
+    assert (
+        SERVICES["engine"]["environment"]["PARSEMAXXING_SPLUNK_SPECS_DIR"]
+        == "/opt/splunk-specs"
+    )
+    # The sandbox's spec files exist only once Splunk has started and filled its volume.
+    assert SERVICES["engine"]["depends_on"]["splunk"]["condition"] == "service_healthy"
 
 
 def test_backup_index_holds_only_empty_markers(tmp_path: Path) -> None:

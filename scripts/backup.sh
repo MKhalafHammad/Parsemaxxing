@@ -46,6 +46,11 @@ out="$out_dir/pmx-$(date -u +%Y%m%dT%H%M%SZ).dump.age"
 tmp="$out.partial"
 store_out="${out%.dump.age}.store.tar.age"
 trap 'rm -f "$tmp" "$out.sha256.partial" "$store_out.partial" "$store_out.sha256.partial"' EXIT
+# Every package key the database refers to: add-on versions, and CIM library packages once
+# migration 013 has made cim_packages (an older database has no such table). \gexec runs the
+# query built from what exists.
+KEYS_SQL="SELECT 'SELECT DISTINCT sha256 FROM ta_artifacts' || CASE WHEN to_regclass('cim_packages') IS NOT NULL THEN ' UNION SELECT sha256 FROM cim_packages' ELSE '' END \\gexec"
+db_keys() { printf '%s\n' "$KEYS_SQL" | $DOCKER compose exec -T postgres sh -c 'exec psql -qtAX -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
 age_encrypt() {
   $DOCKER run --rm -i --network none --read-only --cap-drop ALL \
     --security-opt no-new-privileges "$IMAGE" age "${args[@]}"
@@ -62,7 +67,7 @@ $DOCKER compose exec -T postgres sh -c 'exec pg_dump -U "$POSTGRES_USER" -d "$PO
 # Every package the database refers to must be in the store and match its hash before the store
 # is copied: otherwise fail, write nothing and prune nothing, so an older good backup survives
 # (P17b-L2). Through the migrate service, which mounts the store; --no-deps: nothing else starts.
-$DOCKER compose exec -T postgres sh -c 'exec psql -qtAX -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT DISTINCT sha256 FROM ta_artifacts"' \
+db_keys \
   | $DOCKER compose run --rm --no-deps -T --entrypoint python migrate -I -c "$(cat scripts/ta_store_tool.py)" verify \
   || { echo "backup refused: the add-on store is missing or has changed packages (above); nothing pruned" >&2; exit 1; }
 # Only stored packages (<sha256>.tgz, bare names as scripts/ta_store_tool.py restore expects),

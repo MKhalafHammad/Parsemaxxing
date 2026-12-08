@@ -13,8 +13,8 @@
 # The add-on package store backup next to it (pmx-<timestamp>.store.tar.age, same checksum rule)
 # is added to the store first: existing packages are never overwritten (same key, same bytes),
 # then every stored package is checked against its hash, and after the database restore every
-# package the database refers to (ta_artifacts) must be in the store. Any mismatch fails the
-# restore. A backup made before add-on version control has no store file: the store is left as
+# package the database refers to (ta_artifacts, cim_packages) must be in the store. Any mismatch
+# fails the restore. A backup made before add-on version control has no store file: the store is left as
 # it is and only the reference check runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -55,6 +55,11 @@ fi
 # scripts/ta_store_tool.py in the engine image, through the migrate service (it mounts the store).
 store_tool() { $DOCKER compose run --rm --no-deps -T --entrypoint python migrate -I -c "$(cat scripts/ta_store_tool.py)" "$@"; }
 verify_store() { store_tool verify; }
+# Every package key the database refers to: add-on versions, and CIM library packages once
+# migration 013 has made cim_packages (an older database has no such table). \gexec runs the
+# query built from what exists.
+KEYS_SQL="SELECT 'SELECT DISTINCT sha256 FROM ta_artifacts' || CASE WHEN to_regclass('cim_packages') IS NOT NULL THEN ' UNION SELECT sha256 FROM cim_packages' ELSE '' END \\gexec"
+db_keys() { printf '%s\n' "$KEYS_SQL" | $DOCKER compose exec -T postgres sh -c 'exec psql -qtAX -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'; }
 
 $DOCKER compose stop engine web >/dev/null 2>&1 || true
 if [ -e "$store_file" ]; then
@@ -72,6 +77,6 @@ $DOCKER run --rm -i --network none --read-only --cap-drop ALL --security-opt no-
     "$IMAGE" age -d -i /run/identity < "$file" \
   | $DOCKER compose exec -T postgres sh -c \
       'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --exit-on-error --single-transaction'
-keys=$($DOCKER compose exec -T postgres sh -c 'exec psql -qtAX -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT DISTINCT sha256 FROM ta_artifacts"')
+keys=$(db_keys)
 printf '%s\n' "$keys" | verify_store || { echo "restored $1, but the add-on store is incomplete (see above)" >&2; exit 1; }
 echo "restored $1; start the stack again with: make up"
