@@ -29,7 +29,7 @@ Updated at the end of every phase.
 | 16 | LLM providers and per-agent models | — | Built, in review (deferred items listed in the phase) | |
 | 17 | Customers, environments and topology | — | Built, in review (deferred items listed in the phase) | |
 | 17b | Add-on version control | — | Built, in review (deferred items listed in the phase) | |
-| 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Planned | |
+| 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Built, in review (deferred items listed in the phase) | |
 | 18 | Deployment pipeline | — | Planned | |
 | 19 | Analytics dashboard | — | Planned | |
 | 20 | Knowledge base (RAG) | — | Planned | |
@@ -1196,6 +1196,16 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 
 **Goal:** every CIM data model of each environment's CIM version, automatic data model selection, per-version spec keys in the gate, and the full format matrix (7.16, 7.17, the spec part of 7.12).
 **Owners:** `splunk` (CIM library, spec parser, key table, formats, validator rules), `agents-ai` (Profiler and CIM mapper changes), `frontend` and `ux` (CIM library screen), `qa` (fixtures).
+
+### Status (Dec 8, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| CIM library | Built: upload per version (6.3.0 to below 9.0.0, app `Splunk_SA_CIM`, optional `expected_sha256`), in-memory safe tar with a counting decompressor (`tools/safe_tar.py`), only `default/app.conf` and `default/data/models/*.json` read, bytes in the write-once package store, insert-only `cim_packages` and `cim_models` (migration 013). Exact-version match per environment with the block message; local changes per model (`unknown` when unreadable, pending Q21); package or modified definitions per environment. Install on the sandbox: `lab` only, `confirm_sha256` must equal the stored hash, refused while a run is active, `cim_installed` ledger event. **Changed:** `cim.library_required` defaults to false, so a missing package falls back to the bundled test catalog with a warning (residual risk R42) |
+| Automatic data model selection | Built: format hint to the Profiler, fit score from `fieldsummary`, CIM mapper `select`, `fit.check_selection` with one retry, one return to selection per run, no-fit builds without CIM, "Data model selection" in the approval report, `jobs.cim_version` and `jobs.cim_definitions`. `cim.min_fit` 0.5 |
+| Spec bundles and key table | Built: collected from the sandbox through read-only volume subpath mounts (`system/README`, `system/default`, `splunk.version`; Docker Engine 26+, Compose 2.23.1+) or uploaded; parser, per-version key table; unknown keys blocked, deprecated warned, "key check skipped" without a bundle; an upload for another version is 409 `version_mismatch` unless confirmed. **Deferred:** the deployment plan re-check against a production version (Phase 18) |
+| Format matrix | Built: every format, detection, `LogProfile` fields, gate keys, Validator rules, `defusedxml` 0.7.1, 27 synthetic fixtures with adversarial variants, [formats.md](formats.md). Nothing cut. Pending Q20: header-defined formats use search-time `DELIMS`/`FIELDS`; `INDEXED_EXTRACTIONS` stays forbidden. Lab evidence pending |
+| API and screens | Built: `/cim/library`, `/environments/{eid}/cim` (read, set, refresh, install), `/specs` (list, upload, collect), all in the route policy, writes on an admin session only and audited; Environments → CIM library, version and model pages, Spec bundles, the environment's CIM and versions tab, the install dialog, the profile review format check and the report's "Data model selection". No CLI writes. Upload bodies stream through the web proxy with a cap and the engine authenticates before reading them (P17c-M3). `ux` review `docs/ux/reviews/17c.md`: must-fix items fixed, follow-ups F4 to F18 open, manual screen-reader pass not done |
 
 ### Deliverables
 - CIM library: upload `Splunk_SA_CIM` per version, safe extraction of model JSON only, normalization of all models, exact-version match per environment, local-changes check, sandbox installed from the library.

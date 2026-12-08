@@ -215,10 +215,10 @@ Each job takes a sample log from one log source, raw as the source writes it, pl
 **What to upload**
 
 - One log source per job (e.g. a FortiGate traffic log), one file
-- Formats in scope: JSON, key=value, syslog, CSV, as `.log`, `.txt`, `.json`, `.csv` or single-file `.gz`; no archives (v2 adds formats and `.xml`, `.tsv`: [7.17](#717-log-formats), Phase 17c)
+- Formats in scope: JSON, key=value, syslog, CSV, as `.log`, `.txt`, `.json`, `.csv` or single-file `.gz`; no archives. Since Phase 17c (in review) also every format of [7.17](#717-log-formats), with `.xml` and `.tsv`
 - Raw as written by the source, not re-saved in Excel
 - Minimum about 50 events; maximum 10 MB per job, measured after decompression
-- Content checked on upload (text, UTF-8, line endings), not just the extension
+- Content checked on upload (text, encoding, line endings), not just the extension; since Phase 17c UTF-16 with a byte order mark and Latin-1 are accepted and the bytes kept as uploaded, and XML with a DTD or entities is refused
 
 **Optional form fields**
 
@@ -518,6 +518,8 @@ An AI with write access to Splunk is a risk, so every agent output passes a dete
 | Routing exception: a `TRANSFORMS-` on a generic stanza only with `DEST_KEY = MetaData:Sourcetype`, and 0 misrouted events in the negative test | Any other change to a shared stanza | Planned, with routing |
 | Key allowlist with typed values before deploy, plus a post-install splunkd-warning check that fails closed: any warning about the test add-on fails the attempt (lab Q7) | Syntax errors, unknown or mistyped keys | Built |
 | Regex catastrophic-backtracking test | Stalling the parsing pipeline | Built |
+| Format keys typed and bounded: `KV_MODE`, `CHARSET` (fixed list), `BREAK_ONLY_BEFORE`/`MUST_BREAK_AFTER` only with `SHOULD_LINEMERGE = true`, `DELIMS`/`FIELDS`; exact case; `INDEXED_EXTRACTIONS`, `TIMESTAMP_FIELDS`, `HEADER_FIELD_LINE_NUMBER` forbidden (pending Q20) | Untyped or hostile format settings | Built (Phase 17c, in review) |
+| Per-version spec key table: a key missing from the sandbox's Splunk version is blocked, a deprecated one warned; no bundle is a visible "key check skipped" | Settings the target Splunk does not know | Built (Phase 17c, in review) |
 
 ### TA builder
 
@@ -546,7 +548,9 @@ An AI with write access to Splunk is a risk, so every agent output passes a dete
 | Schema validation of every agent output | Malformed or malicious proposals | Built |
 | Human correction text passed as data | Injection through review comments | Built |
 | Cap decompressed size; single-file `.gz` only, no archives | Decompression bombs, zip-slip | Built |
-| Content-based file checks (text, UTF-8) | Binary or disguised files | Built |
+| Content-based file checks (text, UTF-8; since Phase 17c also UTF-16 with a byte order mark and Latin-1) | Binary or disguised files | Built |
+| XML only through `defusedxml`; XML with a DTD or entities refused at upload; JSON depth and CSV caps | XXE, entity expansion, parser exhaustion | Built (Phase 17c, in review) |
+| CIM packages and spec bundles read in memory under the safe-tar rules; nothing extracted or run | Path traversal, links, tar and header bombs, scripts in uploaded archives | Built (Phase 17c, in review) |
 | Never follow symlinks at intake | A drop-folder link to `/etc/shadow` being read and sent to the model | Built (intake helper; the drop folder is planned) |
 | Secret scan of samples; warning banner and masking option for real logs | Passwords or tokens in logs reaching a hosted model | Planned (README warns against real logs; masking module [7.10](#710-drift-pipeline-multi-environment-and-masking), Phase 21) |
 
@@ -583,7 +587,7 @@ An AI with write access to Splunk is a risk, so every agent output passes a dete
 | Log text rendered only as escaped text; highlights built as React elements | XSS from `<script>` in log lines in the raw vs parsed view | Built |
 | Login; approve and promote need an approver role | Anyone reaching the API approving changes | Planned (localhost only today, R1; [7.3](#73-authentication-and-authorization), Phase 13) |
 | Approval needs a second confirmation; high-risk changes (routing on shared stanzas) flagged | Risky approvals looking routine | Built (routing flag planned) |
-| Pinned dependencies with hashes, images by digest | Supply-chain drift in the public repo | Built (Phase 12, R12 closed; CIM package checksum planned, Phase 17c) |
+| Pinned dependencies with hashes, images by digest | Supply-chain drift in the public repo | Built (Phase 12, R12 closed); CIM package checksum built in Phase 17c (in review): optional `expected_sha256` at upload, `confirm_sha256` at install |
 
 ### Splunk service accounts (token auth)
 
@@ -626,7 +630,7 @@ Plain Python, no agent framework: the flow is fixed and small, and readable code
 | Embeddings | `fastembed` (ONNX, small English model, files pinned by SHA-256) | Local embeddings, so nothing leaves the network and offline servers work ([7.12](#712-knowledge-base-rag)) | Planned (Phase 20; model choice is Q19) |
 | SSH client for the relay | `asyncssh` or `paramiko`, open question Q18 | Host key pinning and Ed25519 keys for the restricted relay ([7.2](#72-deployment-pipeline-build-and-deploy-are-separate)); picked after checking maintenance and CVE history | Planned (Phase 18; choice in Phase 11) |
 | Charts | To be chosen by `frontend`, open question Q19 | Accessible charts in the repo's colour tokens; licence must allow commercial use ([7.8](#78-analytics)) | Planned (Phase 19; choice in Phase 11) |
-| XML parsing | `defusedxml` | No external entities and no entity expansion in any XML the engine parses ([7.17](#717-log-formats)) | Planned (Phase 17c) |
+| XML parsing | `defusedxml` 0.7.1 (PSF-2.0), in the hashed lock | No external entities and no entity expansion in any XML the engine parses ([7.17](#717-log-formats)); `formats/safe.py` is the only XML entry point | Built (Phase 17c, in review) |
 | PDF text extraction | A maintained, pinned library, licence checked, chosen in Phase 20 | Imported Splunk manual PDFs ([7.12](#712-knowledge-base-rag)) | Planned (Phase 20) |
 | Backup encryption | `age` | Encrypted `pg_dump` with a public key from settings ([7.5](#75-settings-from-the-ui-and-the-secrets-vault)) | Built (Phase 12; Debian package in the engine image) |
 | HTTPS reverse proxy | Caddy (`caddy` image pinned by digest), optional `https` compose profile | TLS with an internal CA or an admin certificate, and HSTS, in front of the web UI with a few lines of config ([7.13](#713-ux-navigation-and-the-platform-ui)) | Built (Phase 12) |
@@ -704,17 +708,17 @@ Each was tested against the real Meta Model API and Splunk; details and evidence
 | [7.4 LDAP](#74-ldap) | 14 | Built (Phase 14, in review); the `ad_nested` group mode is tested against a mock only |
 | [7.5 Settings and the secrets vault](#75-settings-from-the-ui-and-the-secrets-vault) | 12 (environment and client scopes with 17) | Partly built (Phase 12: settings service, vault, v1 import, database backups; Phase 15: settings API and screens, export and import in the UI; Phase 17: environment and client scopes from the tables, clone without secrets, Splunk token expiry per node; per-job snapshots, the removable `.env` keys list, per-environment export and import (cut from 17) and package-store backups planned) |
 | [7.6 LLM providers and per-agent models](#76-llm-providers-and-per-agent-models) | 16 | Built (Phase 16, in review); since Phase 17 the egress policy is decided per job from its sandbox and customer; masking at the choke point is a pass-through until 21, so hosted models are off by default |
-| [7.7 Security baseline](#77-security-baseline) | 11 (document), every phase, verified in 24 | Partly built (Phase 12 rows of A02, A03, A04, A08, A10; see the baseline doc) |
+| [7.7 Security baseline](#77-security-baseline) | 11 (document), every phase, verified in 24 | Partly built (Phase 12 rows of A02, A03, A04, A08, A10; later phases add their rows; see the baseline doc) |
 | [7.8 Analytics](#78-analytics) | 19 | Planned |
 | [7.9 Discovery](#79-discovery) | 21 | Planned |
 | [7.10 Drift pipeline and masking](#710-drift-pipeline-multi-environment-and-masking) | Masking 21, drift 22 | Planned; a minimal masker for masked regression sets only was built in Phase 17b (in review), with no stored map |
 | [7.11 Mixed-feed routing](#711-mixed-feed-routing-topology-aware) | 23 | Planned |
-| [7.12 Knowledge base (RAG)](#712-knowledge-base-rag) | 20 (spec key table in 17c) | Planned |
+| [7.12 Knowledge base (RAG)](#712-knowledge-base-rag) | 20 (spec key table in 17c) | Spec bundles, spec parser and the per-version key table in the gate built (Phase 17c, in review); the deployment plan re-check against a production version waits for Phase 18; the rest planned (Phase 20) |
 | [7.13 UX, navigation and the platform UI](#713-ux-navigation-and-the-platform-ui) | 15 (Docker part 12, Add-ons screens 17b, environment screens 17) | Docker part built (Phase 12); shell, wizard, settings screens and themes built (Phase 15, in review); customer and environment switcher and environment screens built (Phase 17, in review); Add-ons screens built (Phase 17b, in review) except compare with installed (Phase 18) |
 | [7.14 Data onboarding governance](#714-data-onboarding-governance-design-only) | 25 (design only, no code) | Planned |
 | [7.15 Add-on version control](#715-add-on-version-control) | 17b (per environment once 18 lands) | Built (Phase 17b, in review): package store, version metadata, v1 store migration, view, compare, download, deprecate, revert on the sandbox `lab`, store in backups. Planned (Phase 18): compare with installed, revert per production environment through the deployment pipeline |
-| [7.16 CIM data models and data model selection](#716-cim-data-models-from-each-environment-and-data-model-selection) | 17c | Planned |
-| [7.17 Log formats](#717-log-formats) | 17c | Planned |
+| [7.16 CIM data models and data model selection](#716-cim-data-models-from-each-environment-and-data-model-selection) | 17c | Built (Phase 17c, in review): CIM library, exact-version match, local-changes check (pending Q21), sandbox install for `lab`, automatic data model selection. `cim.library_required` is false for now, so a missing package falls back to the bundled test catalog with a warning. The deployment plan re-check against target definitions waits for Phase 18; knowledge chunks for Phase 20 |
+| [7.17 Log formats](#717-log-formats) | 17c | Built (Phase 17c, in review): every format in the table, detection, gate keys, Validator rules, `defusedxml`, fixtures ([formats.md](formats.md)). Header-defined formats use search-time `DELIMS`/`FIELDS` pending Q20; lab evidence pending |
 | [7.18 Overlay fixes for existing add-ons](#718-fixing-existing-add-ons-with-overlays) | 21b (after lab question Q23) | Planned |
 | [7.19 Real log retention](#719-real-log-retention-30-days-at-most) | 21 (masked regression sets in 17b) | Masked regression sets built (Phase 17b, in review); retention, the purge job and the rest planned (Phase 21) |
 
@@ -727,8 +731,8 @@ Each was tested against the real Meta Model API and Splunk; details and evidence
 | No users, localhost only (R1) | Roles, local accounts, sessions, API tokens (7.3, built in Phase 13), LDAP (7.4) | 13, 14 |
 | Settings only in `.env` | Settings service and vault; `.env` keeps bootstrap values only (7.5) | 12 |
 | Promotion and rollback on the one Splunk, CLI only | Build and deploy split (7.2), version control (7.15) | 17b, 18 |
-| CIM spec pinned for three models from one version | CIM library per version and environment (7.16) | 17c |
-| Four upload formats | Format matrix (7.17) | 17c |
+| CIM spec pinned for three models from one version | CIM library per version and environment (7.16; built, in review) | 17c |
+| Four upload formats | Format matrix (7.17; built, in review) | 17c |
 | Four-screen UI | App shell and navigation (7.13) | 15 |
 | Old Phase 8 drift plan ([Drift pipeline](#drift-pipeline-planned)) | 7.10, multi-environment | 22 |
 | Old Phase 9 routing plan ([Mixed feeds](#mixed-feeds-and-sourcetype-assignment-planned)) | 7.11, topology-aware | 23 |
@@ -827,6 +831,7 @@ flowchart TB
 | `llm/` | Provider adapters, moved out of `agents/llm.py` (built, in review) | 16 |
 | `environments/` | Customers, environments, nodes, credentials, connectivity tests, topology discovery, supported versions (`environments/versions.py`), the tenant base-search helper, the role script (built, in review) | 17 |
 | `ta_store/` | Content-addressed, write-once add-on package store, in-memory package viewer, version compare (built, in review) | 17b |
+| `formats/` | Format detection by code and safe XML, JSON and CSV parsing (built, in review). The CIM library lives in the existing `cim_spec/`, spec keys in `guardrails/spec_keys.py`, safe tar reading in `tools/safe_tar.py` | 17c |
 | `deploy/` | Deployment plans, approval, delivery adapters, verify, rollback | 18 |
 | `analytics/` | Read-only views and endpoints | 19 |
 | `knowledge/` | Spec ingest, chunking, offline packs, embeddings, retrieval, evaluation, project notes | 20 |
@@ -855,6 +860,7 @@ One migration per phase, numbered from `006_` (`005_` is the rename migration, a
 | `credentials` | node_id, kind (`search_token`, `deploy_token`; `relay_ssh_key` planned, 18), secret_id, expires_at, last_verified_at | 17 |
 | `jobs` gains `created_by`, `customer_id`, `sandbox_id`, `settings_snapshot_hash`, `kind` (`build`, `update`, `drift`, `discovery`) | Who started a job, for whom, where, with which settings. Built: `created_by` (13), `customer_id`, `sandbox_id` (default `lab`) and `kind` (17, migration 011); `settings_snapshot_hash` planned | 13, 17 |
 | `ta_versions` gains `parent_version`, `test_sha256`, `changelog` (jsonb row diff summary), `approved_by`; new `ta_artifacts` (app, version, kind `promoted`, `tested` or `regression`, sha256, size) | Version lineage; the no-update/no-delete trigger stays with no exception, so the new columns are set at insert only (NULL for v1 versions). The store link is the insert-only `ta_artifacts` table instead of a `store_key` column, so the v1 migration never updates a version row. Deprecation is `ta_events` rows (`deprecated`, `undeprecated`); the current state is the latest row. Built as migration `012_addon_versions.sql` (in review) | 17b |
+| `cim_packages`, `cim_models`, `spec_bundles`, `spec_keys` (insert-only); `env_cim`, `env_cim_models`; `jobs` gains `cim_version`, `cim_definitions`; `ledger.job_id` nullable | CIM packages per version (bytes in the package store), normalized models with a canonical hash, per-version spec keys; each environment's installed CIM version and the definitions read from it; what a job's CIM stage used. A NULL `ledger.job_id` is a platform event (CIM install, CIM integrity failure) written only through `Store.platform_event`, in the same hash chain. Built as migration `013_cim_library.sql` (in review), which also reserves the environment ids `cim-library` and `spec-bundles` | 17c |
 | `deployments`, `deployment_events` (append-only), `environment_tas` | Deployments, their history, and which version runs where per tier | 18 |
 | `knowledge_sources`, `knowledge_chunks`, `run_references` | Vector, tsvector, trust tier, Splunk version range, content hash; chunks used per attempt | 20 |
 | `discovery_scans`, `discovery_findings` | Counts and verdicts only, never events | 21 |
@@ -871,7 +877,7 @@ As built:
 - **Connection test** per node and "test all" (button only; the 15-minute schedule was cut). 30 s overall per node test or discovery, 120 s for "test all".
 - **Shared environments:** each client's allowlist is the `<client>` pattern plus exceptions. Overlapping allowlists and any entry that names or matches a shared index (`main`, `summary`, `notable`, ...) are refused; the shared-index list is ours and needs owner review (R36). The tenant base-search helper is built and adversarially tested; no production search calls it yet.
 - **Service accounts:** the role script takes the read role's `indexes` (default: none, or every client's allowlist on a shared environment). The read role also keeps `_internal`, `list_all_objects` and `rest_properties_get` until Q16 (R34).
-- **Not built:** delivery, the relay and the parsing tier (Phase 18); the CIM library (17c); the "Also registered in" notice for a host in two environments; a removed-or-changed diff on re-discovery (Phase 22).
+- **Not built:** delivery, the relay and the parsing tier (Phase 18); the CIM library (built in 17c, in review); the "Also registered in" notice for a host in two environments; a removed-or-changed diff on re-discovery (Phase 22).
 
 **Customers** are tenants. A dedicated environment belongs to exactly one customer.
 
@@ -1183,7 +1189,7 @@ As built:
 
 ## 7.7 Security baseline
 
-**Status: partly built.** Phase 12 built its share of A02 (security headers, network separation, `https` profile), A03 (images by digest, hashed Python lock, SBOM, Trivy gate; CIM checksum planned in 17c), A04 (vault), A08 (ledger hash chain, `ledger verify`, and `ledger head` / `--expect-head` as an anchor that backups record too; the UI integrity badge is planned) and A10 (one error envelope with a request id). The rest is planned in the phases listed. `docs/security-baseline.md` (written in Phase 11) holds one table per standard: id, risk, how Parsemaxxing addresses it, where in the code, which test proves it, status. The `appsec` agent keeps it current; every phase updates the rows it touches; Phase 24 verifies every row.
+**Status: partly built.** Phase 12 built its share of A02 (security headers, network separation, `https` profile), A03 (images by digest, hashed Python lock, SBOM, Trivy gate; the CIM checksum built in Phase 17c as `expected_sha256` at upload and `confirm_sha256` at install), A04 (vault), A08 (ledger hash chain, `ledger verify`, and `ledger head` / `--expect-head` as an anchor that backups record too; the UI integrity badge is planned) and A10 (one error envelope with a request id). The rest is planned in the phases listed. `docs/security-baseline.md` (written in Phase 11) holds one table per standard: id, risk, how Parsemaxxing addresses it, where in the code, which test proves it, status. The `appsec` agent keeps it current; every phase updates the rows it touches; Phase 24 verifies every row.
 
 **OWASP Top 10:2025**
 
@@ -1309,7 +1315,7 @@ As in the v1 [Mixed feeds and sourcetype assignment](#mixed-feeds-and-sourcetype
 
 ## 7.12 Knowledge base (RAG)
 
-**Status: planned (Phase 20).** The spec parser and the per-version key table in the gate come first, in Phase 17c. User guide: [knowledge-sources.md](knowledge-sources.md).
+**Status: planned (Phase 20).** Built in Phase 17c (in review): spec bundles (collected from the sandbox or uploaded), the spec parser and the per-version key table in the gate (`guardrails/spec_keys.py`, `orchestrator/specs.py`). The deployment plan re-check against a production version waits for Phase 18. User guide: [knowledge-sources.md](knowledge-sources.md).
 
 - **Purpose:** better first attempts and better deployment plans, not a judge. The measure is fewer attempts and tokens per run.
 - **Everything works offline.** No source needs internet at runtime; nothing is crawled.
@@ -1331,7 +1337,7 @@ As in the v1 [Mixed feeds and sourcetype assignment](#mixed-feeds-and-sourcetype
 
 - **Collected** from the sandbox automatically (its `etc/system/README` and `etc/system/default` mounted read-only into the engine); for a production version, the admin runs one command on any node (`tar czf specs.tgz -C $SPLUNK_HOME/etc system/README system/default/props.conf splunk.version`) and uploads it; in managed mode the relay's read-only `specs` verb returns the same archive. Splunk has no REST endpoint for these files. `splunk.version` sets the version.
 - **Read** by a code parser (no AI) for the spec format: `[stanza]` headers, `setting = <type>` lines, `*` description lines, `Default:` lines, "DEPRECATED" markers. Each setting becomes a record: file, stanza, key, type, default, description, deprecated, version.
-- **Two uses:** (a) a typed key table per Splunk version used by the gate: a key that does not exist in the target version is blocked, a deprecated one is a warning; when sandbox and production versions differ, the deployment plan re-checks the package against the production version (Phase 17c); (b) RAG chunks, one setting per chunk (Phase 20).
+- **Two uses:** (a) a typed key table per Splunk version used by the gate: a key that does not exist in the target version is blocked, a deprecated one is a warning; when sandbox and production versions differ, the deployment plan re-checks the package against the production version (Phase 18; the key table is built in 17c); without a bundle for the target version the check is skipped with a warning in the run and the report, never a silent pass; (b) RAG chunks, one setting per chunk (Phase 20).
 - Parser tests use small spec-format files written for the tests; CI may parse the real files from the Splunk image at test time without saving them.
 
 **Project notes (tier 4)** cover: the core props settings for clean index-time parsing, `EVENT_BREAKER` for universal forwarders, where index-time and search-time settings live in distributed deployments, timestamp pitfalls, line-breaking patterns per format (7.17), `KV_MODE` vs `EXTRACT` vs `REPORT`, CIM mapping conventions, sourcetype naming conventions, MSP index naming.
@@ -1424,7 +1430,14 @@ Separate Docker networks (`edge`, `app`, `data`, `splunk`); PostgreSQL not publi
 
 ## 7.16 CIM data models from each environment, and data model selection
 
-**Status: planned (Phase 17c).**
+**Status: built (Phase 17c, in review)** for the sandbox `lab`. Code: `engine/parsemaxxing/cim_spec/` ([README](../engine/parsemaxxing/cim_spec/README.md): `library.py`, `catalog.py`, `fit.py`), `orchestrator/cim_library.py`, `tools/safe_tar.py`, routes in `api/cim_api.py`, settings group `cim` (`min_fit` 0.5, `library_required` false), migration `013_cim_library.sql`, screens under `web/app/(app)/environments/cim-library/` and the environment's **CIM and versions** tab. As built:
+
+- **Accepted versions:** 6.3.0 or later and below 9.0.0 (`environments/versions.CIM_ACCEPTED`), on top of the per-Splunk minimum in the compatibility table. The app must be `Splunk_SA_CIM`; dot or empty path segments, duplicate names, links, devices, more than 2000 members, a member over 8 MiB, more than 64 MiB in total (counted while decompressing, so tar header bombs are refused) and more than 200 models refuse the whole package. An optional `expected_sha256` (Splunkbase's checksum) is checked before anything is read (reason `checksum_mismatch`). The bytes go into the write-once package store; `cim_packages` and `cim_models` are insert-only. No CLI writes; uploads need an admin session.
+- **Install on the sandbox:** only `lab`; the admin must send `confirm_sha256` equal to the stored package's SHA-256, because an installed package runs as code on the sandbox; refused while a run is active; an audit row and a `cim_installed` ledger event. The live CIM version is re-read at run start, and a change blocks the CIM stage.
+- **Changed for now:** `cim.library_required` is false, so a job with no library package for its sandbox's version falls back to the bundled test catalog (`cim_spec.json`) with a warning event instead of the block message (threat model, residual risk). With it true the CIM stage blocks with "Upload Splunk_SA_CIM <version>, the version installed in <environment>" and the parsing stages still run.
+- **Local changes:** per model `same`, `modified`, `env_only`, `package_only` or `unknown`. A REST shape that cannot be read is `unknown`, never `same` (pending Q21).
+- **Selection:** the format hint goes to the Profiler; code scores every model and dataset from `fieldsummary` value profiles; the CIM mapper selects; `fit.check_selection` bounds it (catalog models only, value shapes, enum maps cover the values seen, `min_fit` unless `reason_cites_unseen`, which is flagged, not refused; constraints the add-on cannot produce are refused); one retry with the problems; one return to selection per run. The report shows "Data model selection" under "Decisions the agents made"; `jobs.cim_version` and `jobs.cim_definitions` record what was used. The ledger gets only models, datasets, fit and counts; field values stay in the purgeable run record.
+- **Not built:** the deployment plan re-check against a target environment's definitions (Phase 18) and CIM knowledge chunks (Phase 20).
 
 **v1 gap:** `cim_spec/pin.py` pins only Authentication, Network_Traffic and Web from CIM 8.7.0, so a log that belongs to another model cannot be mapped.
 
@@ -1455,7 +1468,7 @@ The mapper then receives only the chosen models' definitions. Profile review no 
 
 ## 7.17 Log formats
 
-**Status: planned (Phase 17c).** `docs/formats.md` holds this matrix with lab evidence and fixtures.
+**Status: built (Phase 17c, in review).** [formats.md](formats.md) holds this matrix with the fixtures and the lab evidence (pending). Code: `engine/parsemaxxing/formats/` ([README](../engine/parsemaxxing/formats/README.md)), `validator/formats.py`, the gate keys in `guardrails/`. None of the formats was cut. Pending Q20: `INDEXED_EXTRACTIONS`, `TIMESTAMP_FIELDS` and `HEADER_FIELD_LINE_NUMBER` stay forbidden; CSV, W3C and delimited logs use search-time `REPORT-` with `DELIMS`/`FIELDS`, header lines are kept out of the CIM by the eventtype filter and never counted by the Validator, and no `nullQueue` is used. A format disagreement between code and the Profiler waits in profile review even when the run skips review.
 
 **v1 gap:** uploads accept only JSON, key=value, syslog and CSV.
 

@@ -115,7 +115,7 @@ Built is what the code does today; the full list is in [docs/features.md](docs/f
 | Any LLM provider and model (OpenAI-compatible, Azure OpenAI, Anthropic), chosen per agent, with a capability test, costs and budgets | **Built** (Phase 16, in review); hosted models are off by default until masking (Phase 21); since Phase 17 a run's data policy comes from its customer's environments |
 | Customers, environments and topology detection | **Built** (Phase 17, in review): environment list and pages, add-environment wizard, discovery, connection tests, write-only credentials, the service-account role script, handoff-only environments. Scheduled tests and per-environment export and import were cut |
 | Add-on version control: view, download, compare and revert any version | **Built** (Phase 17b, in review): every version's package in a write-once store checked on every read, file viewer, compare any two versions, download with SHA256SUMS, deprecate, revert on the sandbox, a masked regression set kept with each version when it passes. Revert on a production environment and compare with installed are planned (Phase 18) |
-| CIM library per Splunk version, automatic data model selection, more log formats | Planned (Phase 17c) |
+| CIM library per CIM version, automatic data model selection, per-version Splunk spec keys, more log formats | **Built** (Phase 17c, in review): upload `Splunk_SA_CIM` 6.3.0 to below 9.0.0 (read in memory, nothing run), exact-version match per environment, local-changes check, install on the sandbox with a confirmed SHA-256; data model chosen by the CIM mapper within code bounds from value profiles; unknown Splunk settings blocked per version once a spec bundle is uploaded or collected; syslog with a payload, CEF, LEEF, XML (through `defusedxml`), multi-line text and JSON, W3C, CSV, delimited, fixed-width, UTF-16 and Latin-1 ([docs/formats.md](docs/formats.md)). Until an admin uploads the sandbox's CIM version, runs use the bundled catalog (three models) with a warning |
 | Deployment pipeline: plans per topology, approval, delivery, verification, rollback | Planned (Phase 18) |
 | Analytics on runs, add-ons, failures, cost and quality | Planned (Phase 19) |
 | Knowledge base (offline retrieval of Splunk specs and admin-imported docs) | Planned (Phase 20) |
@@ -185,7 +185,7 @@ Models are set only in **Settings → LLM providers and agents** (a provider per
 ## Limitations
 
 - Runs, tests and promotion still use one standalone Splunk Enterprise, the sandbox `lab`. Production environments can be registered and tested but receive nothing yet (Phase 18), so a revert installs an older version on the sandbox only; no Splunk Cloud; no `inputs.conf`.
-- Four formats (JSON, key=value, syslog, CSV) and three CIM models (Authentication, Network_Traffic, Web).
+- Every CIM data model needs its `Splunk_SA_CIM` package uploaded first (Environments → CIM library); without it a run uses the bundled test catalog of three models (Authentication, Network_Traffic, Web) and says so. CSV, W3C and delimited logs use search-time field extraction until lab question Q20 is answered, and the format fixtures have not yet been run against the lab Splunk.
 - Without an answer key, code proves every time and value, but not meaning: a wrongly stated timezone, or a value mapped to the wrong but allowed CIM value, passes the checks. The approval report lists those decisions for the human who approves.
 - The platform is for localhost only until Phases 12 to 14 are reviewed and merged. Directory users cannot create API tokens; the CLI needs a token from a local account. Safari needs the `https` profile, because it does not keep the `__Host-` session cookie on plain `http://localhost`.
 - `make first-run`, the `demo/` scripts and the CLI need an admin API token in `PARSEMAXXING_API_TOKEN` ([docs/setup.md](docs/setup.md)).
@@ -202,6 +202,7 @@ Models are set only in **Settings → LLM providers and agents** (a provider per
 | [docs/threat-model.md](docs/threat-model.md) | Threats, mitigations and residual risks |
 | [docs/security-baseline.md](docs/security-baseline.md) | Security controls per OWASP id, with code, test and status |
 | [docs/lab-findings.md](docs/lab-findings.md) | What was verified against the real model API and Splunk |
+| [docs/formats.md](docs/formats.md) | Log formats: detection, approach, Validator rules and fixtures per format |
 | [docs/knowledge-sources.md](docs/knowledge-sources.md) | Which Splunk manuals to download for the knowledge base (planned, Phase 20) |
 | [docs/build-log.md](docs/build-log.md) | What was built in each phase, with test results |
 | [demo/](demo/README.md) | Repeatable scenario scripts |

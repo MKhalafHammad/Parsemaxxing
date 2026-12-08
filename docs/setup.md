@@ -43,9 +43,9 @@ The command line gets the stack running (Steps 1 to 5 and the setup token). Afte
 | CPU | x86-64, 4 cores recommended. The Splunk image is x86-64, so on Apple Silicon it runs under emulation and is slower |
 | Memory | At least 8 GB of RAM free for Docker (4 GB is the bare minimum) |
 | Disk | At least 40 GB free, for the images, Splunk's data and the builds. Splunk pauses indexing when free disk drops below 5 GB |
-| Tools | Docker Engine 24+, Docker Compose v2.20+, `git`, `make`, `curl`, Python 3.10+ ([Step 1](#step-1-install-the-tools)) |
+| Tools | Docker Engine 26+, Docker Compose v2.23.1+ (volume subpath mounts for spec collection), `git`, `make`, `curl`, Python 3.10+ ([Step 1](#step-1-install-the-tools)) |
 | Meta Model API key | From your Meta developer account. One run uses about 50k tokens |
-| Splunkbase account | Free, to download the CIM add-on ([Step 4](#step-4-add-the-splunk-cim-add-on)) |
+| Splunkbase account | Free, to download the CIM add-on ([Step 4](#step-4-add-the-splunk-cim-add-on)) and the packages for the [CIM library](#cim-library-and-spec-bundles) |
 | Internet access | To download the images and to reach the Meta Model API |
 
 For development you also need Python 3.12+ and Node 24, plus [gitleaks](https://github.com/gitleaks/gitleaks) and [semgrep](https://semgrep.dev/) for `make security`.
@@ -67,8 +67,8 @@ For other systems, see [Install Docker Engine](https://docs.docker.com/engine/in
 Check the versions:
 
 ```bash
-docker --version          # 24 or later
-docker compose version    # v2.20 or later
+docker --version          # 26 or later
+docker compose version    # v2.23.1 or later
 python3 --version         # 3.10 or later
 ```
 
@@ -139,6 +139,8 @@ The CIM stage checks events against Splunk's Common Information Model data model
    scp splunk-common-information-model-cim_870.tgz <user>@<server>:~/Parsemaxxing/lab/
    ```
 3. Check that `ls lab/*.tgz` shows exactly one file. It must be a regular file, not a link.
+
+This copy is what `make up` installs on the sandbox. To use every data model of that version in CIM checks, also upload the same package in **Environments → CIM library** after setup ([CIM library and spec bundles](#cim-library-and-spec-bundles)); until you do, runs use a small bundled test catalog of three models and say so.
 
 > [!WARNING]
 > **If you skip this step, setup stops partway.** `make up` starts Splunk and PostgreSQL, then fails at "preparing Splunk" with:
@@ -254,7 +256,7 @@ API keys and tokens you type are write-only: after **Save** they go into the vau
 | Settings > LLM providers and agents | Providers (add from a preset, edit, Test, Remove), the model each agent uses (primary and fallback), the kill switch, and the default provider form (base URL, model, API key, Test) used while no provider is registered ([LLM providers and the data policy](#llm-providers-and-the-data-policy)) | Admins (viewers read) |
 | Settings > Budgets | Tokens and cost today, the per-run token and cost caps, the daily token budget and daily cost cap, calls at once | Admins (viewers read) |
 | Settings > Data policies | Whether hosted models may receive samples, platform default; each production environment overrides it on its **Data policy** tab | Admins (viewers read) |
-| Environments | Customers, sandboxes and production environments, their nodes, tokens, clients and indexes ([Add a production environment](#add-a-production-environment)) | Admins (viewers read) |
+| Environments | Customers, sandboxes and production environments, their nodes, tokens, clients and indexes ([Add a production environment](#add-a-production-environment)); **CIM library** and **Spec bundles** ([CIM library and spec bundles](#cim-library-and-spec-bundles)) | Admins (viewers read) |
 | Settings > Sandbox Splunk | Host, port, search and deploy tokens, Test; an environment setting for `lab`, not a platform one | Admins |
 | Settings > Authentication | LDAP ([LDAP](#ldap)) | Admins |
 | Settings > Users, API tokens, Audit log | Accounts, tokens, the audit trail | Admins (viewers read the audit log) |
@@ -345,6 +347,48 @@ Below the CIM minimum the environment shows the problem and names the minimum. A
 
 For production with no network path from Parsemaxxing (offline or air-gapped). Choose **Handoff only** in step 2. No node is tested and nothing connects to the network; you enter each node's roles and the Splunk and CIM versions by hand. Its health shows **No connection (handoff only)**. Delivery to it is a handoff bundle (Phase 18).
 
+## CIM library and spec bundles
+
+Built in Phase 17c (in review). Both are uploaded once per version, kept for good in this install, and never shipped, fetched or shared by Parsemaxxing. Every upload and change needs an admin session (an API token or the CLI cannot do it) and is in the audit log.
+
+### CIM library
+
+CIM checks use the data model definitions of the `Splunk_SA_CIM` version each environment runs, exactly x.y.z.
+
+1. Download `Splunk_SA_CIM` from Splunkbase under your team's account, for every version your environments run. Note the SHA-256 checksum Splunkbase shows.
+2. **Environments → CIM library → Upload Splunk_SA_CIM…**: choose the `.tgz` or `.spl` (64 MB at most). Paste Splunkbase's SHA-256 if you have it: a different file is refused with `checksum_mismatch` before it is read.
+3. Accepted: 6.3.0 or later and below 9.0.0, with the app folder `Splunk_SA_CIM`. Nothing in the package is run or extracted: only `default/app.conf` and the data model files are read. A version already in the library is never replaced; the same file again changes nothing.
+
+On each environment's **CIM and versions** tab:
+
+- **Refresh** reads the installed version and every data model with the read account. Handoff-only environments take the version you enter.
+- **Matches the library** or **CIM work blocked** with the message "Upload Splunk_SA_CIM <version>, the version installed in <environment>". A block stops only the CIM stage; the parsing stages still run.
+- **Local changes to data models**: per model same, modified (with the difference), only in the environment, only in the package, or unknown when the definition could not be read (never shown as same; lab question Q21 is open). If a model was changed, choose whether runs use the package definitions or the modified ones.
+- **Install CIM on lab…** installs a library version on the sandbox. Compare the full SHA-256 in the dialog with Splunkbase's checksum, then tick the box: the package runs as an app on the sandbox, so the hash is what you approve. It is refused while a run is active on `lab`. Each install is in the audit log and the ledger. Runs re-read the sandbox's CIM version at start; if it changed, the CIM stage is blocked until you refresh.
+
+**Settings** (group `cim`, Settings → General; platform or per environment):
+
+| Setting | Default | Does |
+| --- | --- | --- |
+| `cim.min_fit` | 0.5 | A data model the fit score ranks below this is refused, unless the CIM mapper says the score could not see the fields it relies on; the approval report then flags it |
+| `cim.library_required` | false | **false:** with no library package for the sandbox's CIM version, runs use the bundled test catalog (Authentication, Network_Traffic, Web) and warn. **true:** they block the CIM stage with the message above. Set it to true once your sandbox's version is in the library |
+
+### Spec bundles
+
+The gate checks every Splunk setting it writes against the `.spec` files of the sandbox's Splunk version: an unknown setting is blocked, a deprecated one is a warning. Without a bundle for that version the check is skipped, and the run and the approval report say "key check skipped".
+
+- **From the sandbox:** **Environments → Spec bundles → Collect from lab**. With Docker, the engine reads the sandbox's `etc/system/README`, `etc/system/default` and `etc/splunk.version` through read-only mounts of only those paths (`/opt/splunk-specs`, `PARSEMAXXING_SPLUNK_SPECS_DIR`); the rest of Splunk's `etc` (its `splunk.secret`, `passwd` and credentials) never reaches the engine. These mounts need Docker Engine 26+ and Compose 2.23.1+. Outside Docker, set `PARSEMAXXING_SPLUNK_SPECS_DIR` to a folder with the same three paths, or upload instead.
+- **For another version:** on any node that runs it:
+  ```bash
+  tar czf specs.tgz -C $SPLUNK_HOME/etc system/README system/default/props.conf splunk.version
+  ```
+  then **Upload spec bundle…** (64 MB at most). Only the `.spec` files, `system/default/props.conf` and `splunk.version` are read. Uploaded from a Missing row, a bundle for a different version is refused unless you confirm it.
+- Bundles are never replaced or deleted. Never commit these files: they are part of Splunk's licensed software.
+
+### Log formats
+
+Uploads accept `.log`, `.txt`, `.json`, `.csv`, `.tsv` and `.xml` (and `.gz` of one file), in UTF-8, UTF-16 with a byte order mark, or Latin-1; the bytes are kept as uploaded. XML that declares a DTD or entities is refused. Code detects the format first; if the Profiler disagrees, the run waits in profile review for you to pick the format, even when the run skips review. The matrix is in [formats.md](formats.md).
+
 ## API token for the CLI
 
 `run`, `update`, `approve`, `reject`, `promote`, `rollback` and `kill` go through the engine API with an API token, so they get the same role checks and audit rows as the UI. `run`, `update` and `promote` also need the engine running (`make up`, or `parsemaxxing serve` and `parsemaxxing worker`). `run --local` uses neither the API nor PostgreSQL.
@@ -423,6 +467,8 @@ Planned (Phase 21, design 7.19). Today nothing is deleted on a schedule: use syn
 When it lands: real samples (uploaded or pulled from Splunk), their copies in the `pmx_` test index, raw lines in evidence, reports and transcripts, and masking maps are deleted 30 days after the job ends by default. An admin can shorten this per client down to 0 days; nothing is kept longer than 30 days. Job metadata, ledger events, check results and numbers, add-on versions and each version's masked regression set stay.
 
 Built since Phase 17b: the samples kept with an add-on version forever are a **masked regression set**, never the real lines. When a run passes, its samples are masked (IPs, host names, users, emails, MACs, secrets, URL values and long free text replaced by fake values, with a random key that is thrown away), the set is checked by a secret scan and by a second check that no original token is left, and the run's final checks are re-run on it in the sandbox. The approval report shows the masked lines; the set is kept only if you approve with it shown. Otherwise the version has no regression set and the report says why. Masked sets and add-on packages are never deleted.
+
+Since Phase 17c: the field values behind a data model selection (value profiles, the field plan, unmapped values) are kept in the run record with the samples and will be deleted with it; the ledger holds only models, fit scores and counts. CIM library packages and spec bundles hold no log lines and are kept for good.
 
 **Do not keep backups longer than 30 days**, so real logs in them age out too. `make backup` and `parsemaxxing backup` delete their own backups older than 30 days in the backup folder at each run (`make backup` its add-on store files too); copies you made elsewhere are yours to delete ([Backups](#backups)).
 
@@ -657,12 +703,13 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 │   │   ├── environments/    customers, environments, nodes, discovery, connection tests, versions (built)
 │   │   ├── ta_store/        write-once add-on package store, package viewer, version compare (built)
 │   │   ├── masking/         masker for masked regression sets (built; at the LLM client planned)
-│   │   ├── cim_spec/        CIM 8.7.0 required fields and allowed values, pinned from Splunk_SA_CIM (built)
-│   │   └── generator/       synthetic logs in four formats + truth manifests; fixtures/ (built)
+│   │   ├── cim_spec/        CIM library reader, catalog, fit score; bundled CIM 8.7.0 test catalog (built)
+│   │   ├── formats/         format detection, safe XML, JSON and CSV parsing (built)
+│   │   └── generator/       synthetic logs for every format + truth manifests; fixtures/ (built)
 │   └── tests/               engine tests
 ├── web/                     Next.js + shadcn/ui UI (built)
 ├── docs/                    design.md (source of truth), setup.md, features.md, threat-model.md,
-│                            lab-findings.md, build-plan.md, build-log.md, knowledge-sources.md
+│                            lab-findings.md, build-plan.md, build-log.md, knowledge-sources.md, formats.md
 ├── scripts/                 one-command setup (up.sh, Splunk bootstrap, make_secrets.py), backups,
 │                            image checks, the TCP relay, the Caddyfile, first run, commit-msg hook
 ├── secrets/                 Docker secrets: KEK, database passwords, proxy hop secret (git-ignored, made by make secrets)
@@ -686,6 +733,11 @@ CI runs `make lint`, `make test` and `make security` on every pull request and o
 - **Port already in use.** Change `SPLUNK_WEB_PORT` or `WEB_PORT` in `.env`, then run `make down && make up`.
 - **`required variable ... is missing a value`.** A required `.env` value is empty or missing. Compare your `.env` with `.env.example`.
 - **`FAILED: the CIM add-on is not installed`.** `lab/` has no CIM package, or more than one. See [Step 4](#step-4-add-the-splunk-cim-add-on), then run `make up` again.
+- **`docker compose` refuses the engine's volumes, naming `subpath`.** Docker Engine is older than 26 or Compose older than 2.23.1; the engine's spec mounts need both ([Step 1](#step-1-install-the-tools)).
+- **"Upload Splunk_SA_CIM <version>, the version installed in <environment>".** CIM checks need that exact version in **Environments → CIM library** ([CIM library](#cim-library)). Parsing stages still run. The approval report says "bundled test catalog" instead when `cim.library_required` is false.
+- **"key check skipped: no spec bundle for Splunk <version>".** Collect or upload a spec bundle for that version ([Spec bundles](#spec-bundles)).
+- **"Couldn't collect from lab" / the read-only mount isn't set up** (409 from `POST /specs/collect`). `PARSEMAXXING_SPLUNK_SPECS_DIR` is not set or not mounted; with Docker run `make up` again, or upload a bundle instead.
+- **A CIM upload is refused with `checksum_mismatch`.** The file's SHA-256 differs from the one you pasted. Download the package from Splunkbase again.
 - **`permission denied while trying to connect to the docker API`.** Your user can't reach Docker yet. See [Step 2](#step-2-let-your-user-run-docker), and remember to log out and back in.
 - **`open .env: permission denied`.** `.env` is owned by root, usually from an older `sudo make up`. Run `sudo chown "$USER":"$USER" .env`.
 - **"This run cannot start: agent … provider … is hosted, and hosted models are not allowed by …"** (HTTP 409 from the upload, `make first-run` or a `demo/` script). The data policy forbids hosted models, which is the default. Allow them in **Settings → Data policies** (synthetic logs only) or assign an on-prem provider ([LLM providers and the data policy](#llm-providers-and-the-data-policy)).
