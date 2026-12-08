@@ -26,7 +26,6 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from parsemaxxing import cim_spec
 from parsemaxxing.agents import cim_mapper, extraction, index_time
 from parsemaxxing.agents.llm import LLMClient
 from parsemaxxing.agents.profiler import FieldInfo, LogProfile
@@ -45,7 +44,10 @@ from parsemaxxing.orchestrator.run import (
     RunResult,
     SampleSet,
     TimezoneUnconfirmed,
+    body_size,
+    decode_sample,
     emit_scores,
+    encode_like,
     load_manifest,
     start_detail,
 )
@@ -124,21 +126,31 @@ def load_production(store, runs_dir: Path, app: str, store_root: Path | None = N
                 promote.stored_package(store, root, app, v["version"], "regression")
             )
             name = f"v{v['version']}-masked.log"
-            manifest = {**mechanical.manifest_for(text, name), "_text": text}
+            fmt = (profile.format, profile.header_lines)
+            manifest = {**mechanical.manifest_for(text, name, *fmt), "_text": text}
             label = f"v{v['version']} masked regression set"
-            old.append(SampleSet(label, Path(name), text, manifest, profile, source))
+            # masked text is UTF-8; the version's CHARSET reads the sample's own encoding
+            body = encode_like(text, profile.encoding)
+            raw = body if isinstance(body, bytes) else None
+            old.append(SampleSet(label, Path(name), text, manifest, profile, source, raw=raw))
             continue
         try:
-            path, text = kept_samples(runs_dir, v)
+            path, raw = _kept(runs_dir, v)
+            text = decode_sample(raw)
         except FileNotFoundError:  # purged (design 7.19) and no masked set was kept
             notes.append(f"v{v['version']}: no regression set (samples purged, none masked)")
             continue
         manifest = (  # the mode recorded at intake, never a file that appeared since (L4)
-            {**mechanical.manifest_for(text, path.name), "_text": text}
+            {
+                **mechanical.manifest_for(text, path.name, profile.format, profile.header_lines),
+                "_text": text,
+            }
             if v.get("validation") == "mechanical"
             else load_manifest(path)
         )
-        old.append(SampleSet(f"v{v['version']} samples", path, text, manifest, profile, source))
+        old.append(
+            SampleSet(f"v{v['version']} samples", path, text, manifest, profile, source, raw=raw)
+        )
     return Production(
         app=ta["app"],
         sourcetype=ta["sourcetype"],
@@ -177,6 +189,11 @@ def _read_nofollow(path: Path) -> bytes:
 
 
 def kept_samples(runs_dir: Path, version: dict) -> tuple[Path, str]:
+    path, data = _kept(runs_dir, version)
+    return path, decode_sample(data)
+
+
+def _kept(runs_dir: Path, version: dict) -> tuple[Path, bytes]:
     """A registered version's samples, only from the engine's private runs folder, never
     through a link, and only if they still have the hash recorded when the job was queued
     (manifest too, for jobs that recorded one): the regression set cannot be swapped."""
@@ -197,7 +214,7 @@ def kept_samples(runs_dir: Path, version: dict) -> tuple[Path, str]:
         manifest = _read_nofollow(path.with_suffix(".manifest.json"))
         if hashlib.sha256(manifest).hexdigest() != version["manifest_sha256"]:
             raise promote.TransitionRefused(f"v{version['version']} manifest changed since intake")
-    return path, data.decode("utf-8")
+    return path, data
 
 
 def profile_for(base: LogProfile, manifest: dict) -> LogProfile:
@@ -356,9 +373,10 @@ class UpdateRun(Run):
         if self.splunk.count(self.index, st):  # never reuse a sourcetype (T4.5)
             raise RuntimeError(f"sourcetype {st} already has events in {self.index}")
         for s in self.sets:
-            self.caps.reserve(len(s.text.encode("utf-8")))
+            body = s.body  # a non-UTF-8 set's bytes unchanged
+            self.caps.reserve(body_size(body))
             with self.lock():
-                self.splunk.ingest(self.index, st, s.text, s.source)
+                self.splunk.ingest(self.index, st, body, s.source)
         self.emit_ingest(st, [(s.source, s.text) for s in self.sets])
 
     def index_reports(self, st: str, since: float, settings: dict) -> dict[str, Report]:
@@ -379,9 +397,10 @@ class UpdateRun(Run):
         """What the installed add-on gives sample set s, compared as multisets."""
         times = [t for t, _, _ in self.splunk.events_with_indextime(self.index, self.st, s.source)]
         rows = self.splunk.field_rows(self.index, self.st, s.source)
+        cat = self.catalog
         models = {
-            m: self.splunk.datamodel_rows(m, cim_spec.ROOT[m], self.index, self.st, s.source)
-            for m in mechanical.models_of(cim if cim is not None else self.confs["cim"])
+            m: self.dm_rows(m, cat.root(m), s.source)
+            for m in mechanical.models_of(cim if cim is not None else self.confs["cim"], cat)
         }
         return mechanical.snapshot(times, rows, [f.name for f in s.profile.fields], models)
 
@@ -619,14 +638,27 @@ class UpdateRun(Run):
                 for s in self.prod.old:  # an alias may read a field only the old format has
                     old_fields = self.field_values(s.source).splitlines()
                     names |= {ln.split(" (", 1)[0] for ln in old_fields}
-                models = self.prof.cim_targets
+                cat = self.catalog
+                models = [m for m in self.prof.cim_targets if m in cat.models()]
+                # the bundled catalog keeps the v1 prompt wording (model names)
+                summaries = (
+                    models
+                    if cat.source == "bundled"
+                    else "\n\n".join(cat.summary(m) for m in models)
+                )
                 proposal, cim = self.propose(
                     stage,
-                    lambda f=fields, m=models, patch=patch: cim_mapper.propose(
+                    lambda f=fields, m=summaries, patch=patch: cim_mapper.propose(
                         self.llm, self.prof, f, m, history, patch
                     ),
-                    lambda p, names=names: self.keeps_eventtypes(
-                        search_time.cim(p, self.st, self.job, names)
+                    lambda p, names=names, cat=cat: self.keeps_eventtypes(
+                        search_time.cim(
+                            p,
+                            self.st,
+                            self.job,
+                            names,
+                            catalog=None if cat.source == "bundled" else cat,
+                        )
                     ),
                 )
                 if cim is None:
@@ -761,17 +793,20 @@ def run_update(
     lock: Callable[[], AbstractContextManager] | None = None,
     abort: Callable[[], str | None] | None = None,
     record: Callable[..., None] | None = None,
+    cim=None,
 ) -> RunResult:
     """status: "no_change" (ended at Diagnose, no model call), "passed" (recorded awaiting
     approval) or "stage_failed". A resumed job starts again at Diagnose with fresh sourcetypes."""
     manifest = load_manifest(path)
+    raw = path.read_bytes()
     new = SampleSet(
         "new samples",
         path,
-        path.read_text(encoding="utf-8"),
+        decode_sample(raw),
         manifest,
         profile_for(prod.profile or prod.old[-1].profile, manifest),
         NEW_SOURCE,
+        raw=raw,
     )
     caps = caps or IngestCaps(None, job_mb=20, daily_mb=500)
     r = UpdateRun(
@@ -786,6 +821,8 @@ def run_update(
         max_attempts,
         caps,
     )
+    if cim is not None and cim.catalog is not None:  # an update keeps its models: never blocked
+        r.cim = cim
     r.lock, r.abort = lock or nullcontext, abort or (lambda: None)
     r.checkpoint = checkpoint or (lambda s: None)
     r.attempts = (state or {}).get("attempts", 0)  # a resumed job never reuses a sourcetype
@@ -801,6 +838,8 @@ def run_update(
         start_detail("update", path, manifest, max_attempts, llm)
         | {"app": prod.app, "version": prod.version, "registered_sets": len(prod.old)},
     )
+    if cim is not None:
+        r.announce_key_check()
     for note in prod.notes:  # never skipped silently
         r.emit_run("info", "orchestrator", f"regression: {note}", {"note": note})
     result = RunResult(job=job, status="stage_failed", attempts=0, tokens=0, app=r.app)

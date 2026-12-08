@@ -50,6 +50,10 @@ def strict_schema(model: type[BaseModel]) -> dict[str, Any]:
             if node.get("type") == "object" and "properties" in node:
                 node["additionalProperties"] = False
                 node["required"] = list(node["properties"])
+                for prop in node["properties"].values():
+                    # Defaults only let stored objects load; strict mode needs every field.
+                    if isinstance(prop, dict):
+                        prop.pop("default", None)
             for value in node.values():
                 close(value)
         elif isinstance(node, list):

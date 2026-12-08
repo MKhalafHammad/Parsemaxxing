@@ -41,9 +41,15 @@ def expected_by_model(manifest: dict) -> dict[str, list[dict]]:
 
 
 def validate_model(
-    model: str, rows: list[dict], child_counts: dict[str, int], truth: list[dict]
+    model: str,
+    rows: list[dict],
+    child_counts: dict[str, int],
+    truth: list[dict],
+    catalog=None,
 ) -> tuple[list[Check], Score]:
-    root = cim_spec.ROOT[model]
+    """catalog: the CIM definitions that judge (cim_spec.catalog.Catalog); default bundled."""
+    cat = catalog or cim_spec.bundled()
+    root = cat.root(model)
     by_t = {int(r["t"]): r for r in rows if "t" in r}
 
     def get(t: int, f: str):
@@ -62,8 +68,8 @@ def validate_model(
     ]
 
     passed, mapped, wrong_examples = 0, 0, []
-    in_source = [f for f in cim_spec.required(model) if any(f in e["cim"] for e in truth)]
-    not_in_source = [f for f in cim_spec.required(model) if f not in in_source]
+    in_source = [f for f in cat.required(model) if any(f in e["cim"] for e in truth)]
+    not_in_source = [f for f in cat.required(model) if f not in in_source]
     for f in in_source:
         have_any = any(get(e["epoch"], f) not in UNMAPPED for e in truth if f in e["cim"])
         mapped += have_any
@@ -105,7 +111,7 @@ def validate_model(
     )
 
     out_of_set = []
-    for f, allowed in cim_spec.expected_values(model).items():
+    for f, allowed in cat.expected_values(model).items():
         seen = Counter(v for t in by_t if (v := get(t, f)) not in UNMAPPED and v not in allowed)
         if seen:
             vals = ", ".join(f"{v!r} x{n}" for v, n in seen.most_common(3))
@@ -120,7 +126,7 @@ def validate_model(
         )
     )
 
-    for dataset, f, value in cim_spec.CHILDREN[model]:
+    for dataset, f, value in cat.children(model):
         want = sum(1 for e in truth if e["cim"].get(f) == value)
         have = child_counts.get(dataset, 0)
         checks.append(Check(f"{model}: {dataset}", have == want, str(want), str(have)))
@@ -131,10 +137,13 @@ def validate(
     rows_by_model: dict[str, list[dict]],
     children: dict[str, dict[str, int]],
     manifest: dict,
+    catalog=None,
 ) -> tuple[Report, list[Score]]:
     checks, scores = [], []
     for model, truth in expected_by_model(manifest).items():
-        c, s = validate_model(model, rows_by_model.get(model, []), children.get(model, {}), truth)
+        c, s = validate_model(
+            model, rows_by_model.get(model, []), children.get(model, {}), truth, catalog
+        )
         checks += c
         scores.append(s)
     return Report(checks), scores

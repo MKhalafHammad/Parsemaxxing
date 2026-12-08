@@ -301,6 +301,16 @@ def renamed_files(test_tgz: bytes, record: dict) -> dict[str, str]:
     return files
 
 
+def _job_catalog(holder, job: str | None):
+    """The CIM definitions the job was judged with (a database holder only), else bundled."""
+    conn = getattr(holder, "conn", None)
+    if conn is None or not job:
+        return None
+    from parsemaxxing.orchestrator.cim_library import job_catalog
+
+    return job_catalog(conn, job)
+
+
 def promote(
     runs_dir: Path,
     job: str,
@@ -373,7 +383,9 @@ def _promote(runs_dir, job, splunk, packages_dir, test_index, caps, out, start) 
         confs = confs_from_files(renamed_files(data, record))
         owner = record.get("owner_job", job)
         # the renamed package, same gate, under the TA's own prefix
-        conf_gate.check(confs, owner, record["sourcetype"], record["app"])
+        conf_gate.check(
+            confs, owner, record["sourcetype"], record["app"], catalog=_job_catalog(runs_dir, job)
+        )
         version = record.get("version_to", "1.0.0")
         # registered: an update's TA was found in the registry above (_registry_allows_update)
         real = package.build_promoted(packages_dir, record["app"], version, confs, update)
@@ -660,7 +672,13 @@ def _rollback(
     if hashlib.sha256(data).hexdigest() != target["sha256"]:
         raise TransitionRefused(f"{app} {version}: the stored package does not match its hash")
     confs = confs_from_files(package_files(data, app))
-    conf_gate.check(confs, ta["owner_job"], ta["sourcetype"], app)
+    conf_gate.check(
+        confs,
+        ta["owner_job"],
+        ta["sourcetype"],
+        app,
+        catalog=_job_catalog(store, target.get("job_id")),
+    )
     pkg = package.build_promoted(packages_dir, app, version, confs, registered=True)
     try:
         if pkg.sha256 != target["sha256"]:

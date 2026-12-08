@@ -24,7 +24,7 @@ from pathlib import Path
 
 from parsemaxxing import config
 from parsemaxxing.agents.llm import LLMClient
-from parsemaxxing.agents.profiler import clean_name
+from parsemaxxing.agents.profiler import LogProfile, clean_name
 from parsemaxxing.config import Settings
 from parsemaxxing.environments import store as env_store
 from parsemaxxing.ledger import store as db
@@ -37,7 +37,7 @@ from parsemaxxing.llm import (
     ProviderError,
     TokenCeilingExceeded,
 )
-from parsemaxxing.orchestrator import events, promote, providers
+from parsemaxxing.orchestrator import cim_library, events, promote, providers
 from parsemaxxing.orchestrator.caps import IngestCaps
 from parsemaxxing.orchestrator.run import STAGES, RunAborted, run
 from parsemaxxing.orchestrator.update import load_production, run_update
@@ -213,6 +213,8 @@ class Worker:
         jid, form, state = job["id"], job["form"], job["state"] or {}
         llm = self.llm_for(job)
         self.hooks(llm, job)
+        sandbox = job.get("sandbox_id", config.V1_ENVIRONMENT)
+        cim = cim_library.run_context(self.conn, self.environ, sandbox, self.splunk)
         records = promote.PgRecords(
             self.conn, self.settings.runs_dir, worker=self.id, store_root=self.settings.store_root
         )
@@ -240,7 +242,11 @@ class Worker:
             record=lambda j, pkg, **kw: promote.record_passed_run(records, j, pkg, **kw),
             stages=self.stages,
             max_attempts=self.settings.max_attempts,
+            cim=cim,
+            sandbox=sandbox,
         )
+        if result.cim_definitions or result.cim_version:
+            self.store.set_cim(jid, self.id, result.cim_version, result.cim_definitions)
         if result.status == "profile_review":
             self.store.transition(jid, "running", "profile_review", worker=self.id, worker_id=None)
         elif result.status != "passed" or self.stages != STAGES:
@@ -253,6 +259,8 @@ class Worker:
         jid, form = job["id"], job["form"]
         llm = self.llm_for(job)
         self.hooks(llm, job)
+        sandbox = job.get("sandbox_id", config.V1_ENVIRONMENT)
+        cim = cim_library.run_context(self.conn, self.environ, sandbox, self.splunk)
         records = promote.PgRecords(
             self.conn, self.settings.runs_dir, worker=self.id, store_root=self.settings.store_root
         )
@@ -279,6 +287,7 @@ class Worker:
             ),
             record=lambda j, pkg, **kw: promote.record_passed_run(records, j, pkg, **kw),
             max_attempts=self.settings.max_attempts,
+            cim=cim,
         )
         if result.status == "profile_review":  # the new samples need a stated timezone
             self.store.transition(jid, "running", "profile_review", worker=self.id, worker_id=None)
@@ -344,4 +353,12 @@ def apply_corrections(profile: dict, corrections: dict) -> dict:
     if corrections.get("tz"):
         ALLOWED["TZ"](str(corrections["tz"]))
         out["timezone_hint"] = str(corrections["tz"])
+    # Resolving a format disagreement (design 7.17): only values of the profile's own types.
+    for field in ("format", "payload_format", "time_source"):
+        if corrections.get(field):
+            out[field] = corrections[field]
+    if corrections.get("header_lines") is not None:
+        out["header_lines"] = int(corrections["header_lines"])
+    if any(corrections.get(f) is not None for f in ("format", "header_lines")):
+        LogProfile.model_validate(out)  # a value the profile does not accept is refused
     return out
