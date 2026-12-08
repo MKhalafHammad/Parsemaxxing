@@ -1,0 +1,12 @@
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483211000^action=deny^src=192.0.2.77^dst=203.0.113.55^sport=12842^dport=53^proto=udp^bytes=25051
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483259000^action=allow^src=192.0.2.29^dst=203.0.113.49^sport=6571^dport=3389^proto=udp^bytes=86410
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483314000^action=allow^src=192.0.2.254^dst=203.0.113.221^sport=26618^dport=53^proto=tcp^bytes=74007
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483322000^action=allow^src=192.0.2.209^dst=203.0.113.254^sport=30380^dport=22^proto=udp^bytes=85260
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483381000^action=allow^src=192.0.2.242^dst=203.0.113.61^sport=14233^dport=3389^proto=tcp^bytes=9072
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483426000^action=deny^src=192.0.2.124^dst=203.0.113.235^sport=60126^dport=22^proto=tcp^bytes=44514
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483453000^action=allow^src=192.0.2.61^dst=203.0.113.178^sport=29777^dport=22^proto=tcp^bytes=29922
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483502000^action=allow^src=192.0.2.154^dst=203.0.113.93^sport=37182^dport=53^proto=udp^bytes=64300
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483522000^action=allow^src=192.0.2.49^dst=203.0.113.28^sport=35836^dport=53^proto=tcp^bytes=74289
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483549000^action=allow^src=192.0.2.35^dst=203.0.113.88^sport=17584^dport=22^proto=udp^bytes=18523
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483564000^action=deny^src=192.0.2.101^dst=203.0.113.190^sport=3997^dport=3389^proto=udp^bytes=36215
+LEEF:2.0|Globex|Edge Firewall|7.0|traffic|^|devTime=1792483572000^action=allow^src=192.0.2.188^dst=203.0.113.139^sport=32799^dport=22^proto=udp^bytes=7226

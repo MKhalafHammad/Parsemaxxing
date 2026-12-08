@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 
 /** Copy to the clipboard; a failed copy says how to recover (`failed`, e.g. "Select the key and copy it."). */
-export function CopyButton({ text, failed, label = "Copy" }: { text: string; failed: string; label?: string }) {
+/** `name` is the accessible name when "Copy" alone would not say what is copied; `done` the status word. */
+export function CopyButton({ text, failed, label = "Copy", name, done = "Copied." }: { text: string | (() => string); failed: string; label?: string; name?: string; done?: string }) {
   const [said, setSaid] = useState("");
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -14,7 +15,8 @@ export function CopyButton({ text, failed, label = "Copy" }: { text: string; fai
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => navigator.clipboard.writeText(text).then(() => setSaid("Copied."), () => setSaid(`Copy failed. ${failed}`))}
+        aria-label={name}
+        onClick={() => navigator.clipboard.writeText(typeof text === "function" ? text() : text).then(() => setSaid(done), () => setSaid(`Copy failed. ${failed}`))}
       >
         <Copy aria-hidden className="h-4 w-4" /> {label}
       </Button>

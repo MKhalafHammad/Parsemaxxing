@@ -1,0 +1,293 @@
+{
+ "source": "globex_fw_syslog_kv.log",
+ "synthetic": true,
+ "notes": "RFC 3164 syslog (no year, UTC) carrying key=value pairs",
+ "true_timezone": "UTC",
+ "format": "syslog_payload",
+ "payload_format": "kv",
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": "Network_Traffic",
+ "event_count": 12,
+ "epochs": [
+  1792483212,
+  1792483258,
+  1792483300,
+  1792483325,
+  1792483338,
+  1792483376,
+  1792483424,
+  1792483469,
+  1792483510,
+  1792483524,
+  1792483551,
+  1792483572
+ ],
+ "events": [
+  {
+   "epoch": 1792483212,
+   "category": "network_traffic",
+   "fields": {
+    "action": "deny",
+    "src": "192.0.2.159",
+    "dst": "203.0.113.110",
+    "sport": "38133",
+    "dport": "22",
+    "proto": "tcp",
+    "bytes": "49489"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.159",
+    "dest": "203.0.113.110",
+    "src_port": "38133",
+    "dest_port": "22",
+    "transport": "tcp",
+    "bytes": "49489"
+   }
+  },
+  {
+   "epoch": 1792483258,
+   "category": "network_traffic",
+   "fields": {
+    "action": "allow",
+    "src": "192.0.2.114",
+    "dst": "203.0.113.59",
+    "sport": "34453",
+    "dport": "53",
+    "proto": "tcp",
+    "bytes": "24146"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.114",
+    "dest": "203.0.113.59",
+    "src_port": "34453",
+    "dest_port": "53",
+    "transport": "tcp",
+    "bytes": "24146"
+   }
+  },
+  {
+   "epoch": 1792483300,
+   "category": "network_traffic",
+   "fields": {
+    "action": "deny",
+    "src": "192.0.2.156",
+    "dst": "203.0.113.148",
+    "sport": "29973",
+    "dport": "53",
+    "proto": "tcp",
+    "bytes": "64387"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.156",
+    "dest": "203.0.113.148",
+    "src_port": "29973",
+    "dest_port": "53",
+    "transport": "tcp",
+    "bytes": "64387"
+   }
+  },
+  {
+   "epoch": 1792483325,
+   "category": "network_traffic",
+   "fields": {
+    "action": "allow",
+    "src": "192.0.2.160",
+    "dst": "203.0.113.106",
+    "sport": "42322",
+    "dport": "3389",
+    "proto": "tcp",
+    "bytes": "80183"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.160",
+    "dest": "203.0.113.106",
+    "src_port": "42322",
+    "dest_port": "3389",
+    "transport": "tcp",
+    "bytes": "80183"
+   }
+  },
+  {
+   "epoch": 1792483338,
+   "category": "network_traffic",
+   "fields": {
+    "action": "allow",
+    "src": "192.0.2.24",
+    "dst": "203.0.113.213",
+    "sport": "22846",
+    "dport": "3389",
+    "proto": "udp",
+    "bytes": "79084"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.24",
+    "dest": "203.0.113.213",
+    "src_port": "22846",
+    "dest_port": "3389",
+    "transport": "udp",
+    "bytes": "79084"
+   }
+  },
+  {
+   "epoch": 1792483376,
+   "category": "network_traffic",
+   "fields": {
+    "action": "deny",
+    "src": "192.0.2.111",
+    "dst": "203.0.113.216",
+    "sport": "27135",
+    "dport": "53",
+    "proto": "tcp",
+    "bytes": "47698"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.111",
+    "dest": "203.0.113.216",
+    "src_port": "27135",
+    "dest_port": "53",
+    "transport": "tcp",
+    "bytes": "47698"
+   }
+  },
+  {
+   "epoch": 1792483424,
+   "category": "network_traffic",
+   "fields": {
+    "action": "allow",
+    "src": "192.0.2.54",
+    "dst": "203.0.113.19",
+    "sport": "39612",
+    "dport": "53",
+    "proto": "udp",
+    "bytes": "16796"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.54",
+    "dest": "203.0.113.19",
+    "src_port": "39612",
+    "dest_port": "53",
+    "transport": "udp",
+    "bytes": "16796"
+   }
+  },
+  {
+   "epoch": 1792483469,
+   "category": "network_traffic",
+   "fields": {
+    "action": "deny",
+    "src": "192.0.2.143",
+    "dst": "203.0.113.158",
+    "sport": "29898",
+    "dport": "443",
+    "proto": "udp",
+    "bytes": "83777"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.143",
+    "dest": "203.0.113.158",
+    "src_port": "29898",
+    "dest_port": "443",
+    "transport": "udp",
+    "bytes": "83777"
+   }
+  },
+  {
+   "epoch": 1792483510,
+   "category": "network_traffic",
+   "fields": {
+    "action": "allow",
+    "src": "192.0.2.243",
+    "dst": "203.0.113.138",
+    "sport": "30327",
+    "dport": "53",
+    "proto": "tcp",
+    "bytes": "78741"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.243",
+    "dest": "203.0.113.138",
+    "src_port": "30327",
+    "dest_port": "53",
+    "transport": "tcp",
+    "bytes": "78741"
+   }
+  },
+  {
+   "epoch": 1792483524,
+   "category": "network_traffic",
+   "fields": {
+    "action": "allow",
+    "src": "192.0.2.151",
+    "dst": "203.0.113.235",
+    "sport": "36605",
+    "dport": "53",
+    "proto": "udp",
+    "bytes": "69219"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.151",
+    "dest": "203.0.113.235",
+    "src_port": "36605",
+    "dest_port": "53",
+    "transport": "udp",
+    "bytes": "69219"
+   }
+  },
+  {
+   "epoch": 1792483551,
+   "category": "network_traffic",
+   "fields": {
+    "action": "deny",
+    "src": "192.0.2.13",
+    "dst": "203.0.113.102",
+    "sport": "8840",
+    "dport": "3389",
+    "proto": "tcp",
+    "bytes": "40343"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.13",
+    "dest": "203.0.113.102",
+    "src_port": "8840",
+    "dest_port": "3389",
+    "transport": "tcp",
+    "bytes": "40343"
+   }
+  },
+  {
+   "epoch": 1792483572,
+   "category": "network_traffic",
+   "fields": {
+    "action": "deny",
+    "src": "192.0.2.19",
+    "dst": "203.0.113.200",
+    "sport": "57257",
+    "dport": "3389",
+    "proto": "udp",
+    "bytes": "89776"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.19",
+    "dest": "203.0.113.200",
+    "src_port": "57257",
+    "dest_port": "3389",
+    "transport": "udp",
+    "bytes": "89776"
+   }
+  }
+ ]
+}

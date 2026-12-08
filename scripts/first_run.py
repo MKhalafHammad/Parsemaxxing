@@ -47,7 +47,13 @@ def request(
         r = conn.getresponse()
         data = r.read()
         if r.status >= 300:
-            raise RuntimeError(f"{method} {path}: HTTP {r.status}")
+            try:  # the envelope's message is written for the client (e.g. a data-policy refusal)
+                why = json.loads(data)["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                why = ""
+            raise RuntimeError(
+                f"{method} {path}: HTTP {r.status}" + (f": {why}" if why else "")
+            )
         return json.loads(data)
     finally:
         conn.close()

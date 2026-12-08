@@ -6,7 +6,8 @@ LLM and sandbox Splunk connection tests. Mounted by api/app.py.
   setting holds its id; reads show only `{"set": bool, "updated_at"}`.
 - Groups with their own routes (DEDICATED) are listed but not read or written here: the LDAP
   group has the endpoint-change rules of /auth/ldap (bind password re-entered, sessions ended).
-- Scopes: until environments exist (Phase 17) only the platform and the v1 environment `lab`.
+- Scopes: the platform, an environment from the environments table, and a client of a shared
+  environment it belongs to; anything else is 404. The splunk group is set only for `lab`.
 - Every change is in `settings_history` (service and vault) and in `auth_events`, refused
   ones too (audited after the rollback).
 - Writes, export, import and the connection tests need an admin *session* (no API token);
@@ -109,12 +110,27 @@ class ImportBody(_Body):
 # --- helpers ---------------------------------------------------------------------------------
 
 
-def _scope(environment: str, client: str) -> Scope:
-    # shortcut: one environment (`lab`) and no clients until Phase 17 adds the environments
-    # table; then this checks the environment (and client) exists and the caller may see it.
-    if client or environment not in ("", config.V1_ENVIRONMENT):
+def _scope(store, environment: str, client: str) -> Scope:
+    """An existing environment, and a client only of a shared environment it belongs to."""
+    if client and not environment:
         raise HTTPException(404, "no such environment")
-    return Scope(environment)
+    if environment:
+        found = store.conn.execute(
+            "SELECT e.model, ec.customer_id FROM environments e LEFT JOIN environment_customers"
+            " ec ON ec.environment_id = e.id AND ec.customer_id = %s WHERE e.id = %s",
+            (client, environment),
+        ).fetchone()
+        if found is None:
+            raise HTTPException(404, "no such environment")
+        if client and found["customer_id"] is None:
+            raise HTTPException(404, "no such client in this environment")
+    return Scope(environment, client)
+
+
+def _group_at(cls: type[SettingsGroup], scope: Scope) -> None:
+    """The splunk group is the v1 sandbox's connection; other environments have nodes."""
+    if cls.GROUP == "splunk" and scope.environment not in ("", config.V1_ENVIRONMENT):
+        raise HTTPException(422, "Set this environment's Splunk connection on its nodes.")
 
 
 def _group(name: str) -> type[SettingsGroup]:
@@ -252,7 +268,7 @@ def history(
 ) -> list[dict]:
     """Newest first. Secret changes show only that they happened (no value, `redacted`).
     Viewers do not see the ldap, auth and vault rows."""
-    scope = None if all_scopes else _scope(environment, client)
+    scope = None if all_scopes else _scope(store, environment, client)
     exclude = () if p.role == Role.ADMIN else ADMIN_HISTORY
     rows = SettingsService(store.conn, {}).history(scope, group, limit, before, exclude)
     return [
@@ -277,7 +293,7 @@ def history(
 def export(
     who: AdminSession, request: Request, store: StoreDep, environment: ScopeQuery = ""
 ) -> dict:
-    doc = _service(request, store).export(_scope(environment, ""))
+    doc = _service(request, store).export(_scope(store, environment, ""))
     doc["groups"] = {k: v for k, v in doc["groups"].items() if k not in DEDICATED}
     _audit(request, store, who, "settings_export", scope=environment or "platform")
     return doc
@@ -286,7 +302,9 @@ def export(
 def _import_plan(request: Request, store, body: ImportBody):
     if bad := set(body.doc.groups) & set(DEDICATED):
         raise HTTPException(422, f"an import cannot change {', '.join(sorted(bad))} settings")
-    scope = _scope(body.environment, body.client)
+    scope = _scope(store, body.environment, body.client)
+    if "splunk" in body.doc.groups:
+        _group_at(SplunkSettings, scope)
     svc = _service(request, store)
     try:
         changes = svc.plan_import(body.doc.model_dump(), scope)
@@ -357,18 +375,19 @@ def get_group(
     environment: ScopeQuery = "",
     client: ScopeQuery = "",
 ) -> dict:
-    return _view(request, store, _group(group), _scope(environment, client))
+    return _view(request, store, _group(group), _scope(store, environment, client))
 
 
 @router.put("/settings/{group}")
 def put_group(
     group: GroupName, body: SettingsBody, who: AdminSession, request: Request, store: StoreDep
 ) -> dict:
-    cls, scope = _group(group), _scope(body.environment, body.client)
+    cls, scope = _group(group), _scope(store, body.environment, body.client)
     where = scope.environment or "platform"
     values = dict(body.values)
     secret_values = {k: v for k, v in values.items() if k in cls.secret_fields()}
     try:
+        _group_at(cls, scope)
         for name, value in secret_values.items():
             _check_secret_value(request, cls, scope, name, value)
         if cls.GROUP == "auth" and (values or body.unset):

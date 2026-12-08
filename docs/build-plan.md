@@ -26,10 +26,10 @@ Updated at the end of every phase.
 | 13 | Authentication and RBAC | — | Built, in review (deferred items listed in the phase) | |
 | 14 | LDAP | — | Built, in review (deferred items listed in the phase) | |
 | 15 | App shell and UX architecture | — | Built, in review (deferred items listed in the phase) | |
-| 16 | LLM providers and per-agent models | — | Planned | |
-| 17 | Customers, environments and topology | — | Planned | |
-| 17b | Add-on version control | — | Planned | |
-| 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Planned | |
+| 16 | LLM providers and per-agent models | — | Built, in review (deferred items listed in the phase) | |
+| 17 | Customers, environments and topology | — | Built, in review (deferred items listed in the phase) | |
+| 17b | Add-on version control | — | Built, in review (deferred items listed in the phase) | |
+| 17c | Parsing coverage: CIM library, data model selection, spec key table, formats | — | Built, in review (deferred items listed in the phase) | |
 | 18 | Deployment pipeline | — | Planned | |
 | 19 | Analytics dashboard | — | Planned | |
 | 20 | Knowledge base (RAG) | — | Planned | |
@@ -817,7 +817,7 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 | Vault: AES-256-GCM envelope encryption, AAD binding, KEK file (`make secrets`, also run by `make setup` and `make up`), `rotate-kek`, redaction in `repr` | Built. Relay SSH key generation and expiry tracking come later (Phases 18, 17) |
 | Bootstrap slim-down and `parsemaxxing settings import-env` | Built. The wizard listing removable `.env` keys was not built in Phase 15 (needs an engine API) |
 | Ledger hash chain and `parsemaxxing ledger verify` | Built. No external anchor yet (threat model R20) |
-| Backups: `parsemaxxing backup` / `restore`, `make backup` / `restore`, `restore-test` in CI | Built for the database. The package store joins backups in Phase 17b |
+| Backups: `parsemaxxing backup` / `restore`, `make backup` / `restore`, `restore-test` in CI | Built for the database. Since Phase 17b `make backup` / `make restore` and `restore-test` also cover the package store; the CLI backup stays database-only |
 | Error envelope with request id and security headers | Built |
 | Make targets | Built: `secrets`, `e2e`, `lock`, `digests`, `sbom`, `scan`, `backup`, `restore`, `restore-test`. `make relay-test` is deferred to the relay work |
 
@@ -1033,6 +1033,20 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 **Goal:** any provider and model, chosen per agent, with egress rules and costs (7.6).
 **Owners:** `agents-ai` (`llm/`, adapters, probe), `frontend` (provider and agent screens).
 
+### Status (Nov 29, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| `llm/` package, one `complete(schema, messages, budget)` interface | Built: `openai` SDK adapter (`openai_compatible`, `azure_openai`) and `anthropic` SDK adapter (`anthropic` 2.8.0, hashed lock); agents call `LLMClient.structured(..., agent=...)`. SDK clients never follow redirects and never read their environment variables; a hosted provider needs https |
+| Provider registry, presets, probe | Built: migration 010 (`llm_providers`, `llm_assignments`), 9 presets, `hosted`/`on_prem` flag, prices, limits; Test tries `json_schema` strict, then tool call, then JSON mode with validation (no SDK retries). Keys write-only in the vault. Routes in `api/llm_api.py`, audited in `auth_events`. Prices default to 0, so cost caps do not limit a provider left at 0 (the UI warns) |
+| Per-agent primary and fallback | Built: only providers that passed Test can be assigned; the fallback is used only on infrastructure errors and only if egress allows it; bad output is retried on the primary (cap 2). A fallback that answers with bad output can be called again on the next retry, within the retry cap |
+| Egress policy and masking hook | Built: `data_policy.hosted_models_allowed` at platform, environment and client scope, default **false** (fail safe until masking, Phase 21). Until jobs carry a scope (Phase 17), any scope that forbids hosted models blocks them for every job. Refused at upload (409), at claim and before each call; `_outgoing` in the LLM client is the one choke point (pass-through until Phase 21). Setup checklist item `data_policy`. `run --local` uses the v1 provider without an egress check |
+| Budgets, kill switch, cost per call | Built: per-run token and cost caps (kept across a job resume), daily token budget and daily cost cap across providers, per-provider slots; `llm_call` ledger event per call; `cost_usd` per job and per day. The run cost cap is checked before each call, so one call can go over it. A job stopped by the daily cap waits without a reason shown to the user |
+| Provider names out of code and prompts | Built: provider names appear only as preset data |
+| Screens | Built: LLM providers and agents (providers table, add and edit with presets, Test result per mode, Remove, agents table with status, kill switch with confirmation), kill-switch banner on every page, Budgets (meters, "Cap reached"), Data policies (confirmation before allowing hosted models; per customer planned in 17, retention planned in 21). Probe errors show raw exception class names (`ux` review L8, open) |
+| v1 compatibility | Built: with an empty registry the `llm` settings group is the hosted provider `default`; an `http://` v1 URL must be registered as an on-prem provider. `make first-run` and the API-based demos need hosted models allowed or an on-prem provider |
+| Two providers of different kinds pass the probe and run the fixtures | Built against fake SDK clients and a fake Splunk (`engine/tests/llm/test_llm_two_providers.py`, `test_llm_worker_registry.py`); the lab run with real keys is the owner action below, not done yet |
+
 ### Deliverables
 - `llm/` package with one `complete(schema, messages, budget) -> (object, usage)` interface; `openai` SDK adapter (OpenAI-compatible, Azure) and `anthropic` SDK adapter.
 - Provider registry with presets, `hosted`/`on_prem` flag, prices, limits; capability probe ("Test").
@@ -1070,9 +1084,24 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 **Goal:** Parsemaxxing knows every Splunk environment it works with, its customers, nodes, roles, versions and credentials, and tests each connection (7.1, 7.5 scopes, D1, D3, D10).
 **Owners:** `splunk` (topology detection, connectivity tests, versions), `engine` (data model, tenant base search), `frontend` (environment screens and wizard).
 
+### Status (Dec 3, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| Tables; `jobs` gains `customer_id`, `sandbox_id`, `kind` | Built: migration `011_environments.sql` (`customers`, `environments`, `environment_customers`, `nodes`, `credentials`; credentials hold vault secret ids only). Upload takes optional `customer` and `sandbox` |
+| v1 Splunk as a sandbox | Built as the sandbox **`lab`**, not `local-sandbox`: settings rows, vault secrets and URLs already use `lab`. Its one node is virtual and read-only, from the `splunk` settings group (Settings → Sandbox Splunk). Shortcut: **only `lab` runs jobs** (refused at upload and at claim on any other sandbox) until the worker builds a Splunk client per sandbox |
+| Auto-discover, admin confirms each node, multi-role nodes | Built: `environments/topology.py` reads server info and roles, SHC members and deployer, cluster manager and peers, search peers and deployment server clients; nothing is stored until ticked; the token is stored only on the entry node (P17-H1). Deployment server clients are marked unverified and get no token (R35). Role mapping is a heuristic until Q13; DS client fields are unproven until Q14. Tested against fake transports; the owner lab run is not done |
+| Connectivity test per node | Built as a button per node and "test all": dns, tcp, tls, auth, capabilities, version, roles, token expiry; 30 s per node test, 120 s for "test all". **Cut:** the 15-minute scheduled test |
+| Supported versions and CIM table in `environments/versions.py` | Built: 10.2, 10.4, 10.6; minimum 10.2 with the D10 message; CIM minimum 6.3.0 for 10.2 to 10.6 and 8.5.0 for 10.7 and later; the lab probes read the same table |
+| Service-account script | Built: `role_script` with the read role's `indexes` (P17-L4); passwords prompted at run time, never in the script. The read role keeps `_internal`, `list_all_objects` and `rest_properties_get` until Q16 (R34) |
+| Tenant base-search helper | Built and adversarially tested (`environments/tenant.py`): one allowlisted index, the v1 search guard for the pipeline, no `index` terms in the pipeline, overlaps and shared indexes refused (P17-L5, R36). No production search calls it yet (first in Phases 18 and 21) |
+| Settings scopes, isolation, clone, export and import | Built: scopes from the tables, secrets in the node's own scope, another environment's ids are 404, clone copies non-secret settings only. Egress per job: platform, sandbox and every environment of the job's customer (and its client scope when shared); a job without a customer is refused while any stored scope forbids hosted models (P17-H2). **Cut:** per-environment export and import |
+| Screens | Built: Environments and Customers tabs, environment pages (Overview, Connection, Credentials, Clients and indexes, Sandbox, Data policy, History, Danger zone), the add-environment wizard, the customer and environment switcher, a Customer picker on New run. Deployment, CIM and versions, and Discovery and drift tabs say planned. `ux` review `docs/ux/reviews/17.md`: three blocking items fixed; follow-ups listed there |
+| Handoff-only environments | Built: no node is tested and nothing touches the network; versions are entered by hand |
+
 ### Deliverables
 - `customers`, `environments`, `environment_customers`, `nodes`, `credentials` tables; `jobs` gains `customer_id`, `sandbox_id`, `kind`.
-- Migration of the v1 Splunk into the sandbox `local-sandbox`.
+- Migration of the v1 Splunk into the sandbox `local-sandbox` (built as `lab`: settings, vault and URLs already use that id).
 - Auto-discover topology from one search head URL and token, admin confirms each node; multi-role nodes.
 - Connectivity test per node (button and every 15 minutes), including capabilities, version, token expiry.
 - Supported versions and CIM compatibility table in `environments/versions.py`.
@@ -1112,6 +1141,18 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 
 **Goal:** every add-on version is kept forever, viewable, downloadable, comparable and revertable without losing newer ones (7.15, D9; masked regression sets from 7.19).
 **Owners:** `engine` (registry, API, CLI), `splunk` (`ta_store/`, conf diff), `frontend` and `ux` (Add-ons screens), `devops` (store volume, backups), `qa`.
+
+### Status (Dec 4, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| `ta_store/` on its own volume, hash checked on every read, in backups | Built: `PackageStore` (`<root>/<sha256>.tgz`, 0444, hard link that never overwrites, no delete method), `PARSEMAXXING_TA_STORE` (Docker volume `ta-store`). Every read path records `integrity_failed` and an audit alert. `make backup` / `make restore` and the CI `restore-test` cover the store; `parsemaxxing backup` stays database-only |
+| v1 migration into the store | Built: `orchestrator/store_migration.py`, at the end of `parsemaxxing migrate` and as `parsemaxxing addons migrate-store` (exit 5 on missing or mismatch); one `store_migration` event per version; `GET /addons/migration` (admin) |
+| Version metadata; deprecate and undeprecate | Built as migration `012_addon_versions.sql`: `parent_version`, `test_sha256`, `changelog`, `approved_by` set at insert only. **Changed:** no `store_key` column; store keys are in the new insert-only `ta_artifacts` table so the v1 migration never updates a version row (design 7.15) |
+| File viewer, download with `SHA256SUMS`, compare any two versions | Built (in memory, capped; structured rows, no diff markers; downloads audited, the browser checks the hash). **Cut:** compare with installed (Phase 18; shown as planned) |
+| Revert on the sandbox | Built for `lab` only, from the stored bytes; any other environment is 409 naming Phase 18; a deprecated version needs a typed confirmation. The revert accepts an admin API token so the CLI works (P17b-L3, R37, owner to accept) |
+| Masked regression set | Built with a minimal masker pulled forward from Phase 21 (`masking/`, per-set random key, no map stored): kept only when the secret scan is clean, no original token survives, the final checks pass on it and the approval names its SHA-256. Updates re-test against it, else v1 kept samples, else a visible note |
+| API, CLI, Add-ons screens | Built: `/addons` routes (`/tas` routes kept as aliases), CLI `versions`, `show`, `diff`, `download`, `rollback [environment]`, `approve --masked-sha256`, `addons migrate-store`; Add-ons list, add-on page (timeline, lineage tree, where it runs: `lab` only), version page, compare page; `/tas` redirects to `/addons`; "Masked regression set" on the approval report. `ux` review `docs/ux/reviews/17b.md`: follow-ups F2 to F5 and F10 to F15 open; the manual screen-reader pass is not done |
 
 ### Deliverables
 - `ta_store/`: content-addressed, write-once store on its own volume; hash checked on every read; included in backups.
@@ -1155,6 +1196,16 @@ Each phase builds the design sections it names in [design.md](design.md#v2-platf
 
 **Goal:** every CIM data model of each environment's CIM version, automatic data model selection, per-version spec keys in the gate, and the full format matrix (7.16, 7.17, the spec part of 7.12).
 **Owners:** `splunk` (CIM library, spec parser, key table, formats, validator rules), `agents-ai` (Profiler and CIM mapper changes), `frontend` and `ux` (CIM library screen), `qa` (fixtures).
+
+### Status (Dec 8, 2026: built, in review)
+
+| Deliverable | Status |
+| --- | --- |
+| CIM library | Built: upload per version (6.3.0 to below 9.0.0, app `Splunk_SA_CIM`, optional `expected_sha256`), in-memory safe tar with a counting decompressor (`tools/safe_tar.py`), only `default/app.conf` and `default/data/models/*.json` read, bytes in the write-once package store, insert-only `cim_packages` and `cim_models` (migration 013). Exact-version match per environment with the block message; local changes per model (`unknown` when unreadable, pending Q21); package or modified definitions per environment. Install on the sandbox: `lab` only, `confirm_sha256` must equal the stored hash, refused while a run is active, `cim_installed` ledger event. **Changed:** `cim.library_required` defaults to false, so a missing package falls back to the bundled test catalog with a warning (residual risk R42) |
+| Automatic data model selection | Built: format hint to the Profiler, fit score from `fieldsummary`, CIM mapper `select`, `fit.check_selection` with one retry, one return to selection per run, no-fit builds without CIM, "Data model selection" in the approval report, `jobs.cim_version` and `jobs.cim_definitions`. `cim.min_fit` 0.5 |
+| Spec bundles and key table | Built: collected from the sandbox through read-only volume subpath mounts (`system/README`, `system/default`, `splunk.version`; Docker Engine 26+, Compose 2.23.1+) or uploaded; parser, per-version key table; unknown keys blocked, deprecated warned, "key check skipped" without a bundle; an upload for another version is 409 `version_mismatch` unless confirmed. **Deferred:** the deployment plan re-check against a production version (Phase 18) |
+| Format matrix | Built: every format, detection, `LogProfile` fields, gate keys, Validator rules, `defusedxml` 0.7.1, 27 synthetic fixtures with adversarial variants, [formats.md](formats.md). Nothing cut. Pending Q20: header-defined formats use search-time `DELIMS`/`FIELDS`; `INDEXED_EXTRACTIONS` stays forbidden. Lab evidence pending |
+| API and screens | Built: `/cim/library`, `/environments/{eid}/cim` (read, set, refresh, install), `/specs` (list, upload, collect), all in the route policy, writes on an admin session only and audited; Environments → CIM library, version and model pages, Spec bundles, the environment's CIM and versions tab, the install dialog, the profile review format check and the report's "Data model selection". No CLI writes. Upload bodies stream through the web proxy with a cap and the engine authenticates before reading them (P17c-M3). `ux` review `docs/ux/reviews/17c.md`: must-fix items fixed, follow-ups F4 to F18 open, manual screen-reader pass not done |
 
 ### Deliverables
 - CIM library: upload `Splunk_SA_CIM` per version, safe extraction of model JSON only, normalization of all models, exact-version match per environment, local-changes check, sandbox installed from the library.

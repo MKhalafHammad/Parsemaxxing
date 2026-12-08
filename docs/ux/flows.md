@@ -1,6 +1,6 @@
 # User flows
 
-Status: **planned**. Each flow names the phase that builds it. Words follow [copy.md](copy.md); screens are specified in [screens.md](screens.md), [screens-environments.md](screens-environments.md) and [screens-settings.md](screens-settings.md).
+Status: **planned**. Each flow names the phase that builds it. Words follow [copy.md](copy.md); screens are specified in [screens.md](screens.md), [screens-environments.md](screens-environments.md), [screens-addons.md](screens-addons.md), [screens-cim.md](screens-cim.md) and [screens-settings.md](screens-settings.md).
 
 Example data used throughout: vendor Acme (add-on `TA-parsemaxxing-acme-fw`), customers Globex and Initech, environments `globex-prod` (dedicated, SHC plus two HFs, one of them an HF-DS), `msp-shared-1` (shared, Globex and Initech), sandbox `sbx-10-6`, hosts under `example.com`, addresses from 192.0.2.0/24.
 
@@ -68,27 +68,30 @@ Draft: every step saves on Continue; the environment is listed as "Draft" and th
 4. The run workspace shows the phase rail, the Now banner, attempts, gate verdicts, checks and the activity feed live (kept from v1).
 5. If profile review is on: F5. Then stages run. Then approval: F6.
 
-What can go wrong: data policy blocks the run (egress error from [copy.md](copy.md#error-pattern), shown before Start run is enabled); CIM version missing for the target (start allowed, the CIM stage is marked "Blocked: upload Splunk_SA_CIM 8.5.1" and the run ends as a parsing-only add-on, said before start); sandbox failing (start disabled with the environment link); budget or kill switch (the run pauses with a banner naming the cap and who can raise it).
+What can go wrong: data policy blocks the run (egress error from [copy.md](copy.md#error-pattern), shown before Start run is enabled); CIM version missing for the target (start allowed, the summary says "CIM checks blocked: upload Splunk_SA_CIM 8.6.0. This run will build a parsing-only add-on.", the CIM stage is marked blocked with the same words; while `cim.library_required` is off the run uses the bundled test catalog instead and says so in warning tone); no spec bundle for the target's Splunk version (start allowed, "Settings key check: skipped" in the summary, the gate verdicts and the report, never shown as passed); sandbox failing (start disabled with the environment link); budget or kill switch (the run pauses with a banner naming the cap and who can raise it).
 
 ## F5. Profile review with the format check (v1, extended in Phase 17c)
+
+Screen: [screens-cim.md](screens-cim.md#profile-review-format-check-run-workspace).
 
 1. "Needs you" → Review profile. The workspace opens on the Profile review phase.
 2. The Profiler's findings with field coverage meters (kept). New in 17c, at the top: **Format check**: "Code detected: syslog with an embedded CEF payload. Profiler says: syslog with CEF payload. They agree." When they disagree: a warning card, "Code detected CEF; the Profiler says key=value. Pick the format Splunk should use:" with both options as radio buttons, each with the evidence (signature lines matched, 3 example lines as escaped text).
 3. Time source (syslog with payload): "Event time comes from: the syslog header / the payload's own time", Profiler's choice preselected with its reason.
-4. Encoding, header lines (CSV, W3C), payload format, time zone when the raw timestamp has no offset (kept).
-5. Corrections are marked "You changed this" (kept). Confirm profile.
+4. Encoding, header lines (CSV, TSV, W3C), payload format, time zone when the raw timestamp has no offset (kept). The "CIM targets" row is removed: profile review no longer shows or asks about data models (7.16).
+5. Corrections are marked "You changed this" (kept). Confirm profile sends the chosen format and time source.
 
 What can go wrong: disagreement left unresolved (Confirm disabled, the card says why); header lines that look like events (shown with a "Header line, never counted" tag).
 
 ## F6. Approval, including the data model decision (v1, extended in 17c and 18)
 
 1. "Needs you" → Review and decide. The approval report opens (kept: summary, CIM meters, attempts per phase, holdout, how it was validated, raw vs parsed, configuration view, update row diff and `local/` overrides).
-2. **Decisions the agents made → Data model** (17c), in this order:
+2. **Decisions the agents made → Data model selection** (17c, [screens-cim.md](screens-cim.md#approval-report-data-model-selection)), in this order:
+   - Definitions used: "Judged with Splunk_SA_CIM 8.5.1 (package definitions, from the library)", or the environment's modified definitions, or "Bundled test catalog" (warning).
    - Plain summary: "The CIM mapper mapped `action=allow|deny` events to Network_Traffic (All_Traffic) and `type=ips` events to Intrusion_Detection. It rejected Web and Network_Sessions."
    - Per event category: chosen model and dataset, fit score bar with the number ("9 of 10 required fields filled"), the Splunk CIM check result next to it.
    - Field-level plan (table, expandable): CIM field, source field, values that prove it (`dest_port` ← `dstport`: 443, 53, 22), coverage; "Not in the source" rows; enum mappings (`deny`, `drop` → `blocked`) with counts and any unmapped value ("`reset` (12 events) is not mapped").
    - Rejected alternatives: each with its fit score and the reason in one line.
-   - Flags from code bounds: "The choice cites fields the fit score could not see", "Selection was re-run once after the CIM checks".
+   - Flags from code bounds, shown before the categories: "The choice for ips cites fields the fit score could not see" (fit below the minimum, allowed and flagged), "Selection was re-run once after the CIM checks", unmapped values with counts.
    - "No CIM model fits" shows the reason and "This add-on is built without CIM mapping."
 3. References used (Phase 20): chunk title, tier, version, page; tier 7 marked "example from <add-on>, not verified".
 4. Production preview (Phase 18, optional, second option): shown next to the sandbox result, labelled "Preview on production (read-only, extra)". Never replaces the sandbox result.
@@ -116,18 +119,19 @@ Viewer: sees plans, impact, console, results; every button disabled with "Admin 
 
 ## F8. Add-on versions: find, view, compare, download, revert, roll forward (Phase 17b; per production environment once Phase 18 lands)
 
-Goal check: answer "what changed between 1.2.0 and 1.4.0, and what runs in production now?" in under a minute.
+Screens: [screens-addons.md](screens-addons.md). Goal check: answer "what changed between 1.2.0 and 1.4.0, and what runs in production now?" in under a minute. In Phase 17b the second half reads "what runs on `lab` now": only the sandbox `lab` installs add-ons until deployments arrive (Phase 18).
 
-1. **Find**: Add-ons list, or global search "acme-fw 1.2". The list shows each add-on's latest version and a compact "where it runs" summary ("globex-prod 1.4.0 · msp-shared-1 search heads 1.3.0, Initech HFs 1.3.0").
-2. **Add-on page**: version timeline (newest first, with Latest, Deprecated, Integrity failed badges, who approved, from which run) and a lineage tree toggle (parent links; a revert then update shows a branch). Above it, the **Where it runs** table: environments grouped by customer, rows per tier, the version on each, "Newer version available" when behind.
-3. **View files**: a version's Files tab: tree (only allowlisted files), `.conf` in the editor-style pane with "Explain settings", CSV lookups as a table, size cap message for big files ("Showing the first 2,000 lines of 9,100. [Download package]").
-4. **Compare any two**: "Compare versions" opens two pickers (from, to; any pair, either order) defaulting to the previous and the selected version; "Swap". Summary first: "3 files changed, 1 added. props.conf: 2 stanzas changed, 4 settings added." Then per file the setting-level diff as rows, then the side-by-side text. Deep link copies the URL.
-5. **Compare with installed**: pick an environment (and tier for split environments); shows version vs effective settings read back, `local/` overrides flagged "Set in local/ on the target, not from this add-on".
-6. **Download**: promoted `.tgz` plus `SHA256SUMS`; "Tested package" under "More". The hash is shown in full before download. Audited; viewers can download.
-7. **Revert**: version page → "Deploy this version…" (for older versions the label is "Revert an environment to this version…"). The dialog picks customer and environment, then shows: current version on each tier, target version, and in a highlighted line "**Newer versions are kept.** 1.3.0 and 1.4.0 stay in the registry and can be deployed again at any time." Plus "Index-time changes affect only data indexed after the revert." It creates a deployment (F7). If the revert removes a routing transform, the plan states the negative routing test re-runs.
-8. **Roll forward**: on the add-on page, after a revert, the environment row shows "Runs 1.2.0 · Newer version available: 1.4.0 [Deploy 1.4.0…]". The timeline marks reverts and roll forwards as events between versions.
+1. **Find**: Add-ons list, or global search "acme-fw 1.2". The list shows each add-on's latest version and what runs on `lab` ("Runs on lab 1.2.0 · Latest 1.4.0 · lab runs an older version"). From Phase 18 it adds a compact per-environment summary ("globex-prod 1.4.0 · msp-shared-1 search heads 1.3.0, Initech HFs 1.3.0").
+2. **Add-on page**: **Where it runs** first (17b: one row, `lab`, with "Newer version available: 1.4.0" when behind; from Phase 18 environments grouped by customer, rows per tier). Then the version timeline (newest first, with Runs on lab, Latest, Deprecated, Integrity failed, Package missing, No regression set badges, who approved, from which run, reverts and deprecations as events between versions) and a lineage tree toggle (parent links; a revert then update shows a branch).
+3. **View files**: a version's Files tab: tree (only allowlisted files), `.conf` in the editor-style pane with "Explain settings", CSV lookups as a table, escaped text, size cap message for big files ("Showing the first 2,000 lines of 9,100. [Download package]"). The selected file is a deep link (`?file=default/props.conf`).
+4. **Compare any two**: "Compare versions" opens two pickers (from, to; any pair, either order) defaulting to the previous and the selected version; "Swap". Summary first: "From 1.2.0 to 1.4.0: 2 files changed, 1 added. props.conf: 2 stanzas changed, 4 settings added." Then per file the setting-level diff as rows, then the side-by-side text. "Copy link" copies the URL.
+5. **Compare with installed**: **planned (Phase 18)**. Shown disabled with "Planned (Phase 18)". When built: pick an environment (and tier for split environments); shows version vs effective settings read back, `local/` overrides flagged "Set in local/ on the target, not from this add-on".
+6. **Download**: promoted `.tgz` plus `SHA256SUMS`; "Download tested package" under More. The hash is shown in full before download. Audited; viewers can download.
+7. **Revert (17b: sandbox `lab` only, admin)**: version page → "Revert lab to this version…" (when lab runs a newer version). The dialog names `lab` (Sandbox, not a production environment), what lab runs now, the target version and its SHA-256, and in a highlighted line "**Newer versions are kept.** 1.3.0 and 1.4.0 stay in the registry; you can roll lab forward to them at any time." Plus "Index-time changes affect only data indexed after the revert." and "No production environment is touched." A deprecated target needs its version typed. The install happens on confirm (no deployment or approval on the sandbox); the button shows "Reverting lab…" until it finishes. **From Phase 18** the same dialog picks customer and environment, shows the current version per tier, and creates a deployment (F7) with the typed environment name; if the revert removes a routing transform, the plan states the negative routing test re-runs.
+8. **Roll forward**: after a revert, the add-on page's `lab` row shows "Runs 1.2.0 · Newer version available: 1.4.0 [Roll lab forward to 1.4.0…]"; the version page of a newer version offers "Roll lab forward to this version…". The timeline marks reverts and roll forwards as events between versions.
+9. **Deprecate (admin)**: More → "Deprecate…" with a required reason; the version stays viewable, downloadable and comparable; installing it needs the version typed. "Remove deprecation…" undoes it with a reason; both are kept in the history.
 
-What can go wrong: integrity failed (version page shows the error, download and deploy disabled, Security health link); file too large; compare with installed on a handoff-only environment ("No connection: compare with installed needs the read API").
+What can go wrong: integrity failed (version page shows the error, files, download, compare and install disabled; admins get a Security health link and a "Needs you" item); package missing after the v1 migration (same disabled set; admins see the migration notice on the list with the command to re-run); file too large or not in the version's file list (message, no request); `lab` unreachable during a revert ("lab was not changed, or the change didn't finish", link to Sandbox Splunk settings); compare with installed on a handoff-only environment (Phase 18: "No connection: compare with installed needs the read API").
 
 ## F9. Discovery to run (Phase 21; overlay in 21b)
 
@@ -173,7 +177,7 @@ What can go wrong: expiry above 90 days (inline rule); closing the dialog before
 ## F13. Bring an offline environment in (Phase 17 environment, 17c specs and CIM, 20 knowledge pack)
 
 1. Add environment → "Handoff only (no network path)". The wizard asks for topology by hand: nodes with roles, Splunk version per node, installed CIM version. It says: "Connection tests, impact searches and post-deploy verification are skipped for this environment."
-2. **Spec bundle**: CIM and versions tab → "Upload spec bundle". Shows the exact command to run on any node: `tar czf specs.tgz -C $SPLUNK_HOME/etc system/README system/default/props.conf splunk.version` with Copy. After upload: version read from `splunk.version` and checked against the environment's version; mismatch shown before saving.
+2. **Spec bundle**: Environments → Spec bundles (or the environment's CIM and versions tab, "Upload spec bundle for 10.4.2…") → "Upload spec bundle". Shows the exact command to run on any node: `tar czf specs.tgz -C $SPLUNK_HOME/etc system/README system/default/props.conf splunk.version` with Copy. After upload: version read from `splunk.version` and checked against the environment's version; mismatch shown before saving.
 3. **CIM definitions**: Environments → CIM library → upload `Splunk_SA_CIM` of the same version (downloaded from Splunkbase by the team); or, if the environment has local data model changes, upload its definitions on the CIM and versions tab.
 4. **Knowledge pack** (Phase 20): Knowledge → Import → "Import a signed pack": signature checked against a registered public key, every file hash checked, then quarantine; an admin approves.
 5. Deploy works in handoff mode only; verification becomes a manual checklist.
@@ -183,3 +187,19 @@ What can go wrong: unsigned or tampered pack (refused, names the first bad file)
 ## F14. Second environment, isolated (Phase 17)
 
 The walkthrough that proves the isolation requirement lives in [screens-environments.md](screens-environments.md#isolation-walkthrough).
+
+## F15. Keep CIM definitions and spec bundles current (Phase 17c)
+
+Screens: [screens-cim.md](screens-cim.md). Example: initech-prod runs Splunk 10.4.2 and Splunk_SA_CIM 8.6.0; the library has 6.3.0 and 8.5.1; lab runs 10.6.1 and 8.5.1.
+
+| # | Step | Admin sees and does |
+| --- | --- | --- |
+| 1 | Notice | "Needs you": "Upload Splunk_SA_CIM 8.6.0, the version installed in initech-prod". initech-prod's card and its CIM and versions tab say the same with "CIM work blocked". |
+| 2 | Get the package | Downloads Splunk_SA_CIM 8.6.0 from Splunkbase under the team's account (outside Parsemaxxing; the dialog links the Splunkbase page and says Parsemaxxing never fetches it). |
+| 3 | Upload | Upload Splunk_SA_CIM 8.6.0… (from "Needs you", the Missing row or the tab). Progress, then "Splunk_SA_CIM 8.6.0 added. 26 data models read." and "initech-prod can run CIM work again." |
+| 4 | Sandbox | initech-prod's Sandbox tab: "lab runs Splunk_SA_CIM 8.5.1. [Install CIM 8.6.0 on lab…]". The dialog names lab as the sandbox, the linked environments affected and the SHA-256. Runs for initech-prod wait until lab runs the same version. |
+| 5 | Local changes | initech-prod's CIM and versions tab → Refresh from initech-prod. Per model: Same as package, Modified in this environment (with differences), Unknown (never treated as the same, pending Q21). If a model is modified, the admin chooses "package definitions" or "initech-prod's definitions" (confirmed, audited). |
+| 6 | Spec bundle | The tab's Splunk versions table says "Missing: key check skipped" for 10.4.2. The admin copies the `tar` command, runs it on any initech-prod node and uploads the archive (Upload spec bundle for 10.4.2…). For lab: "Collect from lab". |
+
+Decision points: package or modified definitions (step 5); installing a different CIM version on a sandbox shared with other environments (step 4, the dialog lists them).
+What can go wrong: package refused (traversal, links, oversized, version outside 6.3.0 to below 9.0.0, no version: [refusal messages](screens-cim.md#refusal-messages)); same version uploaded again with different bytes (refused, write-once); the read token can't read `apps/local` or `datamodel/model` (error with "Enter it by hand" for the version; local changes stay Unknown); lab busy with a run (install refused until it finishes); spec bundle for another Splunk version than expected (shown before saving).

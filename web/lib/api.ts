@@ -93,6 +93,33 @@ export type SettingField = { source: SettingSource; read_only: boolean; secret: 
 export type SettingsView = { group: string; scope: { environment: string; client: string; level: string }; version: number; fields: Record<string, SettingField> };
 export type SettingsChange = { group: string; field: string; old: unknown; new: unknown };
 export type HistoryRow = { id: number; at: string; actor: string; environment: string; client: string; group: string; field: string; action: string; old: unknown; new: unknown; redacted: boolean };
+// Phase 16 provider registry and per-agent models (engine api: /llm/*). The API key is never
+// returned: only `api_key_set` and when it was last changed.
+export type LlmKind = "openai_compatible" | "azure_openai" | "anthropic";
+export type Hosting = "hosted" | "on_prem";
+export type ProbeResult = { ok: boolean; mode: string | null; tries: { mode: string; ok: boolean; error: string | null }[]; latency_ms: number; usage: { input_tokens: number; output_tokens: number; cost_usd: number } };
+export type LlmPreset = { name: string; kind: LlmKind; base_url: string; hosting: Hosting };
+export type ProviderFields = {
+  id: string;
+  name: string;
+  kind: LlmKind;
+  preset: string | null;
+  base_url: string;
+  model: string;
+  azure_deployment: string | null;
+  azure_api_version: string | null;
+  hosting: Hosting;
+  timeout_s: number;
+  concurrency: number;
+  context_window: number | null;
+  max_output_tokens: number | null;
+  price_in_per_mtok: number;
+  price_out_per_mtok: number;
+};
+export type LlmProvider = ProviderFields & { api_key_set: boolean; api_key_updated_at: string | null; probe: ProbeResult | null; used_by: string[]; source: "registry" | "v1"; version: number; updated_at: string | null; problem?: string | null };
+export type BlockedBy = { environment: string; client: string; provider: string };
+export type AgentAssignment = { agent: string; primary: string | null; fallback: string | null; version: number; built: boolean; blocked_by: BlockedBy[] };
+export type LlmUsage = { tokens_today: number; cost_today_usd: number; daily_token_budget: number; daily_cost_cap_usd: number; run_token_ceiling: number; run_cost_cap_usd: number; kill_switch: boolean; budget_hits_7d: number };
 export type TestResult = { ok: boolean; reason: string | null; message: string; latency_ms: number; tokens?: number | null; model?: string };
 export type SplunkTest = { ok: boolean; tokens: Record<"search" | "deploy", TestResult>; version: string | null; version_supported: boolean | null; cim_installed: boolean | null; tls_verify: boolean; host: string; port: number };
 
@@ -140,7 +167,46 @@ export type Decisions = {
     first_time: number;
   };
   values: { cim_field: string; from: string; pairs: { from: string; to: string; count: number }[]; identity?: boolean; distinct?: number; unavailable?: string }[];
+  cim_selection?: CimSelection | null;
 };
+// Phase 17c data model selection (orchestrator/run.py selection_record), every string agent or log text.
+export type FieldPlan = { cim_field: string; source_field: string | null; values: { value: string; count: number | null }[]; shape: string | null; required: boolean };
+export type ChosenModel = {
+  model: string;
+  dataset: string;
+  fit: number;
+  required_matched: number;
+  required_total: number;
+  reason: string;
+  fields: FieldPlan[];
+  enums: { cim_field: string; source_values: string[]; cim_value: string; events: number }[];
+  evidence: string[];
+  definition_sha256: string | null;
+  splunk: { passed: number; in_source: number; mapped: number; not_in_source: string[] } | null;
+};
+export type CategoryChoice = {
+  category: string;
+  models: ChosenModel[];
+  no_fit_reason: string | null;
+  rejected: { model: string; reason: string; fit: number | null }[];
+  unmapped: { model: string; cim_field: string; value: string; events: number }[];
+};
+export type CimSelection = {
+  catalog: { source: "library" | "bundled" | "modified" | null; version: string | null; environment: string | null };
+  warning: string | null;
+  blocked: string | null;
+  categories: CategoryChoice[];
+  chosen?: [string, string][];
+  reason_cites_unseen?: boolean;
+  flagged?: string[];
+  warnings?: string[];
+  refused_first?: unknown;
+  reselected?: { evidence: string } | null;
+  min_fit?: number;
+  cim_definitions?: Record<string, string>;
+};
+export type KeyCheck = { checked: boolean; skipped: boolean; splunk_version: string | null; unknown: string[]; deprecated: string[] };
+export type FormatHint = { format: string; payload_format: string | null; encoding: string; header_lines: number; confidence: number; evidence: string[] };
 export type Report = {
   events: ReportEvent[];
   mapping: { cim_field: string; kind: string; from: string; example: string }[];
@@ -151,6 +217,7 @@ export type Report = {
   /** "manifest": checked against a known answer (generator samples); "mechanical": any other log. */
   validation?: "manifest" | "mechanical";
   decisions?: Decisions;
+  key_check?: KeyCheck;
 };
 export type TA = { app: string; sourcetype: string; current_version: string; versions: string[] };
 export type Profile = {
@@ -164,9 +231,17 @@ export type Profile = {
   event_categories: string[];
   fields: { name: string; coverage: number }[];
   cim_targets: string[];
+  payload_format?: string | null;
+  encoding?: string;
+  header_lines?: number;
+  time_source?: "header" | "payload";
 };
 export type RunDetail = Job & {
   needs_timezone?: boolean;
+  format_hint?: FormatHint | null;
+  format_disagreement?: string | null;
+  cim_version?: string | null;
+  cim_definitions?: Record<string, string> | null;
   profile: Profile | null;
   stage_index: number | null;
   record: {
@@ -196,9 +271,23 @@ export class ApiError extends Error {
     readonly requestId: string,
     /** Seconds, from Retry-After on a 429 (rate limit). */
     readonly retryAfter: number | null = null,
+    /** Stable refusal fields some routes add to the envelope (Phase 17c uploads: reason, member, sha256). */
+    readonly extra: { reason?: string; member?: string | null; sha256?: string; version?: string } = {},
   ) {
     super(message);
     this.name = "ApiError";
+  }
+  get reason() {
+    return typeof this.extra.reason === "string" ? this.extra.reason : "";
+  }
+  get member() {
+    return typeof this.extra.member === "string" ? this.extra.member : "";
+  }
+  get version() {
+    return typeof this.extra.version === "string" ? this.extra.version : "";
+  }
+  get sha256() {
+    return typeof this.extra.sha256 === "string" ? this.extra.sha256 : "";
   }
 }
 
@@ -224,6 +313,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       typeof err?.code === "string" ? err.code : "",
       typeof err?.request_id === "string" ? err.request_id : (res.headers.get("x-request-id") ?? ""),
       res.status === 429 && /^\d{1,6}$/.test(res.headers.get("retry-after") ?? "") ? Number(res.headers.get("retry-after")) : null,
+      err && typeof err === "object" ? { reason: err.reason, member: err.member, sha256: err.sha256, version: err.version } : {},
     );
   }
   return body as T;
@@ -235,3 +325,57 @@ export const BACKGROUND: RequestInit = { headers: { "X-Pmx-Background": "1" } };
 
 export const postJson = <T,>(path: string, data: unknown, method = "POST") =>
   api<T>(path, { method, body: JSON.stringify(data), headers: { "Content-Type": "application/json" } });
+
+// Phase 17 customers, environments and nodes (engine api/environments_api.py). Credentials are
+// never returned: only whether each is set, when it changed and when it expires.
+export type Health = "ok" | "warning" | "failing" | "untested" | "offline";
+export type EnvKind = "sandbox" | "production";
+export type EnvModel = "dedicated" | "msp_shared";
+export type DeliveryMode = "handoff" | "managed";
+export type NodeRole = "standalone" | "search_head" | "shc_deployer" | "shc_member" | "cluster_manager" | "indexer" | "heavy_forwarder" | "deployment_server";
+export type Customer = { id: string; name: string; sample_retention_days: number; environments: string[]; version: number; created_at: string; updated_at: string };
+export type Environment = {
+  id: string;
+  name: string;
+  kind: EnvKind;
+  model: EnvModel | null;
+  customer_id: string | null;
+  customers: string[];
+  sandbox_id: string | null;
+  delivery_mode: DeliveryMode;
+  connected: boolean;
+  splunk_version: string | null;
+  cim_version: string | null;
+  health: Health;
+  problems: string[];
+  node_count: number;
+  version: number;
+  index_pattern?: string | null;
+  version_mismatch_blocking?: boolean;
+};
+export type CheckStep = { name: string; ok: boolean; detail: string; fix: string };
+export type NodeCheck = { ok: boolean; steps: CheckStep[] };
+export type EnvNode = {
+  id: string;
+  host: string;
+  management_url: string | null;
+  roles: NodeRole[];
+  serves: ("universal_forwarders" | "heavy_forwarders")[];
+  customer_id: string | null;
+  ds_node_id: string | null;
+  verify_tls: boolean;
+  ca_set: boolean;
+  /** How it gets a package (design 7.1); decided by the engine. */
+  receives: "never" | "via_ds" | "direct" | null;
+  last_check: NodeCheck | null;
+  last_checked_at: string | null;
+  splunk_version: string | null;
+  version: number;
+  /** The sandbox lab's node, read from Settings, Sandbox Splunk: no node writes or tests here. */
+  virtual: boolean;
+};
+export type EnvDetail = Environment & { nodes: EnvNode[]; linked: string[] };
+export type CredentialKind = "search_token" | "deploy_token";
+export type Credential = { node_id: string; host: string; kind: CredentialKind; set: boolean; updated_at: string | null; expires_at: string | null; days_left: number | null; last_verified_at: string | null };
+export type ProposedNode = { host: string; management_url: string; roles: NodeRole[]; source: string };
+export type CustomerIndexes = { allowlist: string[]; exceptions: string[] };

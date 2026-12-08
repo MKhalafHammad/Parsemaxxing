@@ -1,0 +1,293 @@
+{
+ "source": "globex_directory_audit.json",
+ "synthetic": true,
+ "notes": "pretty-printed JSON objects (nested objects and an array); count = top-level objects",
+ "true_timezone": "UTC",
+ "format": "json_multiline",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Change",
+ "event_count": 12,
+ "epochs": [
+  1792483218,
+  1792483257,
+  1792483266,
+  1792483290,
+  1792483335,
+  1792483353,
+  1792483396,
+  1792483438,
+  1792483444,
+  1792483456,
+  1792483492,
+  1792483528
+ ],
+ "events": [
+  {
+   "epoch": 1792483218,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:00:18Z",
+    "actor.name": "erin",
+    "actor.ip": "198.51.100.17",
+    "operation": "delete",
+    "resource.type": "user",
+    "resource.id": "u-1000",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "deleted",
+    "user": "erin",
+    "src": "198.51.100.17",
+    "object": "u-1000",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483257,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:00:57Z",
+    "actor.name": "carol",
+    "actor.ip": "198.51.100.28",
+    "operation": "delete",
+    "resource.type": "user",
+    "resource.id": "u-1001",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "deleted",
+    "user": "carol",
+    "src": "198.51.100.28",
+    "object": "u-1001",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483266,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:01:06Z",
+    "actor.name": "dave",
+    "actor.ip": "198.51.100.154",
+    "operation": "create",
+    "resource.type": "user",
+    "resource.id": "u-1002",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "created",
+    "user": "dave",
+    "src": "198.51.100.154",
+    "object": "u-1002",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483290,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:01:30Z",
+    "actor.name": "carol",
+    "actor.ip": "198.51.100.135",
+    "operation": "delete",
+    "resource.type": "user",
+    "resource.id": "u-1003",
+    "status": "failed"
+   },
+   "cim": {
+    "action": "deleted",
+    "user": "carol",
+    "src": "198.51.100.135",
+    "object": "u-1003",
+    "object_category": "user",
+    "status": "failure",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483335,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:02:15Z",
+    "actor.name": "frank",
+    "actor.ip": "198.51.100.160",
+    "operation": "delete",
+    "resource.type": "user",
+    "resource.id": "u-1004",
+    "status": "failed"
+   },
+   "cim": {
+    "action": "deleted",
+    "user": "frank",
+    "src": "198.51.100.160",
+    "object": "u-1004",
+    "object_category": "user",
+    "status": "failure",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483353,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:02:33Z",
+    "actor.name": "bob",
+    "actor.ip": "198.51.100.162",
+    "operation": "update",
+    "resource.type": "user",
+    "resource.id": "u-1005",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "modified",
+    "user": "bob",
+    "src": "198.51.100.162",
+    "object": "u-1005",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483396,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:03:16Z",
+    "actor.name": "carol",
+    "actor.ip": "198.51.100.240",
+    "operation": "create",
+    "resource.type": "user",
+    "resource.id": "u-1006",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "created",
+    "user": "carol",
+    "src": "198.51.100.240",
+    "object": "u-1006",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483438,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:03:58Z",
+    "actor.name": "alice",
+    "actor.ip": "198.51.100.223",
+    "operation": "delete",
+    "resource.type": "user",
+    "resource.id": "u-1007",
+    "status": "failed"
+   },
+   "cim": {
+    "action": "deleted",
+    "user": "alice",
+    "src": "198.51.100.223",
+    "object": "u-1007",
+    "object_category": "user",
+    "status": "failure",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483444,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:04:04Z",
+    "actor.name": "erin",
+    "actor.ip": "198.51.100.65",
+    "operation": "create",
+    "resource.type": "user",
+    "resource.id": "u-1008",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "created",
+    "user": "erin",
+    "src": "198.51.100.65",
+    "object": "u-1008",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483456,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:04:16Z",
+    "actor.name": "bob",
+    "actor.ip": "198.51.100.202",
+    "operation": "update",
+    "resource.type": "user",
+    "resource.id": "u-1009",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "modified",
+    "user": "bob",
+    "src": "198.51.100.202",
+    "object": "u-1009",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483492,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:04:52Z",
+    "actor.name": "dave",
+    "actor.ip": "198.51.100.136",
+    "operation": "create",
+    "resource.type": "user",
+    "resource.id": "u-1010",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "created",
+    "user": "dave",
+    "src": "198.51.100.136",
+    "object": "u-1010",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  },
+  {
+   "epoch": 1792483528,
+   "category": "change",
+   "fields": {
+    "timestamp": "2026-10-20T08:05:28Z",
+    "actor.name": "alice",
+    "actor.ip": "198.51.100.86",
+    "operation": "create",
+    "resource.type": "user",
+    "resource.id": "u-1011",
+    "status": "succeeded"
+   },
+   "cim": {
+    "action": "created",
+    "user": "alice",
+    "src": "198.51.100.86",
+    "object": "u-1011",
+    "object_category": "user",
+    "status": "success",
+    "dest": "directory.example.com"
+   }
+  }
+ ]
+}

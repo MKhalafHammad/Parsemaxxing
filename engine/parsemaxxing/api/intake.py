@@ -2,7 +2,10 @@
 
 - At most 10 MB after decompression; a single-file .gz is the only compression accepted, and it
   is decompressed in bounded chunks, so a decompression bomb stops at the cap.
-- No archives (tar, zip, 7z, rar), no binary files, UTF-8 only, at least 50 events.
+- No archives (tar, zip, 7z, rar), no binary files, at least 50 events.
+- Declared encodings only (design 7.17): UTF-8, UTF-16 with a byte order mark, or Latin-1
+  (no control characters). The bytes are kept exactly as uploaded, never converted.
+- XML that declares a DTD or entities is refused (it is never parsed with them anyway).
 - Drop folders: each subfolder is one job; symlinks are never followed.
 """
 
@@ -37,9 +40,11 @@ class UploadRefused(ValueError):
 
 @dataclass(frozen=True)
 class Sample:
-    text: str
-    sha256: str
+    text: str  # decoded, BOM dropped, newline line ends: what counts and estimates read
+    sha256: str  # of the kept bytes
     events: int
+    raw: bytes = b""  # kept as uploaded (after a .gz is decompressed)
+    encoding: str = "utf-8"
 
 
 def _decompress_gz(data: bytes) -> bytes:
@@ -73,19 +78,56 @@ def check(data: bytes) -> Sample:
             raise UploadRefused(f"{kind} archives are not accepted: upload one log file")
     if len(data) > 262 and data[257:262] == b"ustar":
         raise UploadRefused("tar archives are not accepted: upload one log file")
-    if b"\x00" in data:
-        raise UploadRefused("binary file: upload a text log")
+    encoding = _encoding(data)
+    if encoding is None:
+        raise UploadRefused(ENCODINGS)
     try:
-        text = data.decode("utf-8")
+        text = data.decode(encoding).removeprefix("\ufeff")
     except UnicodeDecodeError:
-        raise UploadRefused("not UTF-8 text") from None
-    text = text.removeprefix("﻿").replace("\r\n", "\n")
+        raise UploadRefused(ENCODINGS) from None
+    if "\x00" in text:
+        raise UploadRefused("binary file: upload a text log")
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    if DTD.search(text) and text.lstrip().startswith("<"):
+        raise UploadRefused(
+            "this XML declares a DTD or entities, which Parsemaxxing never reads: remove the "
+            "DOCTYPE section and upload it again"
+        )
     if any(len(line) > MAX_LINE for line in text.splitlines()):
         raise UploadRefused(f"a line is longer than {MAX_LINE} characters")
     events = sum(1 for line in text.splitlines() if line.strip())
     if events < MIN_EVENTS:
         raise UploadRefused(f"{events} events: at least {MIN_EVENTS} are needed")
-    return Sample(text=text, sha256=hashlib.sha256(text.encode("utf-8")).hexdigest(), events=events)
+    sha = hashlib.sha256(data).hexdigest()
+    return Sample(text=text, sha256=sha, events=events, raw=data, encoding=encoding)
+
+
+ENCODINGS = (
+    "not UTF-8, UTF-16 with a byte order mark, or Latin-1 text: save it in one of these "
+    "encodings and upload it again"
+)
+DTD = re.compile(r"<!(?:DOCTYPE|ENTITY)", re.IGNORECASE)
+# C0 controls other than tab, newline, carriage return and form feed, DEL, and C1 controls:
+# never in a Latin-1 log, always in binary data.
+LATIN1_CONTROLS = re.compile(rb"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]")
+
+
+def _encoding(data: bytes) -> str | None:
+    """The declared encoding of the bytes, or None."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"  # the BOM gives the byte order
+    if b"\x00" in data:
+        raise UploadRefused("binary file: upload a text log")
+    try:
+        data.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        pass
+    return None if LATIN1_CONTROLS.search(data) else "latin-1"
+
+
+def text_sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def safe_name(name: str) -> str:
@@ -121,7 +163,7 @@ def save(
     O_EXCL|O_NOFOLLOW. Returns the sample path and the manifest's SHA-256."""
     folder = uploads / job
     folder.mkdir(mode=0o700)
-    files = [("sample.log", sample.text.encode("utf-8"))]
+    files = [("sample.log", sample.raw or sample.text.encode("utf-8"))]
     if manifest is not None:
         files.append(("sample.manifest.json", manifest))
     for name, data in files:
@@ -142,7 +184,7 @@ def fixture_manifest(sample: Sample) -> bytes | None:
         if path.name.endswith(".manifest.json") or path.suffix not in (".log", ".json", ".csv"):
             continue
         text = path.read_text(encoding="utf-8").removeprefix("\ufeff").replace("\r\n", "\n")
-        if hashlib.sha256(text.encode("utf-8")).hexdigest() == sample.sha256:
+        if text_sha256(text) == text_sha256(sample.text):
             beside = path.with_suffix(".manifest.json")
             return beside.read_bytes() if beside.is_file() else None
     return None

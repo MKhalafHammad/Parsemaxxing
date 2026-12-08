@@ -1,6 +1,6 @@
 # Screen specs
 
-Status: **planned**. One section per screen, each marked with the phase that builds it. Environment screens are in [screens-environments.md](screens-environments.md); Settings sub-pages in [screens-settings.md](screens-settings.md). Words follow [copy.md](copy.md); accessibility rules in [accessibility.md](accessibility.md) apply to every screen and are not repeated.
+Status: **planned**. One section per screen, each marked with the phase that builds it. Environment screens are in [screens-environments.md](screens-environments.md); add-on screens in [screens-addons.md](screens-addons.md); CIM library, spec bundles, the CIM and versions tab, the format check and the data model decision in [screens-cim.md](screens-cim.md); Settings sub-pages in [screens-settings.md](screens-settings.md). Words follow [copy.md](copy.md); accessibility rules in [accessibility.md](accessibility.md) apply to every screen and are not repeated.
 
 v1 screens (runs board, run workspace, profile review, approval report, TA registry) are marked **v1: rehome into the shell in Phase 15**: they move inside the app shell with their behaviour kept, and each section lists exactly what changes.
 
@@ -81,7 +81,8 @@ Acceptance checks below are written for Playwright. Each screen also gets: an ax
 - **Purpose:** start one run for one log source.
 - **Primary action:** Start run.
 - **Content:** log file, update an existing add-on, vendor, product, time zone, skip profile review (kept); customer and "Build for" target environment (new); a summary box before Start: sandbox, Splunk and CIM version, data policy (allowed providers), estimated tokens and cost, real data deletion date.
-- **States:** policy block (Start disabled, error pattern); CIM missing for target (warning, start allowed, run will be parsing-only); upload rejected (kept checks, error pattern).
+- **States:** policy block (Start disabled, error pattern); CIM missing for target (warning, start allowed, run will be parsing-only); no spec bundle for the target's Splunk version ("Settings key check: skipped", start allowed); upload rejected (kept checks, error pattern).
+- **17c:** the file input accepts `.xml` and `.tsv` and the hint names the encodings (UTF-8, UTF-16 with a byte order mark, Latin-1); details in [screens-cim.md](screens-cim.md#new-run-sheet-file-types-and-encodings).
 - **Acceptance:** keyboard order unchanged from v1 plus the two new fields after Product; the summary updates when the target changes.
 
 ## Run workspace (v1: rehome into the shell in Phase 15)
@@ -95,7 +96,7 @@ Acceptance checks below are written for Playwright. Each screen also gets: an ax
 
 ## Profile review (v1: rehome into the shell in Phase 15; format check Phase 17c)
 
-- **Purpose:** let a human confirm what the log is before agents build on it.
+- **Purpose:** let a human confirm what the log is before agents build on it. Phase 17c detail: [screens-cim.md](screens-cim.md#profile-review-format-check-run-workspace) (wins where it differs).
 - **Primary action:** Confirm profile.
 - **Content:** format check card (17c: code's detection vs the Profiler's answer, agree or pick one with evidence), time source, encoding, header lines, field findings with coverage meters (kept), time zone when needed (kept), corrections marked "You changed this" (kept). No data model questions (removed in 17c, 7.16).
 - **States:** disagreement unresolved (Confirm disabled with the reason next to it); viewer (read-only values, Confirm disabled "Admin only").
@@ -103,12 +104,12 @@ Acceptance checks below are written for Playwright. Each screen also gets: an ax
 
 ## Approval report (v1: rehome into the shell in Phase 15; data model decision 17c; references 20; preview 18)
 
-- **Purpose:** give an admin the evidence to vouch for a version, and a viewer the record of why it was approved.
+- **Purpose:** give an admin the evidence to vouch for a version, and a viewer the record of why it was approved. Data model selection (17c): [screens-cim.md](screens-cim.md#approval-report-data-model-selection).
 - **Primary action:** Approve version… (in the sticky decision bar, kept).
 - **Content, in priority order (kept sections first, new ones marked):**
   1. Summary: CIM meters, attempts per phase, holdout (kept).
-  2. Decisions the agents made (kept), now with **Data model** (new): summary sentence, per-category choice with fit score and Splunk result, field-level plan, enum mappings with unmapped values and counts, rejected alternatives with reasons, code-bound flags, or "No CIM model fits" with the reason.
-  3. How it was validated (kept); preview on production next to the sandbox result (new, labelled extra and read-only).
+  2. Decisions the agents made (kept), now with **Data model selection** (new): definitions used (library package, modified, or bundled test catalog), summary sentence, per-category choice with fit score and Splunk result, field-level plan, enum mappings with unmapped values and counts, rejected alternatives with reasons, code-bound flags, or "No CIM model fits" with the reason.
+  3. How it was validated (kept), with a "Settings key check" row (checked against Splunk <v>, or Skipped: no spec bundle) (17c); preview on production next to the sandbox result (new, labelled extra and read-only).
   4. References used (new): title, tier, version, page; unverified examples labelled.
   5. Raw vs parsed with the CIM view (kept).
   6. Configuration (kept).
@@ -134,6 +135,8 @@ Acceptance checks below are written for Playwright. Each screen also gets: an ax
 - **Acceptance:** an index outside the customer's allowlist is not offered in the dialog, and a crafted URL returns the tenant isolation error; "Start a run" opens the run sheet pre-filled with the environment and sourcetype.
 
 ## Add-ons list (Phase 17b; replaces v1 TA registry `/tas`)
+
+Phase 17b spec: [screens-addons.md](screens-addons.md). It wins where it differs; the add-on sections below keep the Phase 18 target.
 
 - **Purpose:** every add-on, its latest version and where each version runs.
 - **Primary action:** none (admins deploy from an add-on); "New run" as a secondary link when empty.
@@ -219,9 +222,9 @@ Acceptance checks below are written for Playwright. Each screen also gets: an ax
 - **Primary action:** Open the update run (when one exists) or Start update run (admin).
 - **Content:** what changed (plain), evidence (masked samples, check failures), Drift Analyst decision with reason, the update run, the proposed deployment ("Proposed for globex-prod only. Needs approval."), other environments running the add-on.
 
-## Knowledge (Phase 20; spec bundle upload in 17c)
+## Knowledge (Phase 20; spec bundles live under Environments from 17c)
 
-- **Overview `/knowledge`:** per environment Splunk version, the manuals checklist (priority 1 and 2, imported or missing, with the manual-page link), spec bundle and CIM tier status per version, retire unused sets. Primary action: Import documents (admin).
+- **Overview `/knowledge`:** per environment Splunk version, the manuals checklist (priority 1 and 2, imported or missing, with the manual-page link), spec bundle and CIM tier status per version (links to Environments → Spec bundles and CIM library; no upload here), retire unused sets. Primary action: Import documents (admin).
 - **Sources `/knowledge/sources`:** table: source, tier (1 to 8 with names), status, versions, chunks, last indexed, approved by. Quarantined first. Row actions: Approve source…, Reject source…, Re-index, Retire (admin).
 - **Import `/knowledge/import`:** files or folder (`<product>/<version>/<manual-id>/<file>.pdf`), or a signed pack; pre-import table showing detected product, version, manual and any disagreement with the PDF's own text, duplicates skipped, refusals (below 10.2, no text layer, over size). Progress per file.
 - **Test retrieval `/knowledge/retrieval`:** query box, filters (tier, version), results with score, tier, version, page.

@@ -13,11 +13,20 @@ const ENGINE_URL = process.env.ENGINE_URL ?? "http://127.0.0.1:8080";
 const JOB = "[a-z0-9]{4,16}";
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const GROUP = "[a-z][a-z0-9_]{0,62}";
+const PROVIDER = "[a-z0-9][a-z0-9_-]{0,62}"; // engine llm/types.py Provider.id
+const ENV = "[a-z0-9][a-z0-9_-]{0,62}"; // engine settings Scope name, environments.id
+const CUSTOMER = "[a-z0-9][a-z0-9-]{1,31}"; // engine CustomerId
+const APP = "TA-(parsemaxxing|parsewright)-[a-z0-9_:-]{1,100}"; // engine api/addons_api.py APP_RE
+const VERSION = "[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6}"; // VERSION_RE
+const FILE = "[A-Za-z0-9_.-]{1,100}(/[A-Za-z0-9_.-]{1,100}){0,3}"; // a package member; the engine matches its file list
+const CIM_VERSION = "[0-9]{1,3}\\.[0-9]{1,4}\\.[0-9]{1,4}"; // engine api/cim_api.py CIM_VERSION_RE
+const DM = "[A-Za-z][A-Za-z0-9_]{0,99}"; // MODEL_RE
+const AGENT = "(profiler|index_time|extraction|cim_mapper|router|drift_analyst)";
 const SESSION_COOKIE = "__Host-pmx_session";
 const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "GET", pattern: /^runs$/ },
   { method: "GET", pattern: new RegExp(`^runs/${JOB}$`) },
-  { method: "GET", pattern: new RegExp(`^runs/${JOB}/(events|stream|package)$`) },
+  { method: "GET", pattern: new RegExp(`^runs/${JOB}/(events|stream|package|masked-regression)$`) },
   { method: "GET", pattern: /^admin\/status$/ },
   { method: "GET", pattern: /^tas$/ },
   { method: "POST", pattern: /^uploads$/ },
@@ -40,7 +49,53 @@ const ROUTES: { method: string; pattern: RegExp }[] = [
   { method: "POST", pattern: /^settings\/(import\/(plan|apply)|(llm|splunk)\/test)$/ },
   { method: "POST", pattern: /^(setup\/kek-backup-acknowledged|security\/health\/verify|auth\/session\/extend)$/ },
   { method: "POST", pattern: new RegExp(`^auth/users/${UUID}/(mfa/reset|unlock)$`) },
+  // Phase 16 LLM providers, per-agent models and use today.
+  { method: "GET", pattern: /^llm\/(presets|providers|agents|usage)$/ },
+  { method: "POST", pattern: /^llm\/providers$/ },
+  { method: "PUT", pattern: new RegExp(`^llm/providers/${PROVIDER}$`) },
+  { method: "DELETE", pattern: new RegExp(`^llm/providers/${PROVIDER}$`) },
+  { method: "POST", pattern: new RegExp(`^llm/providers/${PROVIDER}/test$`) },
+  { method: "PUT", pattern: new RegExp(`^llm/agents/${AGENT}$`) },
+  // Phase 17 customers, environments, nodes and their write-only credentials.
+  { method: "GET", pattern: /^(environments|customers)$/ },
+  { method: "GET", pattern: new RegExp(`^(environments/${ENV}(/(credentials|indexes|role-script))?|customers/${CUSTOMER})$`) },
+  { method: "POST", pattern: /^(environments|customers)$/ },
+  { method: "POST", pattern: new RegExp(`^environments/${ENV}/(test|discover|discover/confirm|nodes|nodes/${UUID}/test)$`) },
+  { method: "PUT", pattern: new RegExp(`^(environments/${ENV}(/(customers/${CUSTOMER}|nodes/${UUID}(/credentials/(search_token|deploy_token))?))?|customers/${CUSTOMER})$`) },
+  { method: "DELETE", pattern: new RegExp(`^(environments/${ENV}(/(customers/${CUSTOMER}|nodes/${UUID}(/credentials/(search_token|deploy_token))?))?|customers/${CUSTOMER})$`) },
+  // Phase 17b add-on versions: reads (downloads are binary, passed through), deprecate and revert (admin).
+  { method: "GET", pattern: /^addons(\/migration)?$/ },
+  { method: "GET", pattern: new RegExp(`^addons/${APP}(/(versions|compare))?$`) },
+  { method: "GET", pattern: new RegExp(`^addons/${APP}/versions/${VERSION}(/(download|sha256sums|files/${FILE}))?$`) },
+  { method: "POST", pattern: new RegExp(`^addons/${APP}/versions/${VERSION}/(deprecate|undeprecate|revert)$`) },
+  // Phase 17c CIM library, an environment's CIM, spec bundles (uploads are multipart, admin).
+  { method: "GET", pattern: new RegExp(`^(cim/library(/${CIM_VERSION}(/models/${DM})?)?|specs|environments/${ENV}/cim)$`) },
+  { method: "POST", pattern: new RegExp(`^(cim/library|specs|specs/collect|environments/${ENV}/cim/(refresh|install))$`) },
+  { method: "PUT", pattern: new RegExp(`^environments/${ENV}/cim$`) },
 ];
+
+// Request bodies that pass proxy.ts are capped by Next (10 MB). These routes are excluded from it
+// and stream here, counted against the engine's own limits (api/app.py MAX_BODY, MAX_ARCHIVE_BODY).
+const MiB = 1024 * 1024;
+const BODY_CAPS: [RegExp, number][] = [
+  [/^(cim\/library|specs)$/, 64 * MiB + 64 * 1024],
+  [/^uploads$/, 31 * MiB],
+];
+class TooLarge extends Error {}
+
+/** The request body as a stream that errors once more than `cap` bytes have passed. */
+function capped(body: ReadableStream<Uint8Array<ArrayBuffer>>, cap: number): ReadableStream<Uint8Array<ArrayBuffer>> {
+  let seen = 0;
+  return body.pipeThrough(
+    new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+      transform(chunk, controller) {
+        seen += chunk.byteLength;
+        if (seen > cap) controller.error(new TooLarge());
+        else controller.enqueue(chunk);
+      },
+    }),
+  );
+}
 
 // The https proxy proves it set X-Forwarded-For by sending this secret as X-Pmx-Hop. Read once;
 // with no file, X-Forwarded-For is never passed on (a client could have sent it).
@@ -100,23 +155,30 @@ async function forward(req: NextRequest, path: string[]): Promise<Response> {
   const ip = trustedHop(req.headers.get("x-pmx-hop")) ? req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() : undefined;
   if (ip && /^[0-9A-Fa-f:.]{2,45}$/.test(ip)) headers["x-forwarded-for"] = ip;
   const url = `${ENGINE_URL}/${target}${req.nextUrl.search}`;
+  const cap = req.method === "POST" ? BODY_CAPS.find(([re]) => re.test(target))?.[1] : undefined;
+  if (cap !== undefined && Number(req.headers.get("content-length") ?? 0) > cap) {
+    return errorResponse(413, "payload_too_large", "request body too large");
+  }
+  let body = req.method === "GET" ? undefined : req.body;
+  if (body && cap !== undefined) body = capped(body, cap);
   let upstream: Response;
   try {
     upstream = await fetch(url, {
       method: req.method,
       headers,
-      body: req.method === "GET" ? undefined : req.body,
+      body,
       // @ts-expect-error Node fetch needs this to stream a request body
       duplex: "half",
       cache: "no-store",
       redirect: "manual",
       signal: req.signal,
     });
-  } catch {
+  } catch (e) {
+    if (e instanceof TooLarge || (e instanceof Error && e.cause instanceof TooLarge)) return errorResponse(413, "payload_too_large", "request body too large");
     return errorResponse(502, "bad_gateway", "the engine is not reachable");
   }
   const out = new Headers();
-  for (const h of ["content-type", "content-disposition", "cache-control", "x-request-id", "retry-after"]) {
+  for (const h of ["content-type", "content-disposition", "cache-control", "x-request-id", "retry-after", "x-parsemaxxing-sha256"]) {
     const v = upstream.headers.get(h);
     if (v) out.set(h, v);
   }
@@ -133,6 +195,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   return forward(req, (await ctx.params).path);
 }
 export async function PUT(req: NextRequest, ctx: Ctx) {
+  return forward(req, (await ctx.params).path);
+}
+export async function DELETE(req: NextRequest, ctx: Ctx) {
   return forward(req, (await ctx.params).path);
 }
 export const dynamic = "force-dynamic";

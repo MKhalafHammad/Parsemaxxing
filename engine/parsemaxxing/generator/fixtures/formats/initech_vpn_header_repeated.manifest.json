@@ -1,0 +1,221 @@
+{
+ "source": "initech_vpn_header_repeated.csv",
+ "synthetic": true,
+ "notes": "CSV whose header row repeats mid-file (a rotated writer): never an event",
+ "true_timezone": "UTC",
+ "format": "csv",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 2,
+ "time_source": "payload",
+ "expected_model": "Authentication",
+ "event_count": 12,
+ "epochs": [
+  1792483221,
+  1792483235,
+  1792483285,
+  1792483338,
+  1792483375,
+  1792483420,
+  1792483471,
+  1792483509,
+  1792483560,
+  1792483590,
+  1792483599,
+  1792483607
+ ],
+ "events": [
+  {
+   "epoch": 1792483221,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:00:21Z",
+    "user": "dave",
+    "src_ip": "192.0.2.162",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "dave",
+    "src": "192.0.2.162",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483235,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:00:35Z",
+    "user": "bob",
+    "src_ip": "192.0.2.65",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.65",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483285,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:01:25Z",
+    "user": "carol",
+    "src_ip": "192.0.2.54",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.54",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483338,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:02:18Z",
+    "user": "alice",
+    "src_ip": "192.0.2.104",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "alice",
+    "src": "192.0.2.104",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483375,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:02:55Z",
+    "user": "dave",
+    "src_ip": "192.0.2.192",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "dave",
+    "src": "192.0.2.192",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483420,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:03:40Z",
+    "user": "frank",
+    "src_ip": "192.0.2.169",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "frank",
+    "src": "192.0.2.169",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483471,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:04:31Z",
+    "user": "bob",
+    "src_ip": "192.0.2.119",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.119",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483509,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:05:09Z",
+    "user": "erin",
+    "src_ip": "192.0.2.133",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "erin",
+    "src": "192.0.2.133",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483560,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:06:00Z",
+    "user": "dave",
+    "src_ip": "192.0.2.231",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.231",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483590,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:06:30Z",
+    "user": "bob",
+    "src_ip": "192.0.2.55",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.55",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483599,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:06:39Z",
+    "user": "dave",
+    "src_ip": "192.0.2.122",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.122",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483607,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:06:47Z",
+    "user": "erin",
+    "src_ip": "192.0.2.154",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "erin",
+    "src": "192.0.2.154",
+    "dest": "vpn02.example.com"
+   }
+  }
+ ]
+}

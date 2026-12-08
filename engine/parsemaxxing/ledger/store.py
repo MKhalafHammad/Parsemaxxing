@@ -25,6 +25,8 @@ FREE_CONTENT = ("rejected", "stage_failed", "error", "smoke_failed", "promotion_
 FREE_SOURCE = (*FREE_CONTENT, "done")
 # Advisory lock keys (cluster-wide): Splunk writes, and a pool of LLM slots.
 SPLUNK_WRITE_LOCK = 7001
+# Ledger events that belong to no job (migration 013 constraint ledger_platform_events).
+PLATFORM_EVENTS = ("cim_installed", "integrity_failed")
 LLM_SLOT_BASE = 7100
 
 
@@ -128,14 +130,28 @@ class Store:
         sample_path: str,
         form: dict,
         created_by: str | None = None,
+        customer_id: str | None = None,
+        sandbox_id: str = "lab",
+        kind: str = "build",
     ) -> tuple[str, bool]:
         """Insert a queued job, or return the active job with the same content or source key."""
         try:
             with self.conn.transaction():
                 self.conn.execute(
                     "INSERT INTO jobs (id, status, source_key, content_sha256, sample_path, form,"
-                    " created_by) VALUES (%s, 'queued', %s, %s, %s, %s, %s)",
-                    (job, source_key, sha256, sample_path, Jsonb(form), created_by),
+                    " created_by, customer_id, sandbox_id, kind)"
+                    " VALUES (%s, 'queued', %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        job,
+                        source_key,
+                        sha256,
+                        sample_path,
+                        Jsonb(form),
+                        created_by,
+                        customer_id,
+                        sandbox_id,
+                        kind,
+                    ),
                 )
                 self.event(job, "queued", {"source_key": source_key})
             return job, False
@@ -257,6 +273,17 @@ class Store:
         if cur.rowcount != 1:
             raise LostLease(f"{worker} no longer holds {job}")
 
+    def set_cim(
+        self, job: str, worker: str, version: str | None, definitions: dict[str, str]
+    ) -> None:
+        """The CIM version and definition hash per model the job's CIM stage used (by its
+        worker only)."""
+        self.conn.execute(
+            "UPDATE jobs SET cim_version = %s, cim_definitions = %s"
+            " WHERE id = %s AND worker_id = %s",
+            (version, Jsonb(definitions), job, worker),
+        )
+
     # --- reads -------------------------------------------------------------------------
 
     def get(self, job: str) -> dict | None:
@@ -264,8 +291,8 @@ class Store:
 
     def jobs(self, limit: int = 100) -> list[dict]:
         return self.conn.execute(
-            "SELECT id, status, source_key, form, tokens, created_at, updated_at FROM jobs"
-            " ORDER BY created_at DESC LIMIT %s",
+            "SELECT id, status, source_key, form, tokens, cost_usd, created_at, updated_at"
+            " FROM jobs ORDER BY created_at DESC LIMIT %s",
             (limit,),
         ).fetchall()
 
@@ -273,9 +300,20 @@ class Store:
 
     def event(self, job: str, event: str, data: dict | None = None) -> None:
         """Append a ledger row; its id, prev_hash and hash are set by the chain trigger."""
+        if not job:
+            raise ValueError("a ledger event needs its job (platform events: platform_event)")
         self.conn.execute(
             "INSERT INTO ledger (job_id, event, data) VALUES (%s, %s, %s)",
             (job, event, Jsonb(data or {})),
+        )
+
+    def platform_event(self, event: str, data: dict) -> None:
+        """A ledger row that belongs to no job (for example a CIM install on a sandbox), in the
+        same hash chain. Only PLATFORM_EVENTS (the database checks the same list)."""
+        if event not in PLATFORM_EVENTS:
+            raise ValueError(f"{event} is not a platform event")
+        self.conn.execute(
+            "INSERT INTO ledger (job_id, event, data) VALUES (NULL, %s, %s)", (event, Jsonb(data))
         )
 
     def events(self, job: str, after: int = 0, limit: int = 500) -> list[dict]:
@@ -295,6 +333,41 @@ class Store:
                 " ON CONFLICT (day) DO UPDATE SET tokens = usage.tokens + EXCLUDED.tokens",
                 (datetime.now(UTC).date(), n),
             )
+
+    def add_cost(self, job: str, usd: float) -> None:
+        """A model call's cost (USD), on the job and on the day across every provider."""
+        if usd <= 0:
+            return
+        with self.conn.transaction():
+            self.conn.execute("UPDATE jobs SET cost_usd = cost_usd + %s WHERE id = %s", (usd, job))
+            self.conn.execute(
+                "INSERT INTO usage (day, cost_usd) VALUES (%s, %s)"
+                " ON CONFLICT (day) DO UPDATE SET cost_usd = usage.cost_usd + EXCLUDED.cost_usd",
+                (datetime.now(UTC).date(), usd),
+            )
+
+    def add_day_usage(self, tokens: int, usd: float) -> None:
+        """Model use outside any job (a provider test): the day's budgets only."""
+        self.conn.execute(
+            "INSERT INTO usage (day, tokens, cost_usd) VALUES (%s, %s, %s)"
+            " ON CONFLICT (day) DO UPDATE SET tokens = usage.tokens + EXCLUDED.tokens,"
+            " cost_usd = usage.cost_usd + EXCLUDED.cost_usd",
+            (datetime.now(UTC).date(), tokens, usd),
+        )
+
+    def cost_today(self) -> float:
+        row = self.conn.execute(
+            "SELECT cost_usd FROM usage WHERE day = %s", (datetime.now(UTC).date(),)
+        ).fetchone()
+        return float(row["cost_usd"]) if row else 0.0
+
+    def budget_hits(self, days: int = 7) -> int:
+        """Runs stopped by a budget in the last `days` (ledger log events of kind budget)."""
+        return self.conn.execute(
+            "SELECT count(*) AS n FROM ledger WHERE event = 'log' AND data->>'kind' = 'budget'"
+            " AND at > now() - make_interval(days => %s)",
+            (days,),
+        ).fetchone()["n"]
 
     def tokens_today(self) -> int:
         row = self.conn.execute(
@@ -323,18 +396,22 @@ class Store:
         ).fetchall()
 
     def ta_versions(self, app: str) -> list[dict]:
-        """Every version, oldest first, with the job that built it (its samples and profile)."""
+        """Every version, oldest first, with the job that built it (its samples and profile)
+        and the 17b metadata (NULL for versions registered before it)."""
         return self.conn.execute(
-            "SELECT v.version, v.job_id, v.sha256, v.created_at, j.sample_path,"
+            "SELECT v.version, v.job_id, v.sha256, v.created_at, v.parent_version,"
+            " v.test_sha256, v.changelog, v.approved_by, j.sample_path,"
             " j.content_sha256, j.form->>'manifest_sha256' AS manifest_sha256,"
-            " j.form->>'validation' AS validation,"
+            " j.form->>'validation' AS validation, j.record->>'sha256_test' AS job_sha256_test,"
+            " j.record->'masked_regression' AS masked_regression,"
             " j.state->'profile' AS profile FROM ta_versions v JOIN jobs j ON j.id = v.job_id"
             " WHERE v.app = %s ORDER BY v.created_at, v.version",
             (app,),
         ).fetchall()
 
-    def register_ta(self, record: dict, version: str, sha256: str) -> None:
-        """A newly promoted TA and its first version."""
+    def register_ta(self, record: dict, version: str, sha256: str, **meta: Any) -> None:
+        """A newly promoted TA and its first version. meta: parent_version, test_sha256,
+        changelog, approved_by (written once, at insert)."""
         with self.conn.transaction():
             self.conn.execute(
                 "INSERT INTO tas (app, sourcetype, vendor, product, owner_job, current_version)"
@@ -348,20 +425,97 @@ class Store:
                     version,
                 ),
             )
-            self.conn.execute(
-                "INSERT INTO ta_versions (app, version, job_id, sha256) VALUES (%s, %s, %s, %s)",
-                (record["app"], version, record["job"], sha256),
-            )
+            self._insert_version(record["app"], version, record["job"], sha256, meta)
             self.ta_event(record["app"], "registered", {"version": version, "job": record["job"]})
 
-    def add_version(self, app: str, previous: str, version: str, job: str, sha256: str) -> None:
+    def add_version(
+        self, app: str, previous: str, version: str, job: str, sha256: str, **meta: Any
+    ) -> None:
         """An update's new version; refused unless the registry is still at `previous`."""
         with self.conn.transaction():
-            self.conn.execute(
-                "INSERT INTO ta_versions (app, version, job_id, sha256) VALUES (%s, %s, %s, %s)",
-                (app, version, job, sha256),
-            )
+            self._insert_version(app, version, job, sha256, meta)
             self.set_current_version(app, previous, version, "updated", {"job": job})
+
+    def _insert_version(self, app: str, version: str, job: str, sha256: str, meta: dict) -> None:
+        unknown = set(meta) - {"parent_version", "test_sha256", "changelog", "approved_by"}
+        if unknown:
+            raise ValueError(f"unknown version field {', '.join(sorted(unknown))}")
+        changelog = meta.get("changelog")
+        self.conn.execute(
+            "INSERT INTO ta_versions (app, version, job_id, sha256, parent_version, test_sha256,"
+            " changelog, approved_by) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+            (
+                app,
+                version,
+                job,
+                sha256,
+                meta.get("parent_version"),
+                meta.get("test_sha256"),
+                Jsonb(changelog) if changelog is not None else None,
+                meta.get("approved_by"),
+            ),
+        )
+
+    def add_artifact(self, app: str, version: str, kind: str, sha256: str, size: int) -> bool:
+        """Record a stored package of a version (insert-only). False if that kind is already
+        recorded with the same hash (a replay); a different hash is refused."""
+        with self.conn.transaction():
+            cur = self.conn.execute(
+                "INSERT INTO ta_artifacts (app, version, kind, sha256, size)"
+                " VALUES (%s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                (app, version, kind, sha256, size),
+            )
+            if cur.rowcount == 1:
+                self.ta_event(app, "stored", {"version": version, "kind": kind, "sha256": sha256})
+                return True
+        row = self.artifact(app, version, kind)
+        if row is None or row["sha256"] != sha256:
+            raise RuntimeError(f"{app} {version} already has a different {kind} package")
+        return False
+
+    def artifact(self, app: str, version: str, kind: str) -> dict | None:
+        return self.conn.execute(
+            "SELECT * FROM ta_artifacts WHERE app = %s AND version = %s AND kind = %s",
+            (app, version, kind),
+        ).fetchone()
+
+    def artifacts(self, app: str, version: str | None = None) -> list[dict]:
+        return self.conn.execute(
+            "SELECT * FROM ta_artifacts WHERE app = %s AND (%s::text IS NULL OR version = %s)"
+            " ORDER BY version, kind",
+            (app, version, version),
+        ).fetchall()
+
+    def ta_events(
+        self, app: str, kinds: tuple[str, ...] | None = None, limit: int = 500
+    ) -> list[dict]:
+        """A TA's registry history, newest first (only `kinds`, when given)."""
+        return self.conn.execute(
+            "SELECT id, at, event, data FROM ta_events WHERE app = %s"
+            " AND (%s::text[] IS NULL OR event = ANY(%s)) ORDER BY id DESC LIMIT %s",
+            (app, list(kinds) if kinds else None, list(kinds) if kinds else None, limit),
+        ).fetchall()
+
+    def deprecations(self, app: str) -> dict[str, dict]:
+        """Versions deprecated now (their latest deprecated/undeprecated event is deprecated):
+        {version: {"reason", "by", "at"}}. Deprecation is history, never a version change."""
+        out: dict[str, dict] = {}
+        seen: set[str] = set()
+        for e in self.ta_events(app, ("deprecated", "undeprecated"), limit=100_000):
+            v = e["data"].get("version")
+            if v in seen:
+                continue
+            seen.add(v)
+            if e["event"] == "deprecated":
+                out[v] = {
+                    "reason": e["data"].get("reason"),
+                    "by": e["data"].get("by"),
+                    "at": e["at"],
+                }
+        return out
+
+    def deprecation(self, app: str, version: str) -> dict | None:
+        return self.deprecations(app).get(version)
 
     def set_current_version(
         self, app: str, previous: str, version: str, event: str, data: dict | None = None
@@ -401,16 +555,45 @@ class Store:
             self.conn.execute("SELECT pg_advisory_unlock(hashtext(%s))", (f"ta:{app}",))
 
     @contextmanager
-    def llm_slot(self, slots: int) -> Iterator[None]:
-        """One of `slots` model-call slots across every worker process."""
+    def llm_slot(
+        self, slots: int, provider: str | None = None, concurrency: int = 1
+    ) -> Iterator[None]:
+        """One of `slots` model-call slots across every worker process and, with `provider`,
+        one of that provider's `concurrency` slots too. All or nothing: a caller waiting for
+        one pool holds no slot of the other."""
+        pools = [
+            [
+                ("SELECT pg_try_advisory_lock(%s) AS ok", k, "SELECT pg_advisory_unlock(%s)")
+                for k in range(LLM_SLOT_BASE, LLM_SLOT_BASE + slots)
+            ]
+        ]
+        if provider is not None:
+            pools.append(
+                [
+                    (
+                        "SELECT pg_try_advisory_lock(hashtext(%s)) AS ok",
+                        f"llm:{provider}:{k}",
+                        "SELECT pg_advisory_unlock(hashtext(%s))",
+                    )
+                    for k in range(concurrency)
+                ]
+            )
         while True:
-            for k in range(LLM_SLOT_BASE, LLM_SLOT_BASE + slots):
-                if self.conn.execute("SELECT pg_try_advisory_lock(%s) AS ok", (k,)).fetchone()[
-                    "ok"
-                ]:
-                    try:
-                        yield
-                    finally:
-                        self.conn.execute("SELECT pg_advisory_unlock(%s)", (k,))
-                    return
+            held = []
+            for pool in pools:
+                got = next(
+                    (s for s in pool if self.conn.execute(s[0], (s[1],)).fetchone()["ok"]), None
+                )
+                if got is None:
+                    break
+                held.append(got)
+            if len(held) == len(pools):
+                try:
+                    yield
+                finally:
+                    for _, key, unlock in held:
+                        self.conn.execute(unlock, (key,))
+                return
+            for _, key, unlock in held:
+                self.conn.execute(unlock, (key,))
             self.conn.execute("SELECT pg_sleep(0.5)")

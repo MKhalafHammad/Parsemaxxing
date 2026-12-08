@@ -4,7 +4,8 @@ import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 
 import { expect, LEDGER, ldapView, mockRun, run, signedInAs, test, user } from "./fixtures";
-import { mockShell } from "./shell-fixtures";
+import { CIM_DETAILS, CIM_ENVS, mockCim, mockCimRun } from "./cim-fixtures";
+import { mockEnvironments, mockShell } from "./shell-fixtures";
 
 // axe-core is already in the tree (through eslint-plugin-jsx-a11y); no new dependency. It is
 // evaluated through the DevTools protocol, which the page's CSP does not apply to.
@@ -81,14 +82,23 @@ const SHELL_PAGES: [string, string][] = [
   ["/runs/e2e00001", "e2e00001"],
   ["/runs/e2e00001?phase=extraction&attempt=2", "e2e00001"],
   ["/runs/e2e00001?phase=approval", "e2e00001"],
-  ["/tas", "Add-ons"],
+  ["/addons", "Add-ons"],
+  ["/addons/TA-parsemaxxing-acme-fw", "TA-parsemaxxing-acme-fw"],
+  ["/addons/TA-parsemaxxing-acme-proxy?view=lineage", "TA-parsemaxxing-acme-proxy"],
+  ["/addons/TA-parsemaxxing-acme-fw/versions/1.2.0", "TA-parsemaxxing-acme-fw 1.2.0"],
+  ["/addons/TA-parsemaxxing-acme-fw/versions/1.4.0?file=lookups/acme_fw_actions.csv", "TA-parsemaxxing-acme-fw 1.4.0"],
+  ["/addons/TA-parsemaxxing-acme-fw/versions/1.1.0?tab=changelog", "TA-parsemaxxing-acme-fw 1.1.0"],
+  ["/addons/TA-parsewright-acme-dns/versions/1.0.1", "TA-parsewright-acme-dns 1.0.1"],
+  ["/addons/TA-parsemaxxing-acme-fw/compare?from=1.2.0&to=1.4.0&file=default/props.conf", "Compare TA-parsemaxxing-acme-fw 1.2.0 and 1.4.0"],
   ["/search?q=acme", "Search"],
   ["/setup/continue", "Set up Parsemaxxing"],
   ["/setup/continue?step=sandbox", "Set up Parsemaxxing"],
   ["/setup/continue?step=kek", "Set up Parsemaxxing"],
   ["/setup/continue?step=done", "Set up Parsemaxxing"],
   ["/settings/general", "General"],
-  ["/settings/llm", "LLM provider"],
+  ["/settings/llm", "LLM providers and agents"],
+  ["/settings/budgets", "Budgets"],
+  ["/settings/data-policies", "Data policies"],
   ["/settings/sandbox", "Sandbox Splunk"],
   ["/settings/users", "Users"],
   ["/settings/api-tokens", "API tokens"],
@@ -98,6 +108,32 @@ const SHELL_PAGES: [string, string][] = [
   ["/settings/history", "Settings history"],
   ["/settings/about", "About"],
   ["/me/security", "Account security"],
+  ["/environments", "Environments"],
+  ["/environments/customers", "Environments"],
+  ["/environments/new", "Add environment"],
+  ["/environments/globex-prod/overview", "globex-prod"],
+  ["/environments/globex-prod/connection", "globex-prod"],
+  ["/environments/globex-prod/credentials", "globex-prod"],
+  ["/environments/globex-prod/deployment", "globex-prod"],
+  ["/environments/globex-prod/sandbox", "globex-prod"],
+  ["/environments/globex-prod/data-policy", "globex-prod"],
+  ["/environments/globex-prod/history", "globex-prod"],
+  ["/environments/globex-prod/danger-zone", "globex-prod"],
+  ["/environments/msp-shared-1/clients", "msp-shared-1"],
+  ["/environments/initech-offline/connection", "initech-offline"],
+  ["/environments/lab/overview", "lab"],
+  ["/environments/cim-library", "Environments"],
+  ["/environments/cim-library/8.5.1", "Splunk_SA_CIM 8.5.1"],
+  ["/environments/cim-library/8.5.1/models/Authentication?dataset=Failed_Authentication", "Authentication"],
+  ["/environments/spec-bundles", "Environments"],
+  ["/environments/globex-prod/cim", "globex-prod"],
+  ["/environments/initech-prod/cim", "initech-prod"],
+  ["/environments/globex-offline/cim", "globex-offline"],
+  ["/environments/globex-offline/sandbox", "globex-offline"],
+  ["/environments/lab/cim", "lab"],
+  ["/runs/5b7e0d14", "5b7e0d14"],
+  ["/runs/8d02aa71", "8d02aa71"],
+  ["/runs/3f9a21c0?phase=approval", "3f9a21c0"],
 ];
 
 for (const theme of ["light", "dark"] as const) {
@@ -108,6 +144,9 @@ for (const theme of ["light", "dark"] as const) {
       await mockAccount(page);
       await mockShell(page);
       await mockRun(page, run("awaiting_approval"), LEDGER);
+      await mockEnvironments(page, { environments: CIM_ENVS, details: CIM_DETAILS });
+      await mockCim(page);
+      for (const job of ["5b7e0d14", "8d02aa71", "3f9a21c0"]) await mockCimRun(page, job);
       await signedInAs(page, role);
       for (const [path, heading] of SHELL_PAGES) {
         await page.goto(path);

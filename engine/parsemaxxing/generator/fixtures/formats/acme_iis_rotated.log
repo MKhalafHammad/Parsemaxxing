@@ -1,0 +1,20 @@
+#Software: Acme Web Server 10.0
+#Version: 1.0
+#Date: 2026-10-20 08:00:00
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) sc-status sc-bytes
+2026-10-20 08:00:55 203.0.113.5 GET /search - 443 dave 192.0.2.124 Mozilla/5.0+(X11;+Linux+x86_64) 200 36047
+2026-10-20 08:01:45 203.0.113.5 POST /api/v1/items - 443 alice 192.0.2.222 Mozilla/5.0+(X11;+Linux+x86_64) 200 59358
+2026-10-20 08:02:26 203.0.113.5 POST / - 443 alice 192.0.2.245 Mozilla/5.0+(X11;+Linux+x86_64) 304 65160
+2026-10-20 08:03:03 203.0.113.5 GET /api/v1/items - 443 frank 192.0.2.213 Mozilla/5.0+(X11;+Linux+x86_64) 403 22420
+2026-10-20 08:03:52 203.0.113.5 GET /search - 443 erin 192.0.2.38 Mozilla/5.0+(X11;+Linux+x86_64) 404 10495
+2026-10-20 08:04:14 203.0.113.5 GET /api/v1/items - 443 erin 192.0.2.160 Mozilla/5.0+(X11;+Linux+x86_64) 404 53232
+#Software: Acme Web Server 10.0
+#Version: 1.0
+#Date: 2026-10-20 08:04:15
+#Fields: date time s-ip cs-method cs-uri-stem cs-uri-query s-port cs-username c-ip cs(User-Agent) sc-status sc-bytes
+2026-10-20 08:04:17 203.0.113.5 GET / - 443 dave 192.0.2.182 Mozilla/5.0+(X11;+Linux+x86_64) 403 5370
+2026-10-20 08:05:08 203.0.113.5 POST / - 443 frank 192.0.2.102 Mozilla/5.0+(X11;+Linux+x86_64) 200 44478
+2026-10-20 08:05:52 203.0.113.5 POST /login - 443 carol 192.0.2.6 Mozilla/5.0+(X11;+Linux+x86_64) 403 41292
+2026-10-20 08:06:02 203.0.113.5 GET /api/v1/items - 443 - 192.0.2.92 Mozilla/5.0+(X11;+Linux+x86_64) 403 23627
+2026-10-20 08:06:52 203.0.113.5 GET / - 443 alice 192.0.2.191 Mozilla/5.0+(X11;+Linux+x86_64) 403 50341
+2026-10-20 08:07:03 203.0.113.5 GET /api/v1/items - 443 carol 192.0.2.227 Mozilla/5.0+(X11;+Linux+x86_64) 200 21230

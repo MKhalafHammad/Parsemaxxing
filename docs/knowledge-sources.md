@@ -26,10 +26,12 @@ Parsemaxxing reads the CIM data models from the CIM add-on package itself, and i
 
 1. On each environment's page, Parsemaxxing shows the CIM add-on version installed there (read from Splunk, or entered by you for an offline environment).
 2. Download **that exact version** of "Splunk Common Information Model (CIM)" from Splunkbase (app 1621), under your own Splunkbase account. Use the version history on Splunkbase if the installed version is not the latest. The same version means the same x.y.z, for example 8.7.0, not just 8.7.
-3. Go to **Environments → CIM library → Upload** and choose the downloaded file (`.tgz` or `.spl`). Parsemaxxing shows the version it found and how many data models it read. Do not extract or edit the file first.
-4. Environments on that version now show "CIM ready". If an environment runs a version you have not uploaded, it says which version to upload, and only CIM mapping waits; parsing still works.
+3. Go to **Environments → CIM library → Upload Splunk_SA_CIM…** and choose the downloaded file (`.tgz` or `.spl`, 64 MB at most). Paste the SHA-256 Splunkbase shows, if you have it; a different file is refused. Parsemaxxing shows the version it found and how many data models it read. Do not extract or edit the file first.
+4. Environments on that version now show "Matches the library" on their **CIM and versions** tab. If an environment runs a version you have not uploaded, it says which version to upload, and only CIM mapping waits; parsing still works.
 
-Supported CIM versions follow the table in section 2: 6.3.0 or later on Splunk 10.2 to 10.6, and 8.5.0 or later on 10.7 and later. Upload one package per version you run. The package stays inside this Parsemaxxing and is never shared.
+Built in Phase 17c (in review); the setup steps are in [setup.md](setup.md#cim-library-and-spec-bundles). Spec bundles (the `.spec` files of each Splunk version, for the gate's key check) are collected or uploaded under **Environments → Spec bundles**, described there too.
+
+Supported CIM versions follow the table in section 2: 6.3.0 or later on Splunk 10.2 to 10.6, and 8.5.0 or later on 10.7 and later; the library accepts versions below 9.0.0. Upload one package per version you run. The package stays inside this Parsemaxxing and is never shared.
 
 If a customer has changed the data models in their own Splunk (added fields or edited constraints), the environment page shows the differences, and you choose which definitions Parsemaxxing uses for that environment.
 

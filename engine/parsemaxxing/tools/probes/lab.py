@@ -29,14 +29,14 @@ import splunklib.client as client
 import splunklib.results as results
 from splunklib.binding import AuthenticationError, HTTPError
 
+from parsemaxxing.environments import versions
 from parsemaxxing.tools.probes.probe_splunk import require_pmx_index, token_shape
 
 READ_TOKEN_ENV = "PMX_LAB_READ_TOKEN"  # noqa: S105  # nosec B105 - a variable name, not a secret
 DEPLOY_TOKEN_ENV = "PMX_LAB_DEPLOY_TOKEN"  # noqa: S105  # nosec B105
 MAX_ROWS = 200
-# shortcut: kept here until environments/versions.py exists (Phase 12); move the table there.
-MIN_SPLUNK = (10, 2)
-CIM_MINIMUM = [((10, 7), (8, 5, 0)), ((10, 2), (6, 3, 0))]  # (from Splunk, minimum CIM)
+MIN_SPLUNK = versions.MIN  # the table lives in environments/versions.py (D10)
+CIM_MINIMUM = [(since, versions.parse(m)) for since, m in versions.CIM_MINIMUM]
 MAX_RETENTION_SECS = 30 * 24 * 3600
 # A probe app: test identity suffix, Splunk app-name characters only.
 PROBE_APP = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,80}__test_probe")

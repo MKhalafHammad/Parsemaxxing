@@ -1,0 +1,341 @@
+{
+ "source": "globex_web_latin1.log",
+ "synthetic": true,
+ "notes": "key=value in ISO-8859-1 (é is the single byte 0xE9, invalid as UTF-8)",
+ "true_timezone": "UTC",
+ "format": "kv",
+ "payload_format": null,
+ "encoding": "iso-8859-1",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": "Web",
+ "event_count": 12,
+ "epochs": [
+  1792483220,
+  1792483258,
+  1792483261,
+  1792483275,
+  1792483281,
+  1792483310,
+  1792483330,
+  1792483383,
+  1792483409,
+  1792483414,
+  1792483437,
+  1792483450
+ ],
+ "events": [
+  {
+   "epoch": 1792483220,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/search/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.102",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "2971"
+   },
+   "cim": {
+    "src": "192.0.2.102",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/search/café",
+    "status": "403",
+    "bytes": "2971",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483258,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.158",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "30162"
+   },
+   "cim": {
+    "src": "192.0.2.158",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/café",
+    "status": "200",
+    "bytes": "30162",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483261,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/login/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.104",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "18705"
+   },
+   "cim": {
+    "src": "192.0.2.104",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/login/café",
+    "status": "200",
+    "bytes": "18705",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483275,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/search/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.197",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "304",
+    "bytes": "70593"
+   },
+   "cim": {
+    "src": "192.0.2.197",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/search/café",
+    "status": "304",
+    "bytes": "70593",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483281,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.44",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "67367"
+   },
+   "cim": {
+    "src": "192.0.2.44",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/café",
+    "status": "403",
+    "bytes": "67367",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483310,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.99",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "404",
+    "bytes": "62930"
+   },
+   "cim": {
+    "src": "192.0.2.99",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/café",
+    "status": "404",
+    "bytes": "62930",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483330,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/search/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.156",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "17416"
+   },
+   "cim": {
+    "src": "192.0.2.156",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/search/café",
+    "status": "200",
+    "bytes": "17416",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483383,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.203",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "59783"
+   },
+   "cim": {
+    "src": "192.0.2.203",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/café",
+    "status": "200",
+    "bytes": "59783",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483409,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/api/v1/items/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.206",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "83610"
+   },
+   "cim": {
+    "src": "192.0.2.206",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/api/v1/items/café",
+    "status": "403",
+    "bytes": "83610",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483414,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.226",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "10595"
+   },
+   "cim": {
+    "src": "192.0.2.226",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/café",
+    "status": "403",
+    "bytes": "10595",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483437,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.136",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "30934"
+   },
+   "cim": {
+    "src": "192.0.2.136",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/café",
+    "status": "200",
+    "bytes": "30934",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "renée"
+   }
+  },
+  {
+   "epoch": 1792483450,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/search/café",
+    "port": "443",
+    "username": "renée",
+    "c_ip": "192.0.2.178",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "62003"
+   },
+   "cim": {
+    "src": "192.0.2.178",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/search/café",
+    "status": "403",
+    "bytes": "62003",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "renée"
+   }
+  }
+ ]
+}

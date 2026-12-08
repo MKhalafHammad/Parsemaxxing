@@ -17,7 +17,7 @@ CORE = {"index", "host", "source", "sourcetype", "_time", "_raw", "eventtype", "
 # Names the Validator uses for its own columns (field_rows): an extraction may not take them.
 RESERVED = {"pmx_raw"}
 KV_MODES = {"none", "auto", "json", "xml"}
-DELIMS = {",", "\\t", "|", ";"}
+DELIMS = {",", "\\t", "|", ";", " "}  # space: W3C / IIS lines
 # Eventtype filters: field comparisons only. No pipes, subsearches, macros, re-scoping, or
 # backslashes (an escaped quote would desync our quote tracking from Splunk's and let a ) escape
 # the sourcetype anchor).
@@ -144,13 +144,24 @@ def _references(expression: str) -> set[str]:
     return set(IDENT.findall(QUOTED.sub(" ", expression)))
 
 
-def cim(proposal, sourcetype: str, job: str, fields: set[str] | None = None) -> dict:
+def cim(proposal, sourcetype: str, job: str, fields: set[str] | None = None, catalog=None) -> dict:
     """Return {"props": {...}, "eventtypes": {...}, "tags": {...}} for the sourcetype.
 
     fields: the extracted field names; when given, every CIM value must trace to one.
+    catalog: the CIM definitions of the run's CIM version (cim_spec.catalog.Catalog); None
+    means the v1 bundled models and their v1 tags.
     """
     models = {et.model for et in proposal.eventtypes}
-    known = set().union(*(cim_spec.known_fields(m) for m in models)) if models else set()
+    if catalog is not None:
+        unknown = sorted(m for m in models if m not in catalog.models())
+        if unknown:
+            raise GuardrailBlock(f"{unknown} are not data models of CIM {catalog.version}")
+        known_of, tags_of = catalog.known_fields, catalog.tags
+    else:
+        if models - set(cim_spec.TAGS):
+            raise GuardrailBlock(f"{sorted(models - set(cim_spec.TAGS))} are not data models")
+        known_of, tags_of = cim_spec.known_fields, cim_spec.TAGS.__getitem__
+    known = set().union(*(known_of(m) for m in models)) if models else set()
     props: dict[str, str] = {}
     if max(len(proposal.aliases), len(proposal.evals), len(proposal.eventtypes)) > MAX_ITEMS:
         raise GuardrailBlock(f"at most {MAX_ITEMS} aliases, evals and eventtypes each")
@@ -196,7 +207,7 @@ def cim(proposal, sourcetype: str, job: str, fields: set[str] | None = None) -> 
             raise GuardrailBlock(f"eventtype {et.name} filter is not allowed")
         # Anchored by code on the attempt's own sourcetype; the filter can only narrow it.
         eventtypes[name] = {"search": f"sourcetype={sourcetype}" + (f" ({flt})" if flt else "")}
-        tags[f"eventtype={name}"] = {t: "enabled" for t in cim_spec.TAGS[et.model]}
+        tags[f"eventtype={name}"] = {t: "enabled" for t in tags_of(et.model)}
     return {"props": props, "eventtypes": eventtypes, "tags": tags}
 
 

@@ -16,6 +16,7 @@ export const SETUP_COPY: Record<string, { title: string; why: string; href: stri
   splunk_configured: { title: "Connect the sandbox Splunk", why: "Every attempt is tested on the sandbox.", href: "/setup/continue?step=sandbox", action: "Connect sandbox" },
   splunk_tested: { title: "Test the sandbox Splunk", why: "Both tokens must reach the sandbox.", href: "/setup/continue?step=sandbox", action: "Test sandbox" },
   kek_backup_acknowledged: { title: "Back up the key encryption key (KEK)", why: "Without it, stored credentials can't be decrypted after a restore.", href: "/setup/continue?step=kek", action: "Back up the KEK" },
+  data_policy: { title: "Allow hosted models, or assign on-prem models", why: "Hosted models are off by default until masking lands (Phase 21), and an agent is assigned to a hosted provider.", href: "/settings/data-policies", action: "Open Data policies" },
   production_environment: { title: "Add a production environment (optional)", why: "Where approved add-ons will run.", href: "/setup/continue?step=production", action: "Open" },
 };
 

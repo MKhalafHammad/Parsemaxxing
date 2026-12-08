@@ -1,0 +1,161 @@
+{
+ "source": "initech_app_trace.log",
+ "synthetic": true,
+ "notes": "Java application log with stack traces; count = timestamped lines; application errors fit no CIM model",
+ "true_timezone": "UTC",
+ "format": "multiline_text",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": null,
+ "event_count": 12,
+ "epochs": [
+  1792483204,
+  1792483248,
+  1792483306,
+  1792483360,
+  1792483409,
+  1792483429,
+  1792483433,
+  1792483466,
+  1792483504,
+  1792483529,
+  1792483547,
+  1792483577
+ ],
+ "events": [
+  {
+   "epoch": 1792483204,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-1",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483248,
+   "category": "application",
+   "fields": {
+    "level": "ERROR",
+    "thread": "worker-1",
+    "logger": "com.example.billing.InvoiceJob",
+    "lines": "7"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483306,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-3",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483360,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-2",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483409,
+   "category": "application",
+   "fields": {
+    "level": "ERROR",
+    "thread": "worker-3",
+    "logger": "com.example.billing.InvoiceJob",
+    "lines": "7"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483429,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-4",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483433,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-3",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483466,
+   "category": "application",
+   "fields": {
+    "level": "ERROR",
+    "thread": "worker-3",
+    "logger": "com.example.billing.InvoiceJob",
+    "lines": "7"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483504,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-4",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483529,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-3",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483547,
+   "category": "application",
+   "fields": {
+    "level": "ERROR",
+    "thread": "worker-4",
+    "logger": "com.example.billing.InvoiceJob",
+    "lines": "7"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483577,
+   "category": "application",
+   "fields": {
+    "level": "INFO",
+    "thread": "worker-2",
+    "logger": "com.example.billing.Scheduler",
+    "lines": "1"
+   },
+   "cim": {}
+  }
+ ]
+}

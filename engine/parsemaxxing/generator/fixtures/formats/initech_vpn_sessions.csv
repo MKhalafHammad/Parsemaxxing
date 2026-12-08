@@ -1,0 +1,13 @@
+timestamp,user,src_ip,assigned_ip,result,reason
+2026-10-20T08:00:48Z,alice,192.0.2.156,198.51.100.62,success,ok
+2026-10-20T08:01:31Z,erin,192.0.2.88,198.51.100.47,success,ok
+2026-10-20T08:01:45Z,erin,192.0.2.38,198.51.100.43,failure,"bad password, account locked"
+2026-10-20T08:02:07Z,frank,192.0.2.185,198.51.100.54,success,ok
+2026-10-20T08:02:16Z,alice,192.0.2.234,198.51.100.103,success,ok
+2026-10-20T08:03:03Z,bob,192.0.2.207,198.51.100.216,failure,"bad password, account locked"
+2026-10-20T08:03:29Z,dave,192.0.2.73,198.51.100.41,failure,"bad password, account locked"
+2026-10-20T08:03:50Z,alice,192.0.2.160,198.51.100.143,failure,"bad password, account locked"
+2026-10-20T08:04:42Z,alice,192.0.2.143,198.51.100.105,failure,"bad password, account locked"
+2026-10-20T08:04:46Z,frank,192.0.2.93,198.51.100.180,failure,"bad password, account locked"
+2026-10-20T08:05:08Z,erin,192.0.2.117,198.51.100.31,success,ok
+2026-10-20T08:05:32Z,dave,192.0.2.49,198.51.100.184,success,ok

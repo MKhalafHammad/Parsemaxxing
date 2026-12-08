@@ -16,6 +16,7 @@ dependencies = [
     "psycopg[binary]>=3.3",
     "splunk-sdk>=2.1",  # 3.x requires Python 3.13
     "openai>=3.39",
+    "anthropic>=2.0",  # llm: Anthropic provider adapter (Phase 16)
     "regex>=2026.9",
     "python-multipart>=0.0.20",  # FastAPI file uploads
     "cryptography>=50.0.2",  # vault: AES-256-GCM (secrets/)
@@ -23,6 +24,7 @@ dependencies = [
     "pyotp>=2.9",  # auth: TOTP (RFC 6238)
     "ldap3>=2.9.1",  # auth: LDAP sign-in (LDAPS or StartTLS only)
     "pyasn1>=0.6.1,<0.7",  # ldap3 dependency; 0.7 may drop what ldap3 2.9.1 imports
+    "defusedxml>=0.7.1",  # formats: XML from logs without DTDs, entities or external access
 ]
 
 [project.scripts]

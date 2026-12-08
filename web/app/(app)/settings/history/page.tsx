@@ -3,17 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useSession } from "@/components/auth/session";
-import { label, settingsGroups } from "@/components/settings/group-form";
+import { settingsGroups } from "@/components/settings/group-form";
+import { HistoryTable } from "@/components/settings/history-table";
 import { SettingsHeader } from "@/components/settings/page-header";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { Label } from "@/components/ui/input";
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
 import { api, type HistoryRow, type SettingsGroupSchema } from "@/lib/api";
-import { when } from "@/lib/utils";
 
 const PAGE = 50;
-const text = (v: unknown) => (v === null || v === undefined ? "Not set" : typeof v === "string" ? v : JSON.stringify(v));
 
 export default function SettingsHistory() {
   const { isAdmin } = useSession();
@@ -87,42 +85,7 @@ export default function SettingsHistory() {
             )}
           </p>
         ) : (
-          <Table aria-label="Settings history">
-            <THead>
-              <Tr>
-                <Th scope="col" className="pl-4">Time</Th>
-                <Th scope="col">By</Th>
-                <Th scope="col">Scope</Th>
-                <Th scope="col">Setting</Th>
-                <Th scope="col">Change</Th>
-                <Th scope="col">Before</Th>
-                <Th scope="col">After</Th>
-              </Tr>
-            </THead>
-            <TBody>
-              {rows.map((r) => (
-                <Tr key={r.id}>
-                  <Td className="pl-4 whitespace-nowrap">{when(r.at, { absolute: true })}</Td>
-                  <Td className="break-all">{r.actor}</Td>
-                  <Td>{r.environment ? <span className="font-mono">{r.environment}</span> : "Platform"}</Td>
-                  <Td>
-                    {label(r.field)} <span className="font-mono text-[13px] break-all text-muted">({r.group}.{r.field})</span>
-                  </Td>
-                  <Td className="break-all">{r.action}</Td>
-                  {r.redacted ? (
-                    <Td colSpan={2} className="text-muted">
-                      Secret changed (value not shown)
-                    </Td>
-                  ) : (
-                    <>
-                      <Td className="font-mono text-[13px] break-all">{text(r.old)}</Td>
-                      <Td className="font-mono text-[13px] break-all">{text(r.new)}</Td>
-                    </>
-                  )}
-                </Tr>
-              ))}
-            </TBody>
-          </Table>
+          <HistoryTable rows={rows} label="Settings history" />
         )}
         {more && rows && (
           <div className="p-3">

@@ -1,0 +1,233 @@
+{
+ "source": "acme_gw_leef1.leef",
+ "synthetic": true,
+ "notes": "LEEF 1.0, tab-separated attributes, devTime in epoch ms",
+ "true_timezone": "UTC",
+ "format": "leef",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Authentication",
+ "event_count": 12,
+ "epochs": [
+  1792483218,
+  1792483260,
+  1792483300,
+  1792483352,
+  1792483401,
+  1792483446,
+  1792483476,
+  1792483509,
+  1792483560,
+  1792483582,
+  1792483593,
+  1792483623
+ ],
+ "events": [
+  {
+   "epoch": 1792483218,
+   "category": "authentication",
+   "fields": {
+    "usrName": "erin",
+    "src": "192.0.2.194",
+    "user": "erin",
+    "src_ip": "192.0.2.194",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "erin",
+    "src": "192.0.2.194",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483260,
+   "category": "authentication",
+   "fields": {
+    "usrName": "carol",
+    "src": "192.0.2.153",
+    "user": "carol",
+    "src_ip": "192.0.2.153",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.153",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483300,
+   "category": "authentication",
+   "fields": {
+    "usrName": "frank",
+    "src": "192.0.2.233",
+    "user": "frank",
+    "src_ip": "192.0.2.233",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "frank",
+    "src": "192.0.2.233",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483352,
+   "category": "authentication",
+   "fields": {
+    "usrName": "carol",
+    "src": "192.0.2.49",
+    "user": "carol",
+    "src_ip": "192.0.2.49",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.49",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483401,
+   "category": "authentication",
+   "fields": {
+    "usrName": "erin",
+    "src": "192.0.2.50",
+    "user": "erin",
+    "src_ip": "192.0.2.50",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "erin",
+    "src": "192.0.2.50",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483446,
+   "category": "authentication",
+   "fields": {
+    "usrName": "frank",
+    "src": "192.0.2.137",
+    "user": "frank",
+    "src_ip": "192.0.2.137",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "frank",
+    "src": "192.0.2.137",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483476,
+   "category": "authentication",
+   "fields": {
+    "usrName": "carol",
+    "src": "192.0.2.30",
+    "user": "carol",
+    "src_ip": "192.0.2.30",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.30",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483509,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.17",
+    "user": "bob",
+    "src_ip": "192.0.2.17",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.17",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483560,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.118",
+    "user": "bob",
+    "src_ip": "192.0.2.118",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.118",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483582,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.70",
+    "user": "bob",
+    "src_ip": "192.0.2.70",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.70",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483593,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.19",
+    "user": "bob",
+    "src_ip": "192.0.2.19",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.19",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483623,
+   "category": "authentication",
+   "fields": {
+    "usrName": "dave",
+    "src": "192.0.2.236",
+    "user": "dave",
+    "src_ip": "192.0.2.236",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.236",
+    "dest": "gw01.example.com"
+   }
+  }
+ ]
+}

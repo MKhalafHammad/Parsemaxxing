@@ -15,6 +15,7 @@ export function Confirm({
   onConfirm,
   destructive = false,
   disabled = false,
+  busyLabel,
   children,
 }: {
   open: boolean;
@@ -25,6 +26,8 @@ export function Confirm({
   destructive?: boolean;
   /** Keeps the confirm button off until the dialog's choice is valid. */
   disabled?: boolean;
+  /** Shown on the confirm button while it runs (e.g. "Installing CIM 6.3.0 on lab…"). */
+  busyLabel?: string;
   children?: React.ReactNode;
 }) {
   const [error, setError] = useState<string | Error>("");
@@ -68,7 +71,7 @@ export function Confirm({
             Cancel
           </Button>
           <Button type="submit" disabled={busy || disabled} variant={destructive ? "destructive" : "default"}>
-            {confirm}
+            {busy && busyLabel ? busyLabel : confirm}
           </Button>
         </div>
       </form>

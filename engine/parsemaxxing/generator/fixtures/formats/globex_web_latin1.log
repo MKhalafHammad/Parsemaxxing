@@ -1,0 +1,12 @@
+time=2026-10-20T08:00:20Z src=192.0.2.102 method=GET uri=/search/café status=403 bytes=2971 user=renée dest=203.0.113.5
+time=2026-10-20T08:00:58Z src=192.0.2.158 method=GET uri=/café status=200 bytes=30162 user=renée dest=203.0.113.5
+time=2026-10-20T08:01:01Z src=192.0.2.104 method=GET uri=/login/café status=200 bytes=18705 user=renée dest=203.0.113.5
+time=2026-10-20T08:01:15Z src=192.0.2.197 method=POST uri=/search/café status=304 bytes=70593 user=renée dest=203.0.113.5
+time=2026-10-20T08:01:21Z src=192.0.2.44 method=GET uri=/café status=403 bytes=67367 user=renée dest=203.0.113.5
+time=2026-10-20T08:01:50Z src=192.0.2.99 method=POST uri=/café status=404 bytes=62930 user=renée dest=203.0.113.5
+time=2026-10-20T08:02:10Z src=192.0.2.156 method=GET uri=/search/café status=200 bytes=17416 user=renée dest=203.0.113.5
+time=2026-10-20T08:03:03Z src=192.0.2.203 method=GET uri=/café status=200 bytes=59783 user=renée dest=203.0.113.5
+time=2026-10-20T08:03:29Z src=192.0.2.206 method=POST uri=/api/v1/items/café status=403 bytes=83610 user=renée dest=203.0.113.5
+time=2026-10-20T08:03:34Z src=192.0.2.226 method=POST uri=/café status=403 bytes=10595 user=renée dest=203.0.113.5
+time=2026-10-20T08:03:57Z src=192.0.2.136 method=GET uri=/café status=200 bytes=30934 user=renée dest=203.0.113.5
+time=2026-10-20T08:04:10Z src=192.0.2.178 method=POST uri=/search/café status=403 bytes=62003 user=renée dest=203.0.113.5

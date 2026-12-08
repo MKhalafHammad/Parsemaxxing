@@ -1,0 +1,279 @@
+{
+ "source": "acme_dns.tsv",
+ "synthetic": true,
+ "notes": "tab-delimited DNS query log, no header, an empty answer column for NXDOMAIN; reply codes need an enum mapping",
+ "true_timezone": "UTC",
+ "format": "delimited",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Network_Resolution",
+ "delimiter": "\t",
+ "event_count": 12,
+ "epochs": [
+  1792483235,
+  1792483253,
+  1792483268,
+  1792483328,
+  1792483371,
+  1792483420,
+  1792483460,
+  1792483505,
+  1792483537,
+  1792483545,
+  1792483568,
+  1792483621
+ ],
+ "events": [
+  {
+   "epoch": 1792483235,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:00:35Z",
+    "client": "192.0.2.220",
+    "query": "mail.example.com",
+    "qtype": "A",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.65",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.220",
+    "query": "mail.example.com",
+    "record_type": "A",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.65"
+   }
+  },
+  {
+   "epoch": 1792483253,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:00:53Z",
+    "client": "192.0.2.190",
+    "query": "api.example.com",
+    "qtype": "AAAA",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.42",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.190",
+    "query": "api.example.com",
+    "record_type": "AAAA",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.42"
+   }
+  },
+  {
+   "epoch": 1792483268,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:01:08Z",
+    "client": "192.0.2.173",
+    "query": "www.example.com",
+    "qtype": "MX",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.82",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.173",
+    "query": "www.example.com",
+    "record_type": "MX",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.82"
+   }
+  },
+  {
+   "epoch": 1792483328,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:02:08Z",
+    "client": "192.0.2.73",
+    "query": "api.example.com",
+    "qtype": "A",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.74",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.73",
+    "query": "api.example.com",
+    "record_type": "A",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.74"
+   }
+  },
+  {
+   "epoch": 1792483371,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:02:51Z",
+    "client": "192.0.2.49",
+    "query": "api.example.com",
+    "qtype": "A",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.129",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.49",
+    "query": "api.example.com",
+    "record_type": "A",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.129"
+   }
+  },
+  {
+   "epoch": 1792483420,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:03:40Z",
+    "client": "192.0.2.54",
+    "query": "www.example.com",
+    "qtype": "AAAA",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.246",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.54",
+    "query": "www.example.com",
+    "record_type": "AAAA",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.246"
+   }
+  },
+  {
+   "epoch": 1792483460,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:04:20Z",
+    "client": "192.0.2.8",
+    "query": "mail.example.com",
+    "qtype": "MX",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.25",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.8",
+    "query": "mail.example.com",
+    "record_type": "MX",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.25"
+   }
+  },
+  {
+   "epoch": 1792483505,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:05:05Z",
+    "client": "192.0.2.225",
+    "query": "www.example.com",
+    "qtype": "AAAA",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.99",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.225",
+    "query": "www.example.com",
+    "record_type": "AAAA",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.99"
+   }
+  },
+  {
+   "epoch": 1792483537,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:05:37Z",
+    "client": "192.0.2.155",
+    "query": "missing.example.com",
+    "qtype": "MX",
+    "rcode": "NXDOMAIN",
+    "answer": "",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.155",
+    "query": "missing.example.com",
+    "record_type": "MX",
+    "reply_code": "NXDomain",
+    "dest": "198.51.100.53"
+   }
+  },
+  {
+   "epoch": 1792483545,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:05:45Z",
+    "client": "192.0.2.215",
+    "query": "missing.example.com",
+    "qtype": "AAAA",
+    "rcode": "NXDOMAIN",
+    "answer": "",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.215",
+    "query": "missing.example.com",
+    "record_type": "AAAA",
+    "reply_code": "NXDomain",
+    "dest": "198.51.100.53"
+   }
+  },
+  {
+   "epoch": 1792483568,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:06:08Z",
+    "client": "192.0.2.2",
+    "query": "missing.example.com",
+    "qtype": "A",
+    "rcode": "NXDOMAIN",
+    "answer": "",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.2",
+    "query": "missing.example.com",
+    "record_type": "A",
+    "reply_code": "NXDomain",
+    "dest": "198.51.100.53"
+   }
+  },
+  {
+   "epoch": 1792483621,
+   "category": "dns",
+   "fields": {
+    "ts": "2026-10-20T08:07:01Z",
+    "client": "192.0.2.92",
+    "query": "www.example.com",
+    "qtype": "AAAA",
+    "rcode": "NOERROR",
+    "answer": "203.0.113.188",
+    "server": "198.51.100.53"
+   },
+   "cim": {
+    "src": "192.0.2.92",
+    "query": "www.example.com",
+    "record_type": "AAAA",
+    "reply_code": "NoError",
+    "dest": "198.51.100.53",
+    "answer": "203.0.113.188"
+   }
+  }
+ ]
+}

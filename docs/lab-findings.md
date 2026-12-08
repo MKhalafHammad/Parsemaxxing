@@ -345,8 +345,8 @@ The design says to "write the new TA version to `/opt/splunk/etc/apps/TA-*/defau
 | Q17 | What can be read back per tier to prove effective settings | Phase 18 `verify` | `probe_readback` | Open: awaiting owner lab run | |
 | Q18 | SSH client library for the relay: `asyncssh` or `paramiko` | Phase 18 relay client | Desk research | Proposed, owner to confirm | `asyncssh` |
 | Q19 | Embedding model and chart library, licences allow commercial use | Knowledge base, analytics UI | Desk research | Proposed, owner to confirm | `bge-small-en-v1.5` (ONNX); Recharts |
-| Q20 | W3C/IIS and CSV: `DELIMS`/`FIELDS` vs `INDEXED_EXTRACTIONS`; header lines out of CIM | Formats phase, gate keys | `probe_formats` | Open: awaiting owner lab run | |
-| Q21 | `datamodel/model` vs the package JSON; exact CIM version with the read account | CIM library local-changes check | `probe_cim` | Open: awaiting owner lab run | |
+| Q20 | W3C/IIS and CSV: `DELIMS`/`FIELDS` vs `INDEXED_EXTRACTIONS`; header lines out of CIM | Formats phase, gate keys | `probe_formats` | Open: awaiting owner lab run. Default in use since Phase 17c (below) | |
+| Q21 | `datamodel/model` vs the package JSON; exact CIM version with the read account | CIM library local-changes check | `probe_cim` | Open: awaiting owner lab run. Default in use since Phase 17c (below) | |
 | Q22 | CIM 6.3.0 and newest on 10.2 and 10.6; normalizer reads 6.x and 8.x the same way | CIM library, `environments/versions.py` | `probe_cim` + normalizer tests | Open: awaiting owner lab run | |
 | Q23 | Overlay precedence per tier, and how to read the winner back | Overlays (7.18) | `probe_overlay`, `probe_readback` | Open: awaiting owner lab run | |
 | Q24 | Remove one job's events from the `pmx_` index without `delete` | Retention purge (7.19) | `probe_retention` | Open: awaiting owner lab run | |
@@ -458,7 +458,7 @@ The deployment server for HFs is covered by Q14.
 ## Q16. Read account
 
 - **Question:** what is the smallest role that can run discovery searches, read `_internal` parser warnings for given sourcetypes and read `configs/conf-props`? Can a search filter restrict `_internal` to the parser components?
-- **Why it matters:** blocks the generated role script (`parsemaxxing_read`) in Phase 12, discovery (Phase 17), drift collection and post-deploy verification.
+- **Why it matters:** sets the final generated role script (`parsemaxxing_read`), discovery, drift collection and post-deploy verification. The script built in Phase 17 uses a provisional role (`search`, `list_all_objects`, `rest_properties_get`, the listed indexes and `_internal`) until this is answered (threat model R34).
 - **Lab setup:** the candidate `parsemaxxing_read` role (capability `search`, indexes `cus_acme_*` and `_internal`, no inheritance), a token for it, a sourcetype with events in `cus_acme_web`, and `cus_globex_web` outside its allowlist.
 - **Probe steps:** `probe_read_role --host <sh> --index cus_acme_web --other-index cus_globex_web --sourcetype <st>`
   1. `authentication/current-context`: capability list; fails if any write capability is held (`admin_all_objects`, `install_apps`, `edit_tcp`, `indexes_edit`, `can_delete`, `edit_deployment_server` and others).
@@ -542,6 +542,7 @@ The deployment server for HFs is covered by Q14.
 - **Expectation:** `receivers/simple` does not apply `INDEXED_EXTRACTIONS`; oneshot does; the eventtype filter excludes header lines from data model searches.
 - **Probe script:** `probe_formats`.
 - **Status:** open — awaiting owner lab run.
+- **Default in use (Phase 17c, in review):** search-time `DELIMS`/`FIELDS`. `INDEXED_EXTRACTIONS`, `TIMESTAMP_FIELDS` and `HEADER_FIELD_LINE_NUMBER` stay forbidden in the gate; CSV, W3C and delimited logs get a `REPORT-` with a `DELIMS`/`FIELDS` transform; header and directive lines are indexed, kept out of the CIM by the eventtype filter and never counted by the Validator; no `nullQueue`. Threat model R43. See [formats.md](formats.md#pending-q20).
 - **Evidence 10.2:**
 - **Evidence 10.6:**
 - **Decision:**
@@ -560,6 +561,7 @@ The deployment server for HFs is covered by Q14.
 - **Expectation:** REST returns the same JSON as the package in `eai:data`, so hashes match; `expected_values` survive.
 - **Probe script:** `probe_cim`.
 - **Status:** open — awaiting owner lab run.
+- **Default in use (Phase 17c, in review):** the local-changes check normalizes the model from `datamodel/model` (its `eai:data` or `description` JSON) with the same code as the package JSON and compares canonical hashes. A shape that cannot be read, or a model listed under another name, is "unknown", never "same". The installed version comes from `apps/local/Splunk_SA_CIM` with the read account; if it is not a clean x.y.z the environment shows "unknown" and the admin can enter it. Threat model R43.
 - **Evidence 10.2:**
 - **Evidence 10.6:**
 - **Decision:**
@@ -577,6 +579,7 @@ The deployment server for HFs is covered by Q14.
 - **Expectation:** both install cleanly; the JSON layout is the same, with more models and fields in 8.x.
 - **Probe script:** `probe_cim` (plus manual installs).
 - **Status:** open — awaiting owner lab run.
+- **Engine side (Phase 17c, in review):** the library accepts 6.3.0 to below 9.0.0 (`environments/versions.CIM_ACCEPTED`); synthetic 6.x- and 8.x-shaped models normalize the same in tests (`cim_spec/test_cim_package_reader.py::test_6x_and_8x_shapes_normalize_the_same`). Real packages have not been read yet.
 - **Evidence 10.2:**
 - **Evidence 10.6:**
 - **Decision:**

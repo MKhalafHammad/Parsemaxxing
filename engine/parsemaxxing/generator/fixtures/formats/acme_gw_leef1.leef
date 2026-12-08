@@ -1,0 +1,12 @@
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483218000	usrName=erin	src=192.0.2.194	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483260000	usrName=carol	src=192.0.2.153	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_FAIL|devTime=1792483300000	usrName=frank	src=192.0.2.233	dst=gw01.example.com	result=failure
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483352000	usrName=carol	src=192.0.2.49	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_FAIL|devTime=1792483401000	usrName=erin	src=192.0.2.50	dst=gw01.example.com	result=failure
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483446000	usrName=frank	src=192.0.2.137	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483476000	usrName=carol	src=192.0.2.30	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483509000	usrName=bob	src=192.0.2.17	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483560000	usrName=bob	src=192.0.2.118	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483582000	usrName=bob	src=192.0.2.70	dst=gw01.example.com	result=success
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_FAIL|devTime=1792483593000	usrName=bob	src=192.0.2.19	dst=gw01.example.com	result=failure
+LEEF:1.0|Acme|Access Gateway|3.1|LOGON_OK|devTime=1792483623000	usrName=dave	src=192.0.2.236	dst=gw01.example.com	result=success

@@ -131,3 +131,201 @@ def test_leftover_old_role_that_cannot_be_dropped_loses_its_login(fresh_db, pg_d
         with psycopg.connect(admin, autocommit=True) as conn:
             conn.execute(f"REVOKE CONNECT ON DATABASE postgres FROM {OLD}")
             conn.execute(f"DROP ROLE IF EXISTS {OLD}")
+
+
+def test_012_add_on_versions_on_a_fresh_database(fresh_db):
+    """Migration 012: the new version columns and their checks, the insert-only ta_artifacts
+    table (triggers refuse UPDATE, DELETE and TRUNCATE even for the owner) and the app role's
+    SELECT/INSERT-only grant; rerunning the file changes nothing."""
+    with db.connect(fresh_db) as conn:
+        assert "012_addon_versions.sql" in db.migrate(conn)
+        cols = {
+            r["column_name"]
+            for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_name = 'ta_versions'"
+            )
+        }
+        assert {"parent_version", "test_sha256", "changelog", "approved_by"} <= cols
+        conn.execute(
+            "INSERT INTO jobs (id, status, source_key, content_sha256, sample_path)"
+            " VALUES (%s, 'done', 'k', %s, 'x')",
+            (JOB, "a" * 64),
+        )
+        _insert_ta(conn, "TA-parsemaxxing-acme-fw")
+        conn.execute(
+            "INSERT INTO ta_versions (app, version, job_id, sha256)"
+            " VALUES ('TA-parsemaxxing-acme-fw', '1.0.0', %s, %s)",
+            (JOB, "b" * 64),
+        )
+        for bad in (
+            "parent_version = 'x'",
+            "test_sha256 = 'ABC'",
+            "approved_by = repeat('a', 201)",
+        ):
+            with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+                col, _, value = bad.partition(" = ")
+                conn.execute(
+                    f"INSERT INTO ta_versions (app, version, job_id, sha256, {col})"  # noqa: S608
+                    f" VALUES ('TA-parsemaxxing-acme-fw', '1.0.1', %s, %s, {value})",
+                    (JOB, "b" * 64),
+                )
+        insert = (
+            "INSERT INTO ta_artifacts (app, version, kind, sha256, size)"
+            " VALUES ('TA-parsemaxxing-acme-fw', %s, %s, %s, %s)"
+        )
+        conn.execute(insert, ("1.0.0", "promoted", "c" * 64, 10))
+        for args, error in (
+            (("1.0.0", "promoted", "d" * 64, 10), psycopg.errors.UniqueViolation),
+            (("1.0.0", "other", "d" * 64, 10), psycopg.errors.CheckViolation),
+            (("1.0.0", "tested", "D" * 64, 10), psycopg.errors.CheckViolation),
+            (("1.0.0", "tested", "d" * 64, -1), psycopg.errors.CheckViolation),
+            (("9.9.9", "tested", "d" * 64, 1), psycopg.errors.ForeignKeyViolation),
+        ):
+            with pytest.raises(error), conn.transaction():
+                conn.execute(insert, args)
+        for sql in (
+            "UPDATE ta_artifacts SET size = 1",
+            "DELETE FROM ta_artifacts",
+            "TRUNCATE ta_artifacts",
+            "DELETE FROM ta_versions",
+        ):
+            with pytest.raises(psycopg.errors.RaiseException), conn.transaction():
+                conn.execute(sql)
+        conn.execute(f"SET ROLE {NEW}")
+        try:
+            conn.execute(insert, ("1.0.0", "tested", "e" * 64, 5))
+            assert len(conn.execute("SELECT * FROM ta_artifacts").fetchall()) == 2
+            for sql in ("UPDATE ta_artifacts SET size = 1", "DELETE FROM ta_artifacts"):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+                    conn.execute(sql)
+        finally:
+            conn.execute("RESET ROLE")
+        sql = (db.MIGRATIONS / "012_addon_versions.sql").read_text(encoding="utf-8")
+        conn.execute(sql)  # idempotent by hand too
+        assert len(conn.execute("SELECT * FROM ta_artifacts").fetchall()) == 2
+        assert db.migrate(conn) == []
+
+
+def test_013_cim_library_on_a_fresh_database(fresh_db):
+    """Migration 013: library and spec tables insert-only (UPDATE, DELETE and TRUNCATE refused
+    even for the owner; the app role may only SELECT and INSERT), an environment's CIM state
+    goes with the environment, jobs record the CIM version and definitions; rerun is a no-op."""
+    with db.connect(fresh_db) as conn:
+        assert "013_cim_library.sql" in db.migrate(conn)
+        sha = "a" * 64
+        conn.execute(
+            "INSERT INTO cim_packages (version, sha256, size, uploaded_by, models)"
+            " VALUES ('8.5.1', %s, 10, 'ops', 1)",
+            (sha,),
+        )
+        conn.execute(
+            "INSERT INTO cim_models (version, model, sha256, definition)"
+            " VALUES ('8.5.1', 'Web', %s, '{}')",
+            (sha,),
+        )
+        conn.execute(
+            "INSERT INTO spec_bundles (version, sha256, uploaded_by, source, keys)"
+            " VALUES ('10.6.1', %s, 'ops', 'upload', 1)",
+            (sha,),
+        )
+        conn.execute(
+            "INSERT INTO spec_keys (version, file, stanza, key)"
+            " VALUES ('10.6.1', 'props', 'x', 'k')"
+        )
+        for bad in (
+            "INSERT INTO cim_packages (version, sha256, size, uploaded_by, models)"
+            " VALUES ('8.5', 'x', 1, 'ops', 1)",
+            "INSERT INTO cim_models (version, model, sha256, definition)"
+            " VALUES ('9.9.9', 'Web', repeat('a', 64), '{}')",
+            "INSERT INTO spec_bundles (version, sha256, uploaded_by, source, keys)"
+            " VALUES ('10.4.0', repeat('a', 64), 'ops', 'relay', 1)",
+            "INSERT INTO env_cim (environment, source, updated_by) VALUES ('lab', 'guess', 'o')",
+        ):
+            with pytest.raises(psycopg.errors.IntegrityError), conn.transaction():
+                conn.execute(bad)
+        for table in ("cim_packages", "cim_models", "spec_bundles", "spec_keys"):
+            update = f"UPDATE {table} SET version = version"  # noqa: S608 - fixed names
+            for sql in (update, f"DELETE FROM {table}"):  # noqa: S608
+                with pytest.raises(psycopg.errors.RaiseException), conn.transaction():
+                    conn.execute(sql)
+            with pytest.raises(psycopg.errors.RaiseException), conn.transaction():
+                conn.execute(f"TRUNCATE {table} CASCADE")
+        conn.execute(
+            "INSERT INTO environments (id, name, kind, created_by, updated_by)"
+            " VALUES ('sbx2', 'sbx2', 'sandbox', 'o', 'o')"
+        )
+        conn.execute(
+            "INSERT INTO env_cim (environment, installed_version, source, updated_by)"
+            " VALUES ('sbx2', '8.5.1', 'admin', 'o')"
+        )
+        conn.execute(
+            "INSERT INTO env_cim_models (environment, model, sha256, definition)"
+            " VALUES ('sbx2', 'Web', NULL, NULL)"
+        )
+        with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+            conn.execute(
+                "INSERT INTO env_cim_models (environment, model, sha256, definition)"
+                " VALUES ('sbx2', 'Auth', NULL, '{}')"
+            )
+        conn.execute(f"SET ROLE {NEW}")
+        try:
+            conn.execute("UPDATE env_cim SET use_modified = true WHERE environment = 'sbx2'")
+            conn.execute(
+                "INSERT INTO spec_keys (version, file, stanza, key)"
+                " VALUES ('10.6.1', 'props', 'x', 'k2')"
+            )
+            for sql in ("UPDATE cim_packages SET size = 1", "DELETE FROM spec_keys"):
+                with pytest.raises(psycopg.errors.InsufficientPrivilege), conn.transaction():
+                    conn.execute(sql)
+        finally:
+            conn.execute("RESET ROLE")
+        conn.execute("DELETE FROM environments WHERE id = 'sbx2'")
+        assert conn.execute("SELECT count(*) AS n FROM env_cim").fetchone()["n"] == 0
+        cols = {
+            r["column_name"]
+            for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'jobs'"
+            )
+        }
+        assert {"cim_version", "cim_definitions"} <= cols
+        conn.execute((db.MIGRATIONS / "013_cim_library.sql").read_text(encoding="utf-8"))
+        assert conn.execute("SELECT count(*) AS n FROM cim_packages").fetchone()["n"] == 1
+        assert db.migrate(conn) == []
+
+
+def test_013_reserves_the_new_environment_routes(fresh_db):
+    with db.connect(fresh_db) as conn:
+        db.migrate(conn)
+        for eid in ("cim-library", "spec-bundles", "new", "customers"):
+            with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+                conn.execute(
+                    "INSERT INTO environments (id, name, kind, created_by, updated_by)"
+                    " VALUES (%s, %s, 'sandbox', 'o', 'o')",
+                    (eid, eid),
+                )
+
+
+def test_013_only_named_platform_events_may_lack_a_job(fresh_db):
+    """P17c-L10: a job-less ledger row is only a named platform event, Store.event refuses a
+    missing job, and the hash chain verifies across a job-less row."""
+    with db.connect(fresh_db) as conn:
+        db.migrate(conn)
+        store = db.Store(conn)
+        conn.execute(
+            "INSERT INTO jobs (id, status, source_key, content_sha256, sample_path)"
+            " VALUES (%s, 'done', 'k', %s, 'x')",
+            (JOB, "a" * 64),
+        )
+        store.event(JOB, "log", {"n": 1})
+        store.platform_event("cim_installed", {"environment": "lab", "version": "8.5.1"})
+        store.event(JOB, "log", {"n": 2})
+        assert db.verify_ledger(conn)["problems"] == []
+        for event in ("log", "state", "cim_installed "):
+            with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+                conn.execute("INSERT INTO ledger (job_id, event) VALUES (NULL, %s)", (event,))
+        with pytest.raises(ValueError):
+            store.event(None, "log", {})  # type: ignore[arg-type]
+        with pytest.raises(ValueError):
+            store.platform_event("log", {})
+        assert db.PLATFORM_EVENTS == ("cim_installed", "integrity_failed")

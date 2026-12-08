@@ -70,4 +70,6 @@ def propose(
     ]
     for n, past in enumerate(history, 1):
         parts.append(as_data(f"attempt_{n}", f"settings: {past['settings']}\n{past['outcome']}"))
-    return llm.structured(SYSTEM + suffix, "\n\n".join(parts), IndexTimeProposal)
+    return llm.structured(
+        SYSTEM + suffix, "\n\n".join(parts), IndexTimeProposal, agent="index_time"
+    )

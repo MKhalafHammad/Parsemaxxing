@@ -64,6 +64,16 @@ Status: **planned**. Applies to every screen from Phase 15 on; v1 screens adopt 
 | attempt | try, iteration | One proposal and its checks within a stage, "attempt 2 of 5" |
 | stage | phase (for index-time, extraction, CIM) | Index-time, Extraction, CIM mapping. "Phase" is the rail item, which also covers profile and approval. |
 | data model | CIM model, DM | "Network_Traffic data model" |
+| CIM library | CIM store, CIM packages | The uploaded `Splunk_SA_CIM` packages, one per CIM version (Environments → CIM library). The package is always named `Splunk_SA_CIM <version>`. |
+| data model definitions, definitions | spec, schema (for CIM) | The datasets, constraints, tags and fields code reads from a CIM package or from an environment |
+| package definitions / this environment's definitions | default / custom | The two sources an environment can use for CIM checks |
+| local changes | customizations, overrides (for data models) | Data model definitions in an environment that differ from its package |
+| fit, fit score | confidence, match score | Code's 0 to 1 score of how well a data model fits the values seen. Always shown as a number with "N of M required fields matched". |
+| data model selection | CIM choice, model picking | The CIM mapper's choice per event category, bounded by code |
+| No CIM model fits | unmapped, no match | A valid selection result: the category is built without CIM mapping |
+| spec bundle | spec files, spec pack | The archive of a Splunk version's `.spec` files read for the settings key check |
+| settings key check, key check | spec check, conf validation | The gate rule that blocks a setting the target Splunk version doesn't know. "Key check skipped" when there is no spec bundle. |
+| format check | format detection (in headings) | Code's detected format compared with the Profiler's answer, in profile review |
 | overlay, overlay add-on | patch, fix add-on | `TA-parsemaxxing-overlay-<vendor>-<product>` (name pending Q23) |
 | drift signal | alert, drift event | A detected format change on an environment |
 | knowledge source | document, corpus | One item in Knowledge |
@@ -113,11 +123,14 @@ Each status is an icon, a word and a colour token; never colour alone. Tones: ru
 
 | State | Word | Tone |
 | --- | --- | --- |
-| latest registered | Latest | good |
+| latest registered | Latest | info (neutral; "good" is kept for Runs on lab) |
 | older, not deprecated | (no badge) | neutral |
 | deprecated | Deprecated | warning |
 | hash mismatch in the store | Integrity failed | bad |
 | masked regression set missing | No regression set | warning, with "updates will need fresh samples" |
+| installed on the sandbox | Runs on lab | good (replaces v1 "Current version"; from Phase 18 "Runs on <environment>") |
+| package not in the store (v1 migration) | Package missing | bad |
+| v1 name kept | Legacy name | neutral |
 
 Where it runs: "Runs on globex-prod (search heads, heavy forwarders)"; "Newer version available: 1.4.0" (warning, never automatic).
 
@@ -146,6 +159,62 @@ Where it runs: "Runs on globex-prod (search heads, heavy forwarders)"; "Newer ve
 | `owned by another app: overlay fix possible` | Owned by another add-on: overlay fix possible | warning |
 | `samples unusable: upload the raw file` | Samples unusable: upload the raw file | bad |
 
+### LLM providers (capability probe)
+
+| State | Word | Tone |
+| --- | --- | --- |
+| probe passed | Passed (with the mode and latency) | good |
+| probe failed | Failed | bad |
+| never tested, or test cleared by a change to base URL, kind or model | Not tested | neutral |
+| hosting | Hosted / On-prem (cloud or server icon) | neutral |
+| kill switch | Model calls are on / Model calls are stopped | good / bad |
+| daily meter | Near the cap (80 %) / Cap reached | warning / bad |
+
+Unbuilt items show "Planned (Phase N)" (sidebar, Settings nav, agent rows, Data policies); the phase number stays visible, as built in Phases 15 and 16.
+
+### CIM and spec bundles
+
+| State | Word | Tone |
+| --- | --- | --- |
+| library has the version | Uploaded | good |
+| installed somewhere, not in the library | Missing | bad |
+| environment's version is in the library | Matches the library | good |
+| environment's version is not in the library | CIM work blocked | bad (warning while `cim.library_required` is off) |
+| no `Splunk_SA_CIM` on the environment | Not installed | warning |
+| version not read or entered | Unknown | neutral |
+| model hash equals the package | Same as package | good |
+| model hash differs | Modified in this environment | warning |
+| model only in the environment / only in the package | Only in this environment / Not found in this environment | neutral / warning |
+| model shape unreadable (pending Q21) | Unknown | neutral, never shown as the same |
+| spec bundle from the sandbox mount / from an upload | Collected from lab / Uploaded | good |
+| no spec bundle for the version | Missing: key check skipped / Key check skipped | warning |
+| CIM checks used the bundled fixture | Bundled test catalog | warning |
+| format check | Agree / Disagree: pick one | good / waiting |
+| category without a model | No CIM model fits | neutral |
+
+### Log formats
+
+Words for `LogProfile.format` and `payload_format`, used in profile review, the run workspace and reports.
+
+| Value | Word |
+| --- | --- |
+| `json` | JSON, one object per line |
+| `json_multiline` | JSON, multi-line |
+| `kv` | key=value |
+| `syslog` | Syslog |
+| `syslog_payload` | Syslog with a <payload word> payload ("Syslog with a CEF payload") |
+| `cef` | CEF |
+| `leef` | LEEF |
+| `csv` | CSV |
+| `delimited` | Delimited (tab or pipe) |
+| `w3c` | W3C (IIS) |
+| `xml` | XML |
+| `multiline_text` | Multi-line text |
+| `fixed_width` | Fixed-width |
+| `other` | Other |
+
+Encodings: "UTF-8", "UTF-16LE (byte order mark found)", "UTF-16BE (byte order mark found)", "Latin-1", "Windows-1252". Never "ASCII" or "Unicode".
+
 ### Drift
 
 Open · Analysing · Not a real change (dismissed by the Drift Analyst or an admin) · Update running · Deployment proposed · Resolved.
@@ -164,8 +233,8 @@ Verbs, sentence case, naming the object when the screen has more than one. A tra
 | New run sheet | Start run | Cancel | |
 | Profile review | Confirm profile | Reset my changes | |
 | Approval report (build) | Approve version… | Download package | Reject… |
-| Add-on page | Deploy… | Compare versions, Download | |
-| Version page | Deploy this version… | Compare with…, Compare with installed…, Download | Deprecate… |
+| Add-on page | Deploy… (Phase 18); 17b: Compare versions | Compare versions, Download; 17b: Roll lab forward to 1.4.0… | |
+| Version page | Deploy this version… (Phase 18); 17b: Download package | Revert lab to this version…, Roll lab forward to this version…, Install on lab… (17b), Compare with…, Compare with installed… (Phase 18), Download tested package, Download SHA256SUMS | Deprecate…, Remove deprecation… |
 | Compare | (none; viewing) | Swap, Download both | |
 | Deployments list | New deployment | | |
 | Deployment, planned | Request approval | Edit targets, Cancel deployment | |
@@ -183,12 +252,18 @@ Verbs, sentence case, naming the object when the screen has more than one. A tra
 | Setting override | Save | Reset to inherited | |
 | Danger zone | | | Disable environment…, Remove environment… |
 | Knowledge import | Import documents | | |
+| CIM library | Upload Splunk_SA_CIM… | Upload Splunk_SA_CIM 8.6.0… (missing row), Open 8.5.1 | |
+| Spec bundles | Upload spec bundle… | Collect from lab, Copy command, Upload spec bundle for 10.4.2… | |
+| CIM and versions tab | Refresh from globex-prod; handoff only: Edit installed version; sandbox: Install a CIM version on lab… | Show differences, Save choice…, Enter it by hand | |
+| Sandbox tab | | | Install CIM 6.3.0 on lab… (sandbox, confirmed) |
 | Quarantined source | Approve source… | Test retrieval | Reject source… |
 | API tokens | Create token | | Revoke… |
 | Users | Add user | Reset MFA… | Disable user… |
 | LDAP | Save | Test connection, Test a user lookup | |
 | Retention | | | Delete real data now… |
-| Kill switch | | | Stop all model calls… |
+| Kill switch | | Resume model calls… (when on) | Stop all model calls… |
+| LLM providers | Add provider | Test, Edit… | Remove… (blocked while an agent uses it) |
+| Agent row | Save | | |
 
 Never: "OK", "Submit", "Yes" alone, "Click here".
 
@@ -207,7 +282,10 @@ Every error shows three parts and a request id, and offers the fix as a link or 
 | --- | --- | --- | --- |
 | Node test, TLS | Couldn't connect to sh1.globex.example.com. | The certificate is not signed by the CA bundle stored for globex-prod. | Upload the CA that signed this certificate, or check the host name. [Replace CA bundle] |
 | Node test, version | sh1.globex.example.com runs Splunk Enterprise 9.4.2. | Parsemaxxing supports Splunk Enterprise 10.2 and later. | Upgrade this node, then test again. globex-prod can't be used for runs, discovery or deployments until then. |
-| CIM missing | CIM checks are blocked for globex-prod. | No uploaded Splunk_SA_CIM matches 8.5.1, the version installed in globex-prod. | Upload Splunk_SA_CIM 8.5.1. Parsing-only runs still work. [Open CIM library] |
+| CIM missing | Upload Splunk_SA_CIM 8.6.0, the version installed in initech-prod (exact wording, design 7.16) | The CIM library has no package for 8.6.0, so CIM checks for initech-prod can't run. | Parsing stages still run, and runs end as parsing-only add-ons. [Upload Splunk_SA_CIM 8.6.0…] |
+| CIM upload refused | Splunk_SA_CIM wasn't added. | Splunk_SA_CIM 5.3.0 is outside the accepted range: 6.3.0 or later and below 9.0.0. | Splunk Enterprise 10.2 to 10.6 need 6.3.0 or later. Upload a version in the range. (All reasons: [screens-cim.md](screens-cim.md#refusal-messages)) |
+| Spec bundle refused | The spec bundle wasn't added. | Splunk Enterprise 9.4.2 is not supported. | Parsemaxxing supports 10.2 and later. |
+| Upload encoding | This file can't be used. | It isn't UTF-8, UTF-16 with a byte order mark, or Latin-1. | Save it in one of these encodings and upload it again. |
 | Egress policy | This run can't start. | Initech's data policy allows only on-prem models, and the Extraction agent is set to a hosted model. | Assign an on-prem model to Extraction, or ask an admin to change Initech's data policy. [Open LLM providers and agents] |
 | Tenant isolation | The scan was refused. | Index `cus_globex_fw` is not in Initech's index allowlist on msp-shared-1. | Pick one of Initech's indexes, or edit the allowlist on the Clients and indexes tab. |
 | Four-eyes | You can't approve this deployment. | globex-prod requires a different admin to approve, and you requested it. | Ask another admin. It is in their "Needs you". |
@@ -238,7 +316,12 @@ A confirmation is required for every production action, every irreversible actio
 | Approve deployment, shared | Deploy TA-parsemaxxing-acme-fw 1.3.0 to msp-shared-1 for Initech? | Index-time part: Initech's heavy forwarders only (hf-initech-1). Search-time part: the shared search heads, used by 2 customers; the shared search head check passed for Globex and Initech. | Yes (shared search heads) | Approve and deploy |
 | Revert | Revert globex-prod to TA-parsemaxxing-acme-fw 1.2.0? | globex-prod runs 1.4.0 now. This installs 1.2.0's stored package through a new deployment (plan, impact, approval, verify). **Newer versions (1.3.0, 1.4.0) are kept** and can be deployed again at any time. Index-time changes affect only data indexed after the revert. | Yes | Create revert deployment |
 | Roll back | Roll back deployment d-0142 on globex-prod? | Heavy forwarders go back to 1.2.0 (what they ran before). Search heads were not changed. Uses the same approval rules. Version 1.3.0 is kept. | Only when high risk | Create rollback deployment |
-| Deprecate version | Deprecate TA-parsemaxxing-acme-fw 1.1.0? | It stays viewable, downloadable and comparable. Deploying it will need a typed confirmation. Reason (required). | No | Deprecate 1.1.0 |
+| Revert lab (Phase 17b, sandbox) | Revert lab to TA-parsemaxxing-acme-fw 1.2.0? | Sandbox · lab, not a production environment. lab runs 1.4.0 now; this installs 1.2.0's stored package now. **Newer versions (1.3.0, 1.4.0) are kept**; you can roll lab forward at any time. Index-time changes affect only data indexed after the revert. No production environment is touched. SHA-256 … | Only for a deprecated version (type the version) | Revert lab to 1.2.0 |
+| Roll lab forward (17b) | Roll lab forward to TA-parsemaxxing-acme-fw 1.4.0? | lab runs 1.2.0 now; this installs 1.4.0's stored package now. All versions are kept. SHA-256 … | Only for a deprecated version | Roll lab forward to 1.4.0 |
+| Install CIM on sandbox (17c) | Install Splunk_SA_CIM 6.3.0 on lab? | Sandbox · lab, not a production environment. lab runs Splunk_SA_CIM 8.5.1 now; this installs 6.3.0 from the CIM library. Every run on lab uses it from then on, including runs for globex-prod, initech-prod and globex-offline (linked). Runs wait until the install finishes. No production environment is touched. Recorded in the ledger. SHA-256 … | No | Install CIM 6.3.0 on lab |
+| Use definitions (17c) | Use globex-prod's data model definitions? | Context block. CIM checks for runs that target globex-prod use globex-prod's versions of Authentication (read 5 minutes ago); every other model uses Splunk_SA_CIM 8.5.1. Each run records which definitions it used. Back to the package: same dialog, "Use Splunk_SA_CIM 8.5.1 definitions for globex-prod?" | No | Use globex-prod's definitions / Use package definitions |
+| Deprecate version | Deprecate TA-parsemaxxing-acme-fw 1.1.0? | It stays viewable, downloadable and comparable. Installing it will need its version typed. Nothing is deleted. Reason (required). | No | Deprecate 1.1.0 |
+| Remove deprecation | Remove the deprecation of TA-parsemaxxing-acme-fw 1.1.0? | It becomes a normal version again. The deprecation stays in its history. Reason (required). | No | Remove deprecation |
 | Mark delivered (handoff) | Mark delivery to globex-prod as done? | Confirms that a Splunk admin ran the runbook steps. Verification starts now (read-only). | No | Mark delivered |
 | Cancel deployment | Cancel deployment d-0142? | Nothing more is delivered. Tiers already done stay as they are; you can roll them back. | No | Cancel deployment |
 | Remove environment | Remove globex-prod? | Deletes its nodes, credentials, relay keys and settings. Add-on versions, deployments history and the ledger are kept. | Yes | Remove globex-prod |
@@ -246,6 +329,9 @@ A confirmation is required for every production action, every irreversible actio
 | Revoke token | Revoke token "ci-runner"? | Anything using it stops working at once. | No | Revoke token |
 | Delete real data now | Delete real data for run 3f9a21c0 now? | Deletes samples, the sandbox copies and raw lines in evidence; reports keep masked lines and numbers. Can't be undone. | Run ID | Delete real data |
 | Kill switch | Stop all model calls? | Every running run pauses at its next model call. No data is lost. | No | Stop model calls |
+| Resume model calls | Resume model calls? | Runs continue from their next model call, within their budgets. | No | Resume model calls |
+| Remove provider | Remove provider Acme hosted? | Removes the provider and deletes its stored API key. Past runs keep their record of the model they used. | No | Remove provider |
+| Allow hosted models | Allow hosted models? | Samples from every customer without its own policy can be sent to hosted providers, unmasked until masking lands (Phase 21). | No | Allow hosted models |
 | Disable user | Disable Avery? | Signs them out everywhere. Their approvals and history stay. | No | Disable user |
 
 The customer list in "Approve deployment, shared" comes from the plan's impact results, never typed by hand.
@@ -263,4 +349,6 @@ Pattern: what this is, why it is empty, the next action (admin) or who to ask (v
 | Discovery | No scans yet. A scan checks how well Splunk parses the data already in an index. [Scan index] | No scans yet. |
 | Drift | No drift signals. Drift monitoring is off for every environment. [Turn it on in an environment] / or: No drift signals in the last 30 days. | Same, without the action |
 | Needs you | Nothing needs you. | Nothing is waiting on an admin. |
+| CIM library | No CIM packages yet. CIM checks need the Splunk_SA_CIM version each environment runs, downloaded from Splunkbase by your team. [Upload Splunk_SA_CIM…] | No CIM packages yet. An admin uploads them. |
+| Spec bundles | No spec bundles yet. Collect one from lab, or upload one per production Splunk version. Until then the settings key check is skipped. [Collect from lab] | No spec bundles yet. An admin adds them; until then the settings key check is skipped. |
 | Filtered list | No deployments match these filters. [Clear filters] | Same |

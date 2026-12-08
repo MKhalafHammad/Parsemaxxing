@@ -571,3 +571,65 @@ def test_tampered_daily_total_fails_closed(tmp_path):
     (tmp_path / f"ingest-{datetime.now(UTC):%Y-%m-%d}.json").write_text('{"bytes": -999999999}')
     with pytest.raises(IngestCapExceeded, match="unreadable"):
         IngestCaps(tmp_path, job_mb=1, daily_mb=1).reserve(10)
+
+
+# --- T16.1, T16.2, T16.5: tenant base search in MSP shared environments -----------------------
+
+
+TENANT = ("cus_<client>_*", "acme", ["shared_acme_fw"])
+
+
+@pytest.mark.parametrize(
+    "index",
+    [
+        "cus_globex_web",  # another customer's index
+        "cus_acmecorp_web",  # a prefix look-alike customer
+        "cus_acme_*",  # a wildcard, even one the allowlist holds
+        "*",
+        "_internal",
+        "_audit",
+        "shared_acme_fw2",  # an exception is exact, not a prefix
+        "cus_acme_web\n",  # trailing newline
+        "cus_acme_w" + chr(0x435) + "b",  # Cyrillic e
+        "cus_acme_web index=cus_globex_web",
+        'cus_acme_web" OR index="cus_globex_web',
+    ],
+)
+def test_tenant_index_outside_the_allowlist_is_refused_before_any_search(index):
+    from parsemaxxing.environments import tenant
+
+    spl = None
+    with pytest.raises(tenant.SearchRefused):
+        spl = tenant.tenant_search(tenant.allowlist(*TENANT), index, "acme:web")
+    assert spl is None  # refused while building: no SPL exists to send to Splunk
+
+
+@pytest.mark.parametrize(
+    "pipeline",
+    [
+        "| from datamodel:Web",  # data models read every index the role can see
+        "| datamodel Web search",
+        "| pivot Web Web count(Web) AS n",
+        "| savedsearch other_customer_report",
+        "| loadjob savedsearch=admin:search:x",
+        "| inputlookup cus_globex_assets.csv",
+        "| metadata type=hosts",
+        "| eventcount summarize=false",
+        "| dbinspect",
+        "| search splunk_server=* | append [| tstats count]",
+        '| eval q="x" | search index!=cus_acme_web',
+    ],
+)
+def test_tenant_pipeline_cannot_reach_other_data(pipeline):
+    from parsemaxxing.environments import tenant
+
+    with pytest.raises(tenant.SearchRefused):
+        tenant.tenant_search(tenant.allowlist(*TENANT), "cus_acme_web", "acme:web", pipeline)
+
+
+def test_tenant_allowlists_that_overlap_are_reported():
+    from parsemaxxing.environments import tenant
+
+    assert tenant.conflicts("cus_<client>*", ["acme", "acme-eu"])  # cus_acme* covers cus_acme-eu*
+    assert tenant.conflicts("cus_<client>_*", ["acme", "globex"], {"acme": ["cus_*"]})
+    assert tenant.conflicts("cus_<client>_*", ["acme", "globex"]) == []

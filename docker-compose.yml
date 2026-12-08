@@ -151,8 +151,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
       POSTGRES_APP_PASSWORD_FILE: /run/secrets/postgres_app_password
+      PARSEMAXXING_TA_STORE: &ta-store /var/lib/parsemaxxing/ta-store
     secrets: [postgres_password, postgres_app_password] # no KEK: migrations decrypt nothing
     networks: [data]
+    volumes:
+      # The end of `migrate` copies v1 packages from the runs folder into the store (read-only
+      # runs); scripts/backup.sh and restore.sh also reach the store through this service.
+      - runs:/app/.runs:ro
+      - ta-store:/var/lib/parsemaxxing/ta-store
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=64m
     healthcheck:
@@ -176,6 +182,9 @@ services:
     volumes:
       - packages:/opt/parsemaxxing/packages
       - runs:/app/.runs
+      # The add-on package store (design 7.15): immutable, content-addressed, engine and migrate
+      # only, never Splunk or web. Backed up by `make backup`; nothing ever deletes it.
+      - ta-store:/var/lib/parsemaxxing/ta-store
       # Only empty pmx-<UTC>.dump.age markers (scripts/backup_index.sh), read-only, for the
       # Security health backup age: backups/ itself is 0700 and holds the encrypted dumps.
       # scripts/up.sh creates it; never Docker (it would make backups/ root-owned).
@@ -184,6 +193,21 @@ services:
         target: /app/backups
         read_only: true
         bind: { create_host_path: false, selinux: z }
+      # The sandbox's spec and default files for spec collection (Phase 17c), read-only. Only
+      # these subpaths of splunk-etc, never the whole volume: it holds splunk.secret, passwd and
+      # credentials. Volume subpaths need Docker Engine 26+ and Compose 2.23.1+.
+      - &splunk-spec
+        type: volume
+        source: splunk-etc
+        target: /opt/splunk-specs/system/README
+        read_only: true
+        volume: { nocopy: true, subpath: system/README }
+      - <<: *splunk-spec
+        target: /opt/splunk-specs/system/default
+        volume: { nocopy: true, subpath: system/default }
+      - <<: *splunk-spec
+        target: /opt/splunk-specs/splunk.version
+        volume: { nocopy: true, subpath: splunk.version }
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
@@ -193,6 +217,8 @@ services:
       PARSEMAXXING_TEST_INDEX: ${PARSEMAXXING_TEST_INDEX:-pmx_test}
       PARSEMAXXING_RUN_TOKEN_CEILING: ${PARSEMAXXING_RUN_TOKEN_CEILING:-300000}
       PARSEMAXXING_BACKUPS_DIR: /app/backups
+      PARSEMAXXING_TA_STORE: *ta-store
+      PARSEMAXXING_SPLUNK_SPECS_DIR: /opt/splunk-specs
       ALLOWED_HOSTS: localhost,127.0.0.1,engine
       # The browser origins allowed to send the session cookie; the same list as web's (anchor).
       WEB_ORIGINS: &web-origins http://localhost:${WEB_PORT:-3000},http://127.0.0.1:${WEB_PORT:-3000},https://${PMX_PUBLIC_HOST:-localhost}:${HTTPS_PORT:-8443},https://${PMX_PUBLIC_HOST:-localhost}
@@ -342,4 +368,5 @@ volumes:
   pgdata:
   packages:
   runs:
+  ta-store:
   caddy-data:

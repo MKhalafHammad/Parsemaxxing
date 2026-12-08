@@ -1,6 +1,25 @@
 # Environment screens
 
-Status: **planned**, Phase 17 (CIM library and spec bundle in 17c, Deployment tab targets and relay in 18, Discovery and drift tab in 21 and 22, retention in 21). Source: master prompt 7.1, 7.2, 7.5, 7.13, 7.16, D1 to D3, D10, D11.
+Status: **built in part, Phase 17**. The Phase 17c parts (CIM library, spec bundles, CIM and versions tab, install CIM on the sandbox) are specified in [screens-cim.md](screens-cim.md), which wins where it differs from the sketches below. (branch `phase-17-environments`, reviewed in [reviews/17.md](reviews/17.md): 3 blocking items open). CIM library and spec bundle in 17c, Deployment tab targets and relay in 18, Discovery and drift tab in 21 and 22, retention in 21. What Phase 17 built and deferred is listed in [Phase 17 status](#phase-17-status). Source: master prompt 7.1, 7.2, 7.5, 7.13, 7.16, D1 to D3, D10, D11.
+
+## Phase 17 status
+
+| Screen | Built in Phase 17 | Deferred (and where) |
+| --- | --- | --- |
+| Environments list | Cards grouped by customer, Shared (MSSP), Sandboxes, attention first; health, versions, delivery mode, sandbox, 2 attention lines and "+N more"; filters; only-sandbox and filtered-empty states; switcher highlight; Test connection (not on lab) | Drafts ("Draft: continue setup"): no drafts in 17, see the wizard row; "Disabled" state (Disable environment not built) |
+| Colour band | By kind (production, sandbox) | Per-environment colour from `--env-1` to `--env-8` (engine field), before Phase 18 deploy confirmations |
+| Customers tab | Table with environments, shared index pattern, retention days; Add, Edit…, Remove… | Customer page `/environments/customers/<customer>`, hosted-models column and per-customer data policy rows (later phase, named in the UI); add-ons running (17b) |
+| Header and tabs | Sticky identity header, tabs by kind in 7.13 order, problem marked on its tab | Tabs as `nav` links rather than `role="tab"` (review E7) |
+| Overview | Health, last test per node, attention list, versions, linked sandbox, linked production environments on sandboxes | What runs where (17b), recent deployments (18), drift signals (22), CIM library match (17c) |
+| Connection | Node table, combined HF-DS and DS for HFs labels, per-node test with step drawer, how each node receives a package, Add node, Edit, Remove node…, Re-discover (adds ticked nodes, marks known hosts), handoff-only state. lab's node is read-only and links to Settings, Sandbox Splunk | Re-discover diff for removed and changed nodes (before Phase 22); "Also registered in" another environment; relay setup (18) |
+| Credentials | Read and deploy token per node, write-only, expiry, Replace…, Test, Revoke…, role script | Relay keys, relay Splunk login, CA bundles (18), webhook token (22) |
+| Clients and indexes | Pattern with example, per-customer allowlist, exceptions, their HFs and DS, unassigned warning, add and remove customer | Live index preview; confirmation on pattern and exception changes (before Phase 21); per-customer overrides |
+| Deployment | Delivery mode shown with its explanation, fixed rollout order, mismatch policy | Editing delivery mode (Phase 18, as a confirmed production change); four-eyes, targets diagram (18) |
+| Sandbox | Picker of sandboxes, versions side by side, mismatch warning, blocking option, "Also linked to N" | Install CIM on the sandbox (17c). Only `lab` runs jobs in 17; the tab must say so when another sandbox is picked |
+| Data policy | Egress per environment with source, confirmation when allowing hosted models | Per-customer rows on shared environments; masking options (21); retention is on Customers |
+| History | This environment's settings history, filter by group, load older | Filters by scope, user and date; "Last 7 days" preset; export |
+| Danger zone | New environment from this one (non-secret clone), Remove environment… (typed name) | Disable environment, export and import settings |
+| Wizard | 5 steps (6 for shared): Type and customer (includes sandbox), How Parsemaxxing connects (includes delivery; creates the environment), Entry search head and nodes, Clients and indexes (shared), Run all tests or Review, Done. Resumes from the URL after step 2 | Drafts, Save draft and Discard draft…: the environment exists from step 2. Accepted for 17 because only `lab` runs jobs and nothing deploys; before Phase 18 an environment whose node tests never all passed must not be a deployment target. The resume parameter must not be the switcher's `env` (review blocking 2) |
 
 Owner requirement: **configuring each Splunk environment is easy and clearly isolated.** Everything here is designed so that an admin always knows which environment and customer they are editing, and never sees another environment's values while doing it.
 
@@ -18,7 +37,7 @@ Owner requirement: **configuring each Splunk environment is easy and clearly iso
 
 ## Environments section layout
 
-`/environments` has three tabs: **Environments** · **Customers** · **CIM library**.
+`/environments` has four tabs: **Environments** · **Customers** · **CIM library** · **Spec bundles** (the last two from Phase 17c, [screens-cim.md](screens-cim.md)).
 
 ### Environments list
 
@@ -50,6 +69,8 @@ Owner requirement: **configuring each Splunk environment is easy and clearly iso
 - Customer page `/environments/customers/<customer>`: overview of their environments, indexes per shared environment, HFs and HF-DS, data policy (editable by admin, effective value and source shown), add-ons and versions they run, recent runs and deployments.
 
 ### CIM library tab (Phase 17c)
+
+Superseded by [screens-cim.md](screens-cim.md#cim-library-environmentscim-library); kept as the original sketch.
 
 - **Purpose:** hold the uploaded `Splunk_SA_CIM` packages, one per version, that CIM work uses.
 - **Primary action:** Upload Splunk_SA_CIM (admin).
@@ -135,6 +156,8 @@ Tabs are a `tablist` with each tab a link (own URL), so a tab can be bookmarked 
 
 ### CIM and versions tab (Phase 17c)
 
+Superseded by [screens-cim.md](screens-cim.md#cim-and-versions-tab-environmentsenvcim). Spec bundles are uploaded on Environments → Spec bundles; this tab shows each Splunk version's bundle and links there.
+
 - Installed CIM (read or entered), matching library upload (or "Upload Splunk_SA_CIM 8.5.1"), Splunkbase page link; Splunk version per node; spec bundle per version (upload for production versions, with the `tar` command and Copy; automatic for the sandbox); **local changes check**: per data model, "Same as package" or "Modified in this environment" with a diff, and the choice "Runs use: package definitions / this environment's definitions" (admin).
 
 ### Sandbox tab
@@ -192,7 +215,7 @@ Rules: the source line is text, not only an icon; overrides have a left bar and 
 
 ## Add-environment wizard
 
-`/environments/new`, resumable as a draft. Steps, left rail with state words, one step on screen. Flow detail and failure handling: [flows.md F3](flows.md#f3-connect-an-environment-phase-17).
+`/environments/new`, resumable as a draft. Steps, left rail with state words, one step on screen. As built in Phase 17: 5 steps (6 for shared), the sketch's steps 3 and 4 merged and steps 6 and 7 folded into steps 1 and 2, no drafts; resume uses its own query key (`?setup=<id>&step=`), never the context switcher's `env` (see [Phase 17 status](#phase-17-status)). Flow detail and failure handling: [flows.md F3](flows.md#f3-connect-an-environment-phase-17).
 
 ```
 Add environment                                                     [Save draft]

@@ -1,0 +1,341 @@
+{
+ "source": "initech_ids_syslog_cef.log",
+ "synthetic": true,
+ "notes": "RFC 5424 syslog carrying CEF; the event time is rt= (epoch ms) in the payload",
+ "true_timezone": "UTC",
+ "format": "syslog_payload",
+ "payload_format": "cef",
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Intrusion_Detection",
+ "event_count": 12,
+ "epochs": [
+  1792483248,
+  1792483280,
+  1792483329,
+  1792483376,
+  1792483426,
+  1792483481,
+  1792483497,
+  1792483544,
+  1792483551,
+  1792483592,
+  1792483642,
+  1792483652
+ ],
+ "events": [
+  {
+   "epoch": 1792483248,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483248000",
+    "src": "198.51.100.98",
+    "dst": "203.0.113.119",
+    "spt": "59331",
+    "dpt": "443",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.98",
+    "dest": "203.0.113.119",
+    "src_port": "59331",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483280,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected",
+    "severity": "7",
+    "rt": "1792483280000",
+    "src": "198.51.100.126",
+    "dst": "203.0.113.22",
+    "spt": "9683",
+    "dpt": "80",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Port scan detected",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.126",
+    "dest": "203.0.113.22",
+    "src_port": "9683",
+    "dest_port": "80",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483329,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected",
+    "severity": "7",
+    "rt": "1792483329000",
+    "src": "198.51.100.12",
+    "dst": "203.0.113.58",
+    "spt": "64056",
+    "dpt": "80",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Port scan detected",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.12",
+    "dest": "203.0.113.58",
+    "src_port": "64056",
+    "dest_port": "80",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483376,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483376000",
+    "src": "198.51.100.134",
+    "dst": "203.0.113.76",
+    "spt": "13045",
+    "dpt": "443",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.134",
+    "dest": "203.0.113.76",
+    "src_port": "13045",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483426,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483426000",
+    "src": "198.51.100.186",
+    "dst": "203.0.113.173",
+    "spt": "28223",
+    "dpt": "80",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.186",
+    "dest": "203.0.113.173",
+    "src_port": "28223",
+    "dest_port": "80",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483481,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483481000",
+    "src": "198.51.100.198",
+    "dst": "203.0.113.212",
+    "spt": "41497",
+    "dpt": "80",
+    "act": "blocked"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.198",
+    "dest": "203.0.113.212",
+    "src_port": "41497",
+    "dest_port": "80",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483497,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected",
+    "severity": "7",
+    "rt": "1792483497000",
+    "src": "198.51.100.149",
+    "dst": "203.0.113.56",
+    "spt": "63014",
+    "dpt": "443",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Port scan detected",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.149",
+    "dest": "203.0.113.56",
+    "src_port": "63014",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483544,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483544000",
+    "src": "198.51.100.73",
+    "dst": "203.0.113.233",
+    "spt": "15165",
+    "dpt": "443",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.73",
+    "dest": "203.0.113.233",
+    "src_port": "15165",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483551,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483551000",
+    "src": "198.51.100.135",
+    "dst": "203.0.113.76",
+    "spt": "3738",
+    "dpt": "443",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.135",
+    "dest": "203.0.113.76",
+    "src_port": "3738",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483592,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected",
+    "severity": "7",
+    "rt": "1792483592000",
+    "src": "198.51.100.108",
+    "dst": "203.0.113.132",
+    "spt": "17585",
+    "dpt": "80",
+    "act": "blocked"
+   },
+   "cim": {
+    "signature": "Port scan detected",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.108",
+    "dest": "203.0.113.132",
+    "src_port": "17585",
+    "dest_port": "80",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483642,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt",
+    "severity": "9",
+    "rt": "1792483642000",
+    "src": "198.51.100.25",
+    "dst": "203.0.113.216",
+    "spt": "54300",
+    "dpt": "80",
+    "act": "blocked"
+   },
+   "cim": {
+    "signature": "SQL injection attempt",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.25",
+    "dest": "203.0.113.216",
+    "src_port": "54300",
+    "dest_port": "80",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483652,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt",
+    "severity": "6",
+    "rt": "1792483652000",
+    "src": "198.51.100.32",
+    "dst": "203.0.113.253",
+    "spt": "60860",
+    "dpt": "80",
+    "act": "alert"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.32",
+    "dest": "203.0.113.253",
+    "src_port": "60860",
+    "dest_port": "80",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  }
+ ]
+}

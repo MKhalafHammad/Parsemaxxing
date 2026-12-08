@@ -10,7 +10,9 @@ from dataclasses import dataclass, field
 
 import regex
 
+from parsemaxxing.formats.safe import UnsafeInput
 from parsemaxxing.tools.splunk_client import SplunkClient
+from parsemaxxing.validator import formats
 
 MAX_EXAMPLES = 3
 RAW_PREVIEW = 300
@@ -244,6 +246,11 @@ def validate(
     count = splunk.wait_stable(index, sourcetype, source=source)
     stable_at = time.time()
     timed = splunk.events_with_indextime(index, sourcetype, source)
+    # Header and directive lines are indexed (no nullQueue until Q20) but are never events.
+    header = _header_test(manifest)
+    kept = [e for e in timed if not header(e[2])]
+    count -= len(timed) - len(kept)
+    timed = kept
     events = [(t, raw) for t, _, raw in timed]
     try:
         warnings: list[str] | None = splunk.parser_warnings(sourcetype, since, app, stable_at)
@@ -271,18 +278,31 @@ def data_checks(
             check_count(count, manifest["event_count"], events),
             check_times(events, manifest["epochs"]),
         ]
-    records = (
-        mechanical.expected_records(
-            manifest.get("_text", ""), bool(manifest.get("multiline")), settings
-        )
-        if manifest.get("_text")
-        else manifest["event_count"]
-    )
+    fmt = manifest.get("format")
+    text = manifest.get("_text", "")
+    records: int | None = manifest["event_count"]
+    if text:
+        try:
+            records = formats.record_count(text, fmt, int(manifest.get("header_lines") or 0))
+        except UnsafeInput as e:  # fail closed: a file code cannot count is not a pass
+            return [Check("event count", False, "a countable file", f"not countable: {e}")]
+        if records is None:
+            multiline = bool(manifest.get("multiline")) or fmt == "multiline_text"
+            records = mechanical.expected_records(text, multiline, settings)
     return [
         check_count(count, records, events),
         mechanical.check_times_from_raw(events, settings),
         mechanical.check_zone(settings, manifest.get("confirmed_tz"), events),
     ]
+
+
+def _header_test(manifest: dict):
+    """A test for header and directive lines of the manifest's format (never events)."""
+    fmt = manifest.get("format")
+    headers = formats.header_set(
+        manifest.get("_text", ""), fmt, int(manifest.get("header_lines") or 0)
+    )
+    return lambda raw: formats.is_header(raw, fmt, headers)
 
 
 def regression(
@@ -294,6 +314,7 @@ def regression(
     settings: dict[str, str] | None = None,
 ) -> Report:
     """Re-run the data-only index-time checks after a later stage changed search-time config."""
-    timed = splunk.events_with_indextime(index, sourcetype, source)
+    header = _header_test(manifest)
+    timed = [e for e in splunk.events_with_indextime(index, sourcetype, source) if not header(e[2])]
     events = [(t, raw) for t, _, raw in timed]
     return Report(data_checks(manifest, events, len(events), settings))

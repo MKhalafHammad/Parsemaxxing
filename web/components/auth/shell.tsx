@@ -1,6 +1,6 @@
 "use client";
 
-import { ListChecks, Menu, TriangleAlert, X } from "lucide-react";
+import { ListChecks, Menu, OctagonX, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -79,7 +79,7 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
   const pathname = usePathname();
   const env = useEnvironment();
   const admin = me.user.role === "admin";
-  const { data } = useNeedsYou();
+  const { data, killSwitch } = useNeedsYou();
   const search = useRef<HTMLInputElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -176,6 +176,15 @@ function Frame({ me, children }: { me: Me; children: React.ReactNode }) {
         {env && <div aria-hidden className="h-1 bg-run" />}
         {/* In the sticky header, so the warning stays in view however far the page is scrolled. */}
         <IdleBanner initial={me} />
+        {killSwitch && (
+          <div role="status" className="flex flex-wrap items-center gap-2 border-t border-bad bg-bad-bg px-4 py-2 text-sm text-fg">
+            <OctagonX aria-hidden className="h-4 w-4 shrink-0 text-bad" />
+            <span>Model calls are stopped. Runs wait at their next model call; no data is lost.</span>
+            <Link href="/settings/llm" className="underline underline-offset-2">
+              Open LLM providers and agents
+            </Link>
+          </div>
+        )}
       </header>
 
       <dialog

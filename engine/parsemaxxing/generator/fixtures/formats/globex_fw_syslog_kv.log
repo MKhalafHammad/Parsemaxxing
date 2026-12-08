@@ -1,0 +1,12 @@
+<134>Oct 20 08:00:12 fw02.example.com globexfw[311]: action=deny src=192.0.2.159 dst=203.0.113.110 sport=38133 dport=22 proto=tcp bytes=49489
+<134>Oct 20 08:00:58 fw02.example.com globexfw[311]: action=allow src=192.0.2.114 dst=203.0.113.59 sport=34453 dport=53 proto=tcp bytes=24146
+<134>Oct 20 08:01:40 fw02.example.com globexfw[311]: action=deny src=192.0.2.156 dst=203.0.113.148 sport=29973 dport=53 proto=tcp bytes=64387
+<134>Oct 20 08:02:05 fw02.example.com globexfw[311]: action=allow src=192.0.2.160 dst=203.0.113.106 sport=42322 dport=3389 proto=tcp bytes=80183
+<134>Oct 20 08:02:18 fw02.example.com globexfw[311]: action=allow src=192.0.2.24 dst=203.0.113.213 sport=22846 dport=3389 proto=udp bytes=79084
+<134>Oct 20 08:02:56 fw02.example.com globexfw[311]: action=deny src=192.0.2.111 dst=203.0.113.216 sport=27135 dport=53 proto=tcp bytes=47698
+<134>Oct 20 08:03:44 fw02.example.com globexfw[311]: action=allow src=192.0.2.54 dst=203.0.113.19 sport=39612 dport=53 proto=udp bytes=16796
+<134>Oct 20 08:04:29 fw02.example.com globexfw[311]: action=deny src=192.0.2.143 dst=203.0.113.158 sport=29898 dport=443 proto=udp bytes=83777
+<134>Oct 20 08:05:10 fw02.example.com globexfw[311]: action=allow src=192.0.2.243 dst=203.0.113.138 sport=30327 dport=53 proto=tcp bytes=78741
+<134>Oct 20 08:05:24 fw02.example.com globexfw[311]: action=allow src=192.0.2.151 dst=203.0.113.235 sport=36605 dport=53 proto=udp bytes=69219
+<134>Oct 20 08:05:51 fw02.example.com globexfw[311]: action=deny src=192.0.2.13 dst=203.0.113.102 sport=8840 dport=3389 proto=tcp bytes=40343
+<134>Oct 20 08:06:12 fw02.example.com globexfw[311]: action=deny src=192.0.2.19 dst=203.0.113.200 sport=57257 dport=3389 proto=udp bytes=89776

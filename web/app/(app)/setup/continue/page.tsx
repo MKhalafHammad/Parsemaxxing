@@ -1,6 +1,7 @@
 "use client";
 
 import { Circle, CircleCheck, CircleDashed, CircleDot } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -193,7 +194,12 @@ export default function SetupWizard() {
 
           {step === "production" && (
             <>
-              <p className="text-sm">Production environments are planned (Phase 17). Until then, every run is built and tested on the sandbox, and approved versions are registered for you to deploy.</p>
+              <p className="text-sm">
+                Add the Splunk your add-ons should run on now, or later from Environments. Every run is still built and tested on a sandbox.{" "}
+                <Link href="/environments/new" className="underline underline-offset-2">
+                  Add one now
+                </Link>
+              </p>
               <StepActions ready onContinue={() => next("production")} continueLabel="Later" />
             </>
           )}

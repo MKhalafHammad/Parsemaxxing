@@ -25,7 +25,9 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import regex
 
 from parsemaxxing import cim_spec
+from parsemaxxing.formats.safe import UnsafeInput
 from parsemaxxing.guardrails.search_time import APPROVED_CONSTANTS
+from parsemaxxing.validator import formats
 from parsemaxxing.validator.cim import UNMAPPED, Score
 from parsemaxxing.validator.index_time import (
     DIRECTIVE,
@@ -94,16 +96,25 @@ def is_mechanical(manifest: dict) -> bool:
     return manifest.get("mode") == MODE
 
 
-def manifest_for(text: str, name: str) -> dict:
-    """The stand-in for a missing truth manifest: only what the file itself says."""
+def manifest_for(text: str, name: str, fmt: str | None = None, header_lines: int = 0) -> dict:
+    """The stand-in for a missing truth manifest: only what the file itself says.
+
+    fmt, header_lines: the confirmed profile's format, so header and directive lines are
+    never counted as events (validator/formats.py)."""
     lines = [ln for ln in text.splitlines() if ln.strip()]
+    try:
+        count = formats.record_count(text, fmt, header_lines)
+    except UnsafeInput:
+        count = None  # the index-time count check fails closed on the same text
     return {
         "mode": MODE,
         "source": name,
-        "event_count": len(lines),
+        "event_count": len(lines) if count is None else count,
         "epochs": [],
         "events": [],
         "multiline": False,  # the Run sets it from the confirmed profile
+        "format": fmt,
+        "header_lines": header_lines,
     }
 
 
@@ -372,17 +383,20 @@ def validate_extraction(rows: list[dict], profile, skip: set[str]) -> Report:
         for f in names
     }
     deadline = time.monotonic() + 4 * CHECK_S
+    fmt = getattr(profile, "format", None)
+    payload = getattr(profile, "payload_format", None)
     for _, r in events:
         if time.monotonic() > deadline:
             missing.append("check ran out of time: too many events or fields to verify")
             break
         raw = str(r.get(RAW, ""))
+        texts = formats.variants(raw, fmt, payload)  # CEF/LEEF unescaped, XML entities decoded
         for f in names:
             vals = r.get(f)
             for v in vals if isinstance(vals, list) else [vals]:
                 if not isinstance(v, str) or not v:
                     continue
-                if not bounded(v, raw):
+                if not any(bounded(v, t) for t in texts):
                     missing.append(f"{f}: {_preview(v)!r} is not in its event: {_preview(raw)}")
                 elif v != v.strip() or others[f].search(v):
                     greedy.append(f"{f}: {_preview(v)!r} runs into another field: {_preview(raw)}")
@@ -401,10 +415,13 @@ def validate_extraction(rows: list[dict], profile, skip: set[str]) -> Report:
 # --- CIM -----------------------------------------------------------------------------------
 
 
-def models_of(cim: dict) -> list[str]:
-    """The data models the add-on's tags select (code chose the tags from cim_spec)."""
+def models_of(cim: dict, catalog=None) -> list[str]:
+    """The data models the add-on's tags select (code chose the tags from the catalog).
+    No catalog: the v1 models and their v1 tags."""
     tags = {t for s in cim.get("tags", {}).values() for t in s}
-    return [m for m, need in cim_spec.TAGS.items() if set(need) <= tags]
+    if catalog is None:
+        return [m for m, need in cim_spec.TAGS.items() if set(need) <= tags]
+    return [m for m in catalog.models() if set(catalog.tags(m)) <= tags]
 
 
 def validate_cim(
@@ -413,12 +430,15 @@ def validate_cim(
     mapped: set[str],
     source_distinct: dict[str, int],
     total: int,
+    catalog=None,
 ) -> tuple[Report, list[Score]]:
     """mapped: CIM fields the add-on writes (aliases, evals) or that exist under the CIM name;
-    source_distinct: distinct values of the source field behind each mapped CIM field."""
+    source_distinct: distinct values of the source field behind each mapped CIM field;
+    catalog: the CIM definitions that judge (default: the bundled ones)."""
+    cat = catalog or cim_spec.bundled()
     checks, scores = [], []
     for model, rows in rows_by_model.items():
-        root = cim_spec.ROOT[model]
+        root = cat.root(model)
 
         def get(r: dict, f: str, root=root):
             return r.get(f"{root}.{f}")
@@ -432,7 +452,7 @@ def validate_cim(
                 [] if rows else ["no event reached the model: check the eventtype filter and tags"],
             )
         )
-        required = cim_spec.required(model)
+        required = cat.required(model)
         ours = [f for f in required if f in mapped]
         passed, empty = 0, []
         for f in ours:
@@ -451,7 +471,7 @@ def validate_cim(
             )
         )
         out_of_set = []
-        for f, allowed in cim_spec.expected_values(model).items():
+        for f, allowed in cat.expected_values(model).items():
             seen = Counter(v for r in rows if (v := get(r, f)) not in UNMAPPED and v not in allowed)
             if seen:
                 vals = ", ".join(f"{v!r} x{n}" for v, n in seen.most_common(3))
@@ -482,7 +502,7 @@ def validate_cim(
                 constants[:MAX_EXAMPLES],
             )
         )
-        for dataset, f, value in cim_spec.CHILDREN[model]:
+        for dataset, f, value in cat.children(model):
             want = sum(1 for r in rows if get(r, f) == value)
             have = children.get(model, {}).get(dataset, 0)
             checks.append(Check(f"{model}: {dataset}", have == want, str(want), str(have)))
@@ -617,13 +637,16 @@ def check_directions(cim_props: dict[str, str], extracted: set[str]) -> Check:
     )
 
 
-def check_invented(rows: list[dict], cim_props: dict[str, str], models: list[str]) -> Check:
+def check_invented(
+    rows: list[dict], cim_props: dict[str, str], models: list[str], catalog=None
+) -> Check:
     """Every value the add-on writes into a CIM field comes from its own event: it appears in
     the raw line, or it is one of the field's allowed CIM values (action=blocked), or the field
     is one that is constant by design (vendor_product). Otherwise it was invented."""
+    cat = catalog or cim_spec.bundled()
     allowed: dict[str, set[str]] = {}
     for m in models:
-        for f, vals in cim_spec.expected_values(m).items():
+        for f, vals in cat.expected_values(m).items():
             allowed.setdefault(f, set()).update(v.lower() for v in vals)
     targets = sorted(cim_sources(cim_props, set()).keys())
     invented: Counter = Counter()

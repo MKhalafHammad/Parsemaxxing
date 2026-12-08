@@ -37,11 +37,24 @@ export function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", csp);
-  const res = NextResponse.next({ request: { headers } });
+  // A malformed percent-encoding would make the router fail (500): the page gets the text with
+  // every "%" escaped instead, which no route pattern accepts, so it shows its not-found state.
+  let res: NextResponse;
+  try {
+    decodeURIComponent(req.nextUrl.pathname);
+    res = NextResponse.next({ request: { headers } });
+  } catch {
+    const url = req.nextUrl.clone();
+    url.pathname = req.nextUrl.pathname.replace(/%/g, "%25");
+    res = NextResponse.rewrite(url, { request: { headers } });
+  }
   res.headers.set("Content-Security-Policy", csp);
   return res;
 }
 
+// The upload routes are left out: proxy.ts would copy their bodies into memory, capped at the
+// default 10 MB and cut silently beyond it (appsec P17c-M3). route.ts streams them instead, with
+// its own Host, Origin and header checks and a byte count per route.
 export const config = {
-  matcher: [{ source: "/((?!_next/static|_next/image|favicon.ico).*)" }],
+  matcher: [{ source: "/((?!_next/static|_next/image|favicon.ico|api/engine/cim/library$|api/engine/specs$|api/engine/uploads$).*)" }],
 };

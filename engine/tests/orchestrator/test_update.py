@@ -514,8 +514,19 @@ def test_in_place_update_replaces_only_with_update_true(client, pkgs, monkeypatc
 
 
 class RegistryStore:
-    def __init__(self, versions):
+    def __init__(self, versions, arts=None, deprecated=None):
         self.versions, self.current, self.events = versions, "1.1.0", []
+        self.arts, self.deprecated, self.ta_events = arts or {}, deprecated or {}, []
+
+    def artifact(self, app, version, kind):
+        key = self.arts.get(version)
+        return {"sha256": key} if key and kind == "promoted" else None
+
+    def deprecation(self, app, version):
+        return self.deprecated.get(version)
+
+    def ta_event(self, app, event, data=None):
+        self.ta_events.append((event, data))
 
     def ta(self, app):
         return {"app": APP, "sourcetype": ST, "owner_job": OWNER, "current_version": self.current}
@@ -528,31 +539,34 @@ class RegistryStore:
         self.locked = True
         yield
 
-    def set_current_version(self, app, previous, version, event):
+    def set_current_version(self, app, previous, version, event, data=None):
         assert previous == self.current
         self.current = version
         self.events.append(event)
 
 
-def _kept(tmp_path, pkgs, job: str, data: bytes) -> None:
-    runs = tmp_path / "runs"
-    (runs / job).mkdir(parents=True, mode=0o700)
-    runs.chmod(0o700)
-    (runs / job / "promoted.tgz").write_bytes(data)
+def _kept(tmp_path, pkgs, job: str, data: bytes) -> str:
+    """The package in the add-on store (the runs folder's default store root); its key."""
+    from parsemaxxing.ta_store import PackageStore
+
+    return PackageStore(tmp_path / "runs" / "ta-store").put(data)
 
 
 def test_rollback_reinstalls_the_exact_version(tmp_path, pkgs):
     v1 = package.build_promoted(pkgs, APP, "1.0.0", PROD_CONFS)
     data = v1.path.read_bytes()
     v1.path.unlink()
-    _kept(tmp_path, pkgs, OWNER, data)
-    store = RegistryStore([{"version": "1.0.0", "job_id": OWNER, "sha256": v1.sha256}])
+    key = _kept(tmp_path, pkgs, OWNER, data)
+    store = RegistryStore(
+        [{"version": "1.0.0", "job_id": OWNER, "sha256": v1.sha256}], {"1.0.0": key}
+    )
     splunk = UpdateSplunk()
     got, log = collect_events()
     out = promote.rollback(store, tmp_path / "runs", APP, "1.0.0", splunk, pkgs, out=log)
     assert out == "rolled back to 1.0.0" and store.current == "1.0.0" and store.locked
     ((line, m),) = got
-    assert line == f"rolled back {APP} 1.1.0 -> 1.0.0 (sha256 {v1.sha256})"
+    assert line == f"reverted {APP} 1.1.0 -> 1.0.0 on lab (sha256 {v1.sha256})"
+    assert store.events == ["reverted"]
     assert (m["stage"], m["kind"]) == ("promotion", "deploy")
     assert m["detail"] == {
         "app": APP,
@@ -569,8 +583,10 @@ def test_rollback_refuses_a_changed_package(tmp_path, pkgs):
     v1 = package.build_promoted(pkgs, APP, "1.0.0", PROD_CONFS)
     tampered = _tgz({f"{APP}/default/props.conf": b"[acme:fw]\nTRANSFORMS-x = drop\n"})
     v1.path.unlink()
-    _kept(tmp_path, pkgs, OWNER, tampered)
-    store = RegistryStore([{"version": "1.0.0", "job_id": OWNER, "sha256": v1.sha256}])
+    key = _kept(tmp_path, pkgs, OWNER, tampered)
+    store = RegistryStore(
+        [{"version": "1.0.0", "job_id": OWNER, "sha256": v1.sha256}], {"1.0.0": key}
+    )
     splunk = UpdateSplunk()
     with pytest.raises(promote.TransitionRefused, match="does not match its hash"):
         promote.rollback(store, tmp_path / "runs", APP, "1.0.0", splunk, pkgs)

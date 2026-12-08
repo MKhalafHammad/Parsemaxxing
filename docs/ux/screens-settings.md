@@ -18,14 +18,14 @@ Common to all Settings pages:
 ## LLM providers and agents (Phase 16)
 
 - **Providers table:** name, kind, preset, model, hosted or on-prem (icon plus word), last probe result (structured-output mode, latency), concurrency, price per million tokens, used by (agents). Primary action: Add provider.
-- **Add or edit provider:** preset picker fills the base URL; API key (write-only); model; Azure deployment name; hosted or on-prem; timeout, concurrency, context window, max output tokens, prices under Advanced. **Test** runs the capability probe and must pass before the provider can be assigned; result shows each mode tried.
-- **Agents table:** Profiler, Index-time, Extraction, CIM mapper, Router, Drift Analyst (with their actor identity), primary model, fallback (optional, "used only on infrastructure errors, never to retry bad output"), customers whose data policy blocks this provider (warning).
-- **Kill switch:** "Stop all model calls…" (destructive, confirmed), and its state banner.
+- **Add or edit provider:** preset picker fills the kind, base URL and hosting; API key (write-only); model; Azure deployment name and API version (Azure only); hosted or on-prem (until masking lands in Phase 21 the Hosted choice says samples go unmasked); timeout, concurrency, context window, max output tokens, prices under Advanced. When the provider is in use, the Edit dialog names the agents using it. **Test** is a row action on the saved provider (as built in Phase 16, the same "test the saved values" rule as Phase 15): it runs the capability probe, which must pass before the provider can be assigned; the result shows each mode tried. Changing the base URL, kind or model clears the test. Remove ("Remove…", confirmed, deletes the stored API key) is blocked while an agent uses the provider.
+- **Agents table:** Profiler, Index-time, Extraction, CIM mapper, Router, Drift Analyst (with their actor identity), primary model, fallback (optional, "used only on infrastructure errors, never to retry bad output"), status: customers whose data policy blocks this provider (warning), no model assigned (warning: runs can't start), assigned provider not passing its test (warning). Each row saves on its own. Agents not built yet show their row with the actor identity and "Planned (Phase N)" (Router Phase 23, Drift Analyst Phase 22). While the registry is empty, the v1 settings appear as a read-only "Default (v1 settings)" row, edited and tested on a "Default provider" form below the tables.
+- **Kill switch:** "Stop all model calls…" (destructive, confirmed) and "Resume model calls…" (confirmed); the state panel on this page, and the shell banner on every page while it is on (screens.md, App shell states).
 - **Acceptance:** an untested provider can't be selected in the agents table; a hosted provider assigned while a customer forbids hosted models shows that customer's name in a warning.
 
 ## Budgets (Phase 16)
 
-- Per-run token and cost caps, daily cap across providers, per-provider concurrency, current use today with a meter (value and text), budget hits this week (link to Analytics).
+- Per-run token and cost caps, daily token and cost caps across providers, model calls at once across workers, per-provider concurrency (read-only here, with a link: it is set on each provider), current use today with a meter (value and text, plus "Near the cap" from 80 % and "Cap reached: runs wait until 00:00 UTC" at 100 %), budget hits in the last 7 days (link to Analytics from Phase 19; until then "Planned (Phase 19)"). These caps live only here, not on General.
 
 ## Authentication and LDAP (Phases 13, 14)
 
@@ -53,6 +53,7 @@ Common to all Settings pages:
 
 - Platform defaults and a table per customer: hosted models allowed, real-data retention (0 to 30 days, default 30), approved add-ons as knowledge examples (on by default), fix memory across customers. Each row shows effective value and source; per-environment overrides are on the environment's Data policy tab, linked from each row ("Overridden in 1 environment").
 - Copy under retention: "Real logs are deleted this many days after a run ends. Nothing is kept longer than 30 days."
+- **Interim (Phase 16, as built):** the page holds one platform setting, "Hosted models allowed" (on by default), with its source and the effect of turning it off. Until masking lands (Phase 21) its description says a hosted provider receives samples exactly as uploaded; turning it on is confirmed. A "Coming later" panel lists "Policies per customer …: Planned (Phase 17)" and "Real-data retention per customer …: Planned (Phase 21)". The page description says overrides are planned, not available.
 
 ## Security health (Phase 15; rows added by later phases)
 
