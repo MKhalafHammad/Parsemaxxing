@@ -107,7 +107,7 @@ for (const role of ["admin", "viewer"] as const) {
     await expect(globex).toContainText("msp-shared-1");
     await expect(globex).toContainText("indexes cus_globex_*");
     await expect(table.getByRole("row", { name: /Initech/ })).toContainText("7 days");
-    await expect(page.getByText("CIM library")).toContainText("Planned (Phase 17c)");
+    await expect(page.getByRole("navigation", { name: "Environments section" }).getByRole("link")).toHaveText(["Environments", "Customers", "CIM library", "Spec bundles"]);
     const add = page.getByRole("button", { name: "Add customer" });
     if (role === "viewer") {
       await expect(add).toHaveAttribute("aria-disabled", "true");
@@ -151,7 +151,8 @@ test("environment page: sticky identity header, tabs as links in design order, p
   await page.goBack();
   await expect(page).toHaveURL(/\/overview\?/);
   await page.getByRole("tab", { name: /CIM and versions/ }).click();
-  await expect(page.getByRole("tabpanel")).toContainText("Planned (Phase 17c)");
+  await expect(page.getByRole("tabpanel").getByRole("heading", { name: "CIM", level: 2 })).toBeVisible();
+  await expect(page.getByRole("tabpanel")).not.toContainText("Planned (Phase 17c)");
 
   // A sandbox has no Sandbox, Data policy or Deployment tab and lists its linked production environments.
   await page.goto("/environments/lab/overview");

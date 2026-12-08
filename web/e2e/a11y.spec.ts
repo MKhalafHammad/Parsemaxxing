@@ -4,7 +4,8 @@ import { createRequire } from "node:module";
 import type { Page } from "@playwright/test";
 
 import { expect, LEDGER, ldapView, mockRun, run, signedInAs, test, user } from "./fixtures";
-import { mockShell } from "./shell-fixtures";
+import { CIM_DETAILS, CIM_ENVS, mockCim, mockCimRun } from "./cim-fixtures";
+import { mockEnvironments, mockShell } from "./shell-fixtures";
 
 // axe-core is already in the tree (through eslint-plugin-jsx-a11y); no new dependency. It is
 // evaluated through the DevTools protocol, which the page's CSP does not apply to.
@@ -121,6 +122,18 @@ const SHELL_PAGES: [string, string][] = [
   ["/environments/msp-shared-1/clients", "msp-shared-1"],
   ["/environments/initech-offline/connection", "initech-offline"],
   ["/environments/lab/overview", "lab"],
+  ["/environments/cim-library", "Environments"],
+  ["/environments/cim-library/8.5.1", "Splunk_SA_CIM 8.5.1"],
+  ["/environments/cim-library/8.5.1/models/Authentication?dataset=Failed_Authentication", "Authentication"],
+  ["/environments/spec-bundles", "Environments"],
+  ["/environments/globex-prod/cim", "globex-prod"],
+  ["/environments/initech-prod/cim", "initech-prod"],
+  ["/environments/globex-offline/cim", "globex-offline"],
+  ["/environments/globex-offline/sandbox", "globex-offline"],
+  ["/environments/lab/cim", "lab"],
+  ["/runs/5b7e0d14", "5b7e0d14"],
+  ["/runs/8d02aa71", "8d02aa71"],
+  ["/runs/3f9a21c0?phase=approval", "3f9a21c0"],
 ];
 
 for (const theme of ["light", "dark"] as const) {
@@ -131,6 +144,9 @@ for (const theme of ["light", "dark"] as const) {
       await mockAccount(page);
       await mockShell(page);
       await mockRun(page, run("awaiting_approval"), LEDGER);
+      await mockEnvironments(page, { environments: CIM_ENVS, details: CIM_DETAILS });
+      await mockCim(page);
+      for (const job of ["5b7e0d14", "8d02aa71", "3f9a21c0"]) await mockCimRun(page, job);
       await signedInAs(page, role);
       for (const [path, heading] of SHELL_PAGES) {
         await page.goto(path);

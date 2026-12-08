@@ -167,7 +167,46 @@ export type Decisions = {
     first_time: number;
   };
   values: { cim_field: string; from: string; pairs: { from: string; to: string; count: number }[]; identity?: boolean; distinct?: number; unavailable?: string }[];
+  cim_selection?: CimSelection | null;
 };
+// Phase 17c data model selection (orchestrator/run.py selection_record), every string agent or log text.
+export type FieldPlan = { cim_field: string; source_field: string | null; values: { value: string; count: number | null }[]; shape: string | null; required: boolean };
+export type ChosenModel = {
+  model: string;
+  dataset: string;
+  fit: number;
+  required_matched: number;
+  required_total: number;
+  reason: string;
+  fields: FieldPlan[];
+  enums: { cim_field: string; source_values: string[]; cim_value: string; events: number }[];
+  evidence: string[];
+  definition_sha256: string | null;
+  splunk: { passed: number; in_source: number; mapped: number; not_in_source: string[] } | null;
+};
+export type CategoryChoice = {
+  category: string;
+  models: ChosenModel[];
+  no_fit_reason: string | null;
+  rejected: { model: string; reason: string; fit: number | null }[];
+  unmapped: { model: string; cim_field: string; value: string; events: number }[];
+};
+export type CimSelection = {
+  catalog: { source: "library" | "bundled" | "modified" | null; version: string | null; environment: string | null };
+  warning: string | null;
+  blocked: string | null;
+  categories: CategoryChoice[];
+  chosen?: [string, string][];
+  reason_cites_unseen?: boolean;
+  flagged?: string[];
+  warnings?: string[];
+  refused_first?: unknown;
+  reselected?: { evidence: string } | null;
+  min_fit?: number;
+  cim_definitions?: Record<string, string>;
+};
+export type KeyCheck = { checked: boolean; skipped: boolean; splunk_version: string | null; unknown: string[]; deprecated: string[] };
+export type FormatHint = { format: string; payload_format: string | null; encoding: string; header_lines: number; confidence: number; evidence: string[] };
 export type Report = {
   events: ReportEvent[];
   mapping: { cim_field: string; kind: string; from: string; example: string }[];
@@ -178,6 +217,7 @@ export type Report = {
   /** "manifest": checked against a known answer (generator samples); "mechanical": any other log. */
   validation?: "manifest" | "mechanical";
   decisions?: Decisions;
+  key_check?: KeyCheck;
 };
 export type TA = { app: string; sourcetype: string; current_version: string; versions: string[] };
 export type Profile = {
@@ -191,9 +231,17 @@ export type Profile = {
   event_categories: string[];
   fields: { name: string; coverage: number }[];
   cim_targets: string[];
+  payload_format?: string | null;
+  encoding?: string;
+  header_lines?: number;
+  time_source?: "header" | "payload";
 };
 export type RunDetail = Job & {
   needs_timezone?: boolean;
+  format_hint?: FormatHint | null;
+  format_disagreement?: string | null;
+  cim_version?: string | null;
+  cim_definitions?: Record<string, string> | null;
   profile: Profile | null;
   stage_index: number | null;
   record: {
@@ -223,9 +271,23 @@ export class ApiError extends Error {
     readonly requestId: string,
     /** Seconds, from Retry-After on a 429 (rate limit). */
     readonly retryAfter: number | null = null,
+    /** Stable refusal fields some routes add to the envelope (Phase 17c uploads: reason, member, sha256). */
+    readonly extra: { reason?: string; member?: string | null; sha256?: string; version?: string } = {},
   ) {
     super(message);
     this.name = "ApiError";
+  }
+  get reason() {
+    return typeof this.extra.reason === "string" ? this.extra.reason : "";
+  }
+  get member() {
+    return typeof this.extra.member === "string" ? this.extra.member : "";
+  }
+  get version() {
+    return typeof this.extra.version === "string" ? this.extra.version : "";
+  }
+  get sha256() {
+    return typeof this.extra.sha256 === "string" ? this.extra.sha256 : "";
   }
 }
 
@@ -251,6 +313,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       typeof err?.code === "string" ? err.code : "",
       typeof err?.request_id === "string" ? err.request_id : (res.headers.get("x-request-id") ?? ""),
       res.status === 429 && /^\d{1,6}$/.test(res.headers.get("retry-after") ?? "") ? Number(res.headers.get("retry-after")) : null,
+      err && typeof err === "object" ? { reason: err.reason, member: err.member, sha256: err.sha256, version: err.version } : {},
     );
   }
   return body as T;

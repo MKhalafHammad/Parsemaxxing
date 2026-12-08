@@ -52,6 +52,9 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
+// The upload routes are left out: proxy.ts would copy their bodies into memory, capped at the
+// default 10 MB and cut silently beyond it (appsec P17c-M3). route.ts streams them instead, with
+// its own Host, Origin and header checks and a byte count per route.
 export const config = {
-  matcher: [{ source: "/((?!_next/static|_next/image|favicon.ico).*)" }],
+  matcher: [{ source: "/((?!_next/static|_next/image|favicon.ico|api/engine/cim/library$|api/engine/specs$|api/engine/uploads$).*)" }],
 };

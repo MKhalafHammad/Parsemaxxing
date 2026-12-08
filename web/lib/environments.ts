@@ -65,5 +65,5 @@ export function servesCustomer(e: Environment, customer: string, all: Environmen
 // The environment id is the settings scope name (engine environments.id). `new` and `customers`
 // are pages under /environments, so they can't be environment names.
 export const ENV_ID = /^[a-z0-9][a-z0-9_-]{0,62}$/;
-export const RESERVED = new Set(["new", "customers"]);
+export const RESERVED = new Set(["new", "customers", "cim-library", "spec-bundles"]);
 export const CUSTOMER_ID = /^[a-z0-9][a-z0-9-]{1,31}$/; // engine CustomerId

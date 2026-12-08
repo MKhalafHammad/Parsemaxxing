@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { DIFF_MARKERS, expect, LEDGER, ldapCert, ldapView, mockRun, run, signedInAs, test, user, XSS } from "./fixtures";
 import { FW, mockAddons } from "./addons-fixtures";
+import { CIM_DETAILS, CIM_ENVS, mockCim, mockCimRun, RUNS, SELECTION } from "./cim-fixtures";
 import { agent, CUSTOMERS, env, mockEnvironments, mockShell, node, provider, V1_PROVIDERS, VIEWS } from "./shell-fixtures";
 
 function watchDialogs(page: Page): string[] {
@@ -447,5 +448,56 @@ test("add-on strings, file contents and compare rows render as text", async ({ p
   // A file path from the URL that is not in the list is named as text, and never requested.
   await page.goto(`/addons/${FW}/versions/1.3.0?file=${encodeURIComponent(XSS)}`);
   await expect(page.getByText(`${XSS} isn't a file in ${FW} 1.3.0.`)).toBeVisible();
+  await nothingInjected(page, dialogs);
+});
+
+test("CIM, spec bundle, format check and data model strings render as text", async ({ page }) => {
+  const dialogs = watchDialogs(page);
+  await mockShell(page);
+  await mockEnvironments(page, { environments: CIM_ENVS, details: CIM_DETAILS });
+  const m = await mockCim(page);
+  // Markup in every engine string these screens show.
+  const g = m.cims["globex-prod"] as { local_changes: { models: { differences: string[] }[] }; read_error: string | null };
+  g.local_changes.models[0]!.differences = [`Field action: expected values add ${XSS}`];
+  g.read_error = XSS;
+  await page.route("**/api/engine/cim/library", (r) =>
+    r.request().method() === "POST"
+      ? r.fulfill({ status: 422, json: { error: { code: "invalid_request", message: XSS, request_id: "r1", reason: "unsafe_path", member: XSS }, detail: XSS } })
+      : r.fallback(),
+  );
+  await page.goto("/environments/globex-prod/cim");
+  await page.getByRole("button", { name: /Show differences/ }).click();
+  await expect(page.getByRole("region", { name: "Differences in Authentication" })).toContainText(XSS);
+  await expect(page.getByRole("tabpanel")).toContainText(XSS);
+  await page.goto("/environments/cim-library");
+  await page.getByRole("button", { name: "Upload Splunk_SA_CIM…", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Upload Splunk_SA_CIM" });
+  await dialog.getByLabel("Package file").setInputFiles({ name: "x.tgz", mimeType: "application/gzip", buffer: Buffer.from("x") });
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+
+  const sel = structuredClone(SELECTION) as typeof SELECTION;
+  sel.categories[0]!.rejected[0]!.reason = XSS;
+  sel.categories[0]!.unmapped[0]!.value = XSS;
+  sel.categories[0]!.models[0]!.evidence = [XSS];
+  sel.categories[2]!.no_fit_reason = XSS;
+  sel.reselected = { evidence: XSS };
+  const body = structuredClone(RUNS["3f9a21c0"]) as { record: { report: { decisions: { cim_selection: unknown } } } };
+  body.record.report.decisions.cim_selection = sel;
+  await mockCimRun(page, "3f9a21c0", body);
+  await page.goto("/runs/3f9a21c0?phase=approval");
+  const section = page.getByRole("region", { name: "Data model selection" });
+  await section.getByRole("button", { name: "Show fit evidence" }).first().click();
+  await section.getByRole("button", { name: "Show why" }).click();
+  await expect(section).toContainText(XSS);
+  await nothingInjected(page, dialogs);
+
+  const review = structuredClone(RUNS["5b7e0d14"]) as { format_hint: { evidence: string[] }; format_disagreement: string };
+  review.format_hint.evidence = [XSS];
+  review.format_disagreement = XSS;
+  await mockCimRun(page, "5b7e0d14", review);
+  await page.goto("/runs/5b7e0d14");
+  await expect(page.getByRole("region", { name: "Format check" })).toContainText(XSS);
   await nothingInjected(page, dialogs);
 });

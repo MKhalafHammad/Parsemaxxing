@@ -3,9 +3,11 @@
 import { createContext, useContext } from "react";
 
 import type { Customer, EnvDetail } from "@/lib/api";
+import type { EnvCim } from "@/lib/cim";
 
 // The one environment this page shows (GET /environments/{id}); tabs never load another one's values.
-export type EnvState = { env: EnvDetail; customers: Customer[]; reload: () => Promise<void> };
+// `cim` is GET /environments/{id}/cim (null while loading; an Error when it failed: the tab says so).
+export type EnvState = { env: EnvDetail; customers: Customer[]; reload: () => Promise<void>; cim: EnvCim | Error | null; setCim: (c: EnvCim) => void; reloadCim: () => Promise<void> };
 export const EnvContext = createContext<EnvState | null>(null);
 export function useEnv(): EnvState {
   const s = useContext(EnvContext);
@@ -22,7 +24,7 @@ export const TABS: Tab[] = [
   { id: "credentials", label: "Credentials", show: () => true },
   { id: "clients", label: "Clients and indexes", show: (e) => e.model === "msp_shared" },
   { id: "deployment", label: "Deployment", show: prod },
-  { id: "cim", label: "CIM and versions", show: () => true, planned: "17c" },
+  { id: "cim", label: "CIM and versions", show: () => true },
   { id: "sandbox", label: "Sandbox", show: prod },
   { id: "data-policy", label: "Data policy", show: prod },
   { id: "discovery", label: "Discovery and drift", show: prod, planned: "21 and 22" },

@@ -133,7 +133,7 @@ export default function AddEnvironment() {
   const customerName = draft.model === "msp_shared" ? `${draft.customers.length} ${draft.customers.length === 1 ? "customer" : "customers"}` : (customers.find((c) => c.id === draft.customer_id)?.name ?? "");
   const creating = [draft.name || "(no name yet)", draft.kind === "production" ? customerName : "", KIND_WORD[draft.kind], draft.kind === "production" ? MODEL_WORD[draft.model] : ""].filter(Boolean).join(" · ");
   const label = list[at]!.label;
-  const envState: EnvState | null = created ? { env: created, customers, reload: reloadCreated } : null;
+  const envState: EnvState | null = created ? { env: created, customers, reload: reloadCreated, cim: null, setCim: () => {}, reloadCim: async () => {} } : null; // the wizard shows no CIM tab
 
   return (
     <div className="grid gap-6">

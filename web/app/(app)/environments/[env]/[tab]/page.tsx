@@ -2,6 +2,7 @@
 
 import { useParams } from "next/navigation";
 
+import { CimTab } from "@/components/environments/cim-tab";
 import { ClientsTab } from "@/components/environments/clients-tab";
 import { ConnectionTab } from "@/components/environments/connection-tab";
 import { CredentialsTab } from "@/components/environments/credentials-tab";
@@ -14,6 +15,7 @@ const BUILT: Record<string, () => React.ReactNode> = {
   credentials: CredentialsTab,
   clients: ClientsTab,
   deployment: DeploymentTab,
+  cim: CimTab,
   sandbox: SandboxTab,
   "data-policy": DataPolicyTab,
   history: HistoryTab,

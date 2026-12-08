@@ -9,9 +9,11 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { label: "Environments", href: "/environments" },
   { label: "Customers", href: "/environments/customers" },
+  { label: "CIM library", href: "/environments/cim-library" },
+  { label: "Spec bundles", href: "/environments/spec-bundles" },
 ];
 
-/** The Environments section title and its tabs (links; CIM library is Phase 17c). */
+/** The Environments section title and its tabs (links; a CIM version page keeps CIM library current). */
 export function SectionHeader({ action }: { action?: React.ReactNode }) {
   const pathname = usePathname();
   const withContext = useContextHref();
@@ -26,22 +28,20 @@ export function SectionHeader({ action }: { action?: React.ReactNode }) {
       </div>
       <nav aria-label="Environments section">
         <ul className="flex flex-wrap gap-1 border-b border-line">
-          {TABS.map((t) => (
+          {TABS.map((t) => {
+            const current = pathname === t.href || (t.href !== "/environments" && pathname.startsWith(`${t.href}/`));
+            return (
             <li key={t.href}>
               <Link
                 href={withContext(t.href)}
-                aria-current={pathname === t.href ? "page" : undefined}
-                className={cn("-mb-px flex min-h-9 items-center border-b-2 border-transparent px-3 text-sm text-muted hover:text-fg", pathname === t.href && "border-focus font-semibold text-fg")}
+                aria-current={current ? "page" : undefined}
+                className={cn("-mb-px flex min-h-9 items-center border-b-2 border-transparent px-3 text-sm text-muted hover:text-fg", current && "border-focus font-semibold text-fg")}
               >
                 {t.label}
               </Link>
             </li>
-          ))}
-          <li>
-            <span aria-disabled="true" className="flex min-h-9 cursor-not-allowed items-center gap-1 px-3 text-sm text-subtle">
-              CIM library <span className="text-[12px]">Planned (Phase 17c)</span>
-            </span>
-          </li>
+            );
+          })}
         </ul>
       </nav>
     </div>

@@ -16,6 +16,7 @@ import type { Phase } from "@/lib/phases";
 import { changesFromUnified, confRows } from "@/lib/settings-diff";
 
 import { ConfigView, SettingsDiff } from "./config-view";
+import { DataModelSelection, flaggedChoices, KeyCheckRow } from "./data-model-selection";
 import { EventCompare } from "./event-compare";
 
 export function ApprovalSummary({ report, phases, source }: { report: Report; phases: Phase[]; source?: string }) {
@@ -25,6 +26,7 @@ export function ApprovalSummary({ report, phases, source }: { report: Report; ph
       <h3 id="summary-title" className="text-base font-semibold">
         Summary
       </h3>
+      <FlaggedLine report={report} />
       <p className="text-sm">
         Learned from <strong>{report.holdout.learned_from}</strong> lines, passed on <strong>{report.holdout.validated_on}</strong> events (the full file). Every check ran in Splunk.
       </p>
@@ -44,6 +46,12 @@ export function ApprovalSummary({ report, phases, source }: { report: Report; ph
           </span>
         )}
       </p>
+      {report.key_check && (
+        <div className="grid gap-1">
+          <h4 className="text-[13px] font-semibold text-muted">How it was validated</h4>
+          <KeyCheckRow check={report.key_check} />
+        </div>
+      )}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="grid content-start gap-3">
           <h4 className="text-[13px] font-semibold text-muted">CIM scores</h4>
@@ -96,6 +104,28 @@ export function ApprovalSummary({ report, phases, source }: { report: Report; ph
         </div>
       </div>
     </section>
+  );
+}
+
+/** On load, next to the decision: data model choices code flagged, linking to the section (ux 17c M3). */
+function FlaggedLine({ report }: { report: Report }) {
+  const flagged = flaggedChoices(report.decisions?.cim_selection);
+  if (!flagged.length) return null;
+  const cats = [...new Set(flagged.map((f) => f.c.category))];
+  return (
+    <p className="flex items-start gap-2 rounded-md border border-warn bg-warn-bg p-2 text-sm">
+      <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warn" />
+      <span>
+        {cats.length} data model {cats.length === 1 ? "choice is" : "choices are"} flagged for you: {cats.join(", ")}.{" "}
+        <a
+          href="#data-model-selection"
+          className="underline underline-offset-2"
+          onClick={() => requestAnimationFrame(() => document.getElementById("data-model-selection")?.focus())}
+        >
+          Check it
+        </a>
+      </span>
+    </p>
   );
 }
 
@@ -170,6 +200,7 @@ export function Decisions({ report }: { report: Report }) {
           )}
         </div>
       ))}
+      <DataModelSelection selection={d.cim_selection} />
     </section>
   );
 }

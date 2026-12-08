@@ -129,6 +129,10 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/sha256sums"], ["GET", "addons/TA-parsemaxxing-acme-fw/compare?from=1.2.0&to=1.4.0"],
     ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.1.0/deprecate"], ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.1.0/undeprecate"],
     ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/revert"],
+    // Phase 17c CIM library, an environment's CIM and spec bundles.
+    ["GET", "cim/library"], ["GET", "cim/library/8.5.1"], ["GET", "cim/library/8.5.1/models/Authentication"], ["POST", "cim/library"],
+    ["GET", "environments/globex-prod/cim"], ["PUT", "environments/globex-prod/cim"], ["POST", "environments/globex-prod/cim/refresh"], ["POST", "environments/lab/cim/install"],
+    ["GET", "specs"], ["POST", "specs"], ["POST", "specs/collect"],
   ];
   for (const [method, path] of forwarded) {
     const r = await request.fetch(`/api/engine/${path}`, { method, headers: SAME });
@@ -159,6 +163,9 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
     ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/a/b/c/d/e"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/default%2Fprops.conf"],
     ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/..%2f..%2fetc%2fpasswd"], ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/files/%2e%2e/app.conf"],
     ["GET", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/revert"], ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/download"],
+    ["DELETE", "cim/library/8.5.1"], ["PUT", "cim/library/8.5.1"], ["POST", "cim/library/8.5.1"], ["GET", "cim/library/8.5"], ["GET", "cim/library/v8.5.1"],
+    ["GET", "cim/library/8.5.1/models/Auth%2F.."], ["GET", "cim/library/8.5.1/models/_x"], ["GET", "cim/library/8.5.1/download"], ["DELETE", "specs"],
+    ["GET", "specs/collect"], ["DELETE", "environments/globex-prod/cim"], ["GET", "environments/globex-prod/cim/refresh"], ["POST", "environments/globex-prod/cim"],
     ["POST", "addons/TA-parsemaxxing-acme-fw/versions/1.2.0/delete"], ["POST", "addons/TA-parsemaxxing-acme-fw/rollback"], ["GET", "addons/TA-parsemaxxing-acme-fw/compare-installed"],
   ];
   // PUT and DELETE are state changes: the same CSRF checks as POST.
@@ -173,4 +180,19 @@ test("the auth routes are allowlisted with their methods and id shapes", async (
   // A sign-in from another site is refused like any other state change.
   const foreign = await request.post("/api/engine/auth/login", { headers: { ...SAME, Origin: "https://evil.example.com" }, data: {} });
   expect(foreign.status()).toBe(403);
+});
+
+test("an over-limit body to a normal route does not take the server down", async ({ request }) => {
+  const big = Buffer.alloc(12 * 1024 * 1024, 0x61); // over Next's default 10 MB proxy body limit
+  const results = await Promise.all([
+    request.post("/login", { headers: { "content-type": "application/octet-stream" }, data: big }),
+    request.post("/api/engine/auth/login", { headers: { ...SAME, "content-type": "application/octet-stream" }, data: big }),
+    request.post("/api/engine/settings/llm/test", { headers: { ...SAME, "content-type": "application/octet-stream" }, data: big }),
+  ]);
+  for (const r of results) expect(r.status()).toBeLessThan(600);
+  expect((await request.get("/login")).status()).toBe(200); // still serving
+  // An upload route answers 413 over its cap before contacting the engine.
+  const over = await request.post("/api/engine/specs", { headers: { ...SAME, "content-type": "application/octet-stream" }, data: Buffer.alloc(65 * 1024 * 1024, 0x61) });
+  expect(over.status()).toBe(413);
+  await envelope(over, "payload_too_large", "request body too large");
 });

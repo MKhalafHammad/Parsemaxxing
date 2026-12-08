@@ -11,6 +11,7 @@ import { useContextHref } from "@/components/shell/nav";
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/error-text";
 import { api, ApiError, type Customer, type EnvDetail } from "@/lib/api";
+import { cimProblems, type EnvCim } from "@/lib/cim";
 import { customerNames, ENV_ID } from "@/lib/environments";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +19,8 @@ import { cn } from "@/lib/utils";
 export default function EnvironmentLayout({ children }: { children: React.ReactNode }) {
   const { env: id, tab } = useParams<{ env: string; tab?: string }>();
   const withContext = useContextHref();
-  const [state, setState] = useState<EnvState | null>(null);
+  const [state, setState] = useState<Omit<EnvState, "cim" | "setCim" | "reloadCim"> | null>(null);
+  const [cim, setCim] = useState<EnvCim | Error | null>(null);
   const [error, setError] = useState<string | Error>("");
   const router = useRouter();
   const pathname = usePathname();
@@ -34,9 +36,15 @@ export default function EnvironmentLayout({ children }: { children: React.ReactN
       setError(e as Error);
     }
   }, [id]);
+  // The environment's CIM state: the CIM and versions tab, its problem mark, Overview and Sandbox.
+  const reloadCim = useCallback(async () => {
+    await api<EnvCim>(`/environments/${id}/cim`).then(setCim, (e: Error) => setCim(e));
+  }, [id]);
   useEffect(() => {
-    if (ENV_ID.test(id)) void reload();
-  }, [id, reload]);
+    if (!ENV_ID.test(id)) return;
+    void reload();
+    void reloadCim();
+  }, [id, reload, reloadCim]);
 
   // The switcher names this page's environment (and its customer), never another one.
   const loaded = state?.env;
@@ -107,11 +115,12 @@ export default function EnvironmentLayout({ children }: { children: React.ReactN
   const note: Record<string, string> = {
     overview: env.problems.length ? `${env.problems.length} ${env.problems.length === 1 ? "problem" : "problems"}` : "",
     connection: failing ? `${failing} failing` : "",
+    cim: cim && !(cim instanceof Error) && cimProblems(cim) ? `${cimProblems(cim)} ${cimProblems(cim) === 1 ? "problem" : "problems"}` : "",
   };
   const tabs = TABS.filter((t) => t.show(env));
 
   return (
-    <EnvContext.Provider value={state}>
+    <EnvContext.Provider value={{ ...state, cim, setCim, reloadCim }}>
       <div className="grid gap-4">
         <div ref={header} className="z-20 grid gap-2 rounded-2xl border border-line bg-surface-solid p-3 lg:sticky lg:top-14">
           <EnvBand kind={env.kind} />

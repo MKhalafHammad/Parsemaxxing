@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 
 import { AdminOnly, useSession } from "@/components/auth/session";
 import { ActionButton } from "@/components/environments/action-button";
+import { CimStatusWord, InstallCim } from "@/components/environments/cim-tab";
 import { CheckBadge, EnvBand, HealthBadge, KindBadge, ModelBadge } from "@/components/environments/badges";
 import { useEnv } from "@/components/environments/env-context";
 import { GroupForm, settingsGroups } from "@/components/settings/group-form";
@@ -150,7 +151,7 @@ export function OverviewTab() {
             </>
           )}
         </dl>
-        <p className="text-[13px] text-muted">The matching CIM library upload: Planned (Phase 17c).</p>
+        <CimLine />
       </Panel>
       {env.kind === "sandbox" && (
         <Panel title="Linked production environments">
@@ -302,7 +303,7 @@ export function SandboxTab() {
           {saved}
         </p>
       </div>
-      <p className="text-[13px] text-muted">Installing a CIM version on the sandbox from the library: Planned (Phase 17c).</p>
+      <SandboxCim />
     </Panel>
   );
 }
@@ -466,6 +467,33 @@ export function DangerTab() {
         </div>
       </Confirm>
     </div>
+  );
+}
+
+/** Overview "Versions": the CIM status word and its one line, linking to CIM and versions. */
+function CimLine() {
+  const { env, cim } = useEnv();
+  if (!cim || cim instanceof Error) return null;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      <CimStatusWord cim={cim} />
+      {cim.status === "blocked" && <span>{cim.block_reason}</span>}
+      <Link href={`/environments/${env.id}/cim`} className="underline underline-offset-2">
+        Open CIM and versions
+      </Link>
+    </p>
+  );
+}
+
+/** Sandbox tab: install the environment's CIM version on its sandbox when they differ. */
+function SandboxCim() {
+  const { env, cim } = useEnv();
+  if (!cim || cim instanceof Error || !cim.sandbox || !cim.installed_version) return null;
+  if (cim.sandbox.same) return <p className="text-sm">{cim.sandbox.id} runs the same CIM version.</p>;
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-sm">
+      {cim.sandbox.id} runs Splunk_SA_CIM {cim.sandbox.cim_version ?? "(unknown)"}. <InstallCim env={env} cim={cim} />
+    </p>
   );
 }
 
