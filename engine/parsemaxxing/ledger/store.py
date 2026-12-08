@@ -25,6 +25,8 @@ FREE_CONTENT = ("rejected", "stage_failed", "error", "smoke_failed", "promotion_
 FREE_SOURCE = (*FREE_CONTENT, "done")
 # Advisory lock keys (cluster-wide): Splunk writes, and a pool of LLM slots.
 SPLUNK_WRITE_LOCK = 7001
+# Ledger events that belong to no job (migration 013 constraint ledger_platform_events).
+PLATFORM_EVENTS = ("cim_installed", "integrity_failed")
 LLM_SLOT_BASE = 7100
 
 
@@ -271,6 +273,17 @@ class Store:
         if cur.rowcount != 1:
             raise LostLease(f"{worker} no longer holds {job}")
 
+    def set_cim(
+        self, job: str, worker: str, version: str | None, definitions: dict[str, str]
+    ) -> None:
+        """The CIM version and definition hash per model the job's CIM stage used (by its
+        worker only)."""
+        self.conn.execute(
+            "UPDATE jobs SET cim_version = %s, cim_definitions = %s"
+            " WHERE id = %s AND worker_id = %s",
+            (version, Jsonb(definitions), job, worker),
+        )
+
     # --- reads -------------------------------------------------------------------------
 
     def get(self, job: str) -> dict | None:
@@ -287,9 +300,20 @@ class Store:
 
     def event(self, job: str, event: str, data: dict | None = None) -> None:
         """Append a ledger row; its id, prev_hash and hash are set by the chain trigger."""
+        if not job:
+            raise ValueError("a ledger event needs its job (platform events: platform_event)")
         self.conn.execute(
             "INSERT INTO ledger (job_id, event, data) VALUES (%s, %s, %s)",
             (job, event, Jsonb(data or {})),
+        )
+
+    def platform_event(self, event: str, data: dict) -> None:
+        """A ledger row that belongs to no job (for example a CIM install on a sandbox), in the
+        same hash chain. Only PLATFORM_EVENTS (the database checks the same list)."""
+        if event not in PLATFORM_EVENTS:
+            raise ValueError(f"{event} is not a platform event")
+        self.conn.execute(
+            "INSERT INTO ledger (job_id, event, data) VALUES (NULL, %s, %s)", (event, Jsonb(data))
         )
 
     def events(self, job: str, after: int = 0, limit: int = 500) -> list[dict]:

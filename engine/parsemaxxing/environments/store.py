@@ -236,7 +236,7 @@ def used_id(conn: psycopg.Connection, eid: str) -> bool:
     )
 
 
-RESERVED_IDS = ("new", "customers")  # UI routes under /environments
+RESERVED_IDS = ("new", "customers", "cim-library", "spec-bundles")  # UI routes under /environments
 
 
 def create_environment(conn: psycopg.Connection, v: dict, actor: str) -> None:

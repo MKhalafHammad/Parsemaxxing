@@ -22,7 +22,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
 from functools import cache, partial
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi import Path as PathParam
@@ -30,12 +30,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from parsemaxxing import config
+from parsemaxxing.agents.profiler import FORMATS
 from parsemaxxing.api import intake
 from parsemaxxing.api.addons_api import record_download, revert_lab
 from parsemaxxing.api.addons_api import router as addons_router
+from parsemaxxing.api.cim_api import router as cim_router
 from parsemaxxing.api.environments_api import router as environments_router
 from parsemaxxing.api.llm_api import router as llm_router
 from parsemaxxing.api.settings_api import router as settings_router
@@ -64,6 +67,7 @@ TaName = Annotated[
 CSRF_HEADER = "X-Parsemaxxing"
 MAX_BODY = 31 * 1024 * 1024  # 10 MB sample + 20 MB manifest + form overhead
 MAX_SETTINGS_BODY = 1024 * 1024  # a settings write or an import document
+MAX_ARCHIVE_BODY = 64 * 1024 * 1024 + 64 * 1024
 MAX_STREAMS = 20
 MASKED_SHOWN = 200  # masked regression lines shown for review
 RECHECK_S = 15  # an open event stream re-checks its session or token this often
@@ -152,6 +156,10 @@ def create_app(
                 app.state.setup_token_path,
             )
     app.add_middleware(BodyLimit, limit=MAX_BODY, paths=("/uploads",))
+    # CIM packages and spec bundles: the safe-tar archive cap plus form overhead
+    app.add_middleware(BodyLimit, limit=MAX_ARCHIVE_BODY, paths=("/cim/library", "/specs"))
+    # Upload routes: authorize before any body is read or spooled (appsec P17c-M3).
+    app.add_middleware(PreAuth, rules=UPLOAD_POLICIES)
     app.add_middleware(
         BodyLimit,
         limit=MAX_SETTINGS_BODY,
@@ -258,6 +266,7 @@ def create_app(
     app.include_router(llm_router)
     app.include_router(environments_router)
     app.include_router(addons_router)
+    app.include_router(cim_router)
 
     @app.get("/health")
     def health(store: StoreDep) -> dict:
@@ -369,6 +378,11 @@ def create_app(
         product: str | None = Field(None, max_length=40)
         sourcetype: str | None = Field(None, max_length=80)
         tz: str | None = Field(None, max_length=64)
+        # Resolving the format check (design 7.17, UX C6): the format Splunk should use.
+        format: FORMATS | None = None
+        payload_format: FORMATS | None = None
+        time_source: Literal["header", "payload"] | None = None
+        header_lines: int | None = Field(None, ge=0, le=10)
 
     @app.post("/runs/{job}/profile")
     def confirm_profile(job: JobId, body: Corrections, _: Admin, store: StoreDep) -> dict:
@@ -384,6 +398,10 @@ def create_app(
         # timezone the human sends here counts; the AI's hint never does (appsec M2).
         if state.get("needs_timezone") and not body.tz:
             raise HTTPException(422, "choose the timezone the timestamps are written in")
+        if state.get("format_disagreement") and not body.format:
+            raise HTTPException(422, "pick the format Splunk should use (format check)")
+        if body.format:
+            state["format_confirmed"] = True
         if body.tz:
             state["tz_confirmed"] = state["profile"]["timezone_hint"]  # validated just above
         state["profile_confirmed"] = True
@@ -607,6 +625,59 @@ async def _capped(gen: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
             yield chunk
 
 
+# (path prefix, needs an admin session rather than any admin credential)
+UPLOAD_POLICIES = (("/uploads", False), ("/cim/library", True), ("/specs", True))
+
+
+class PreAuth:
+    """For POSTs to the upload routes, run the route's own policy check (auth/policy.py) on the
+    headers alone and answer 401/403 before the multipart body is read: FastAPI parses a form
+    before its dependencies, so an unauthorized upload would otherwise be spooled to disk."""
+
+    def __init__(self, app, rules: tuple[tuple[str, bool], ...]):
+        self.app, self.rules = app, rules
+
+    async def __call__(self, scope, receive, send):
+        rule = next(
+            (
+                session_only
+                for prefix, session_only in self.rules
+                if scope["type"] == "http"
+                and scope["method"] == "POST"
+                and (scope["path"] == prefix or scope["path"].startswith(prefix + "/"))
+            ),
+            None,
+        )
+        if rule is None:
+            return await self.app(scope, receive, send)
+        request = Request(scope)  # headers only: no receive, so the body cannot be read here
+        try:
+            await run_in_threadpool(_preauthorize, request, rule)
+        except AuthError as e:
+            rid = scope.get("state", {}).get("request_id", "")
+            retry = {"Retry-After": str(e.retry_after)} if e.retry_after else None
+            return await error(e.status, e.message, rid, retry)(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+def _preauthorize(request: Request, session_only: bool) -> None:
+    """The ADMIN policy of `require` (full session stage, admin role, a session when asked),
+    without touching the session: the route checks again and counts the activity."""
+    from parsemaxxing.auth.model import Role
+
+    conn = db.connect(request.app.state.dsn)
+    try:
+        principal = policy.authenticate(request, policy.auth_for(request, db.Store(conn)), False)
+    finally:
+        conn.close()
+    if principal.stage != "full":
+        raise AuthError(401 if principal.stage == "mfa" else 403, "Finish signing in first.")
+    if session_only and principal.via != "session":
+        raise AuthError(403, "This needs a signed-in session, not an API token.")
+    if not principal.role.covers(Role.ADMIN):
+        raise AuthError(403, f"This needs the {Role.ADMIN} role.")
+
+
 class BodyLimit:
     """Refuse oversized request bodies before they are parsed or spooled to disk (appsec M4):
     Content-Length is required on the limited paths, and the bytes received are counted."""
@@ -788,6 +859,10 @@ def _public(row: dict, detail: bool = False) -> dict:
         out["profile"] = state.get("profile")
         out["stage_index"] = state.get("stage_index")
         out["needs_timezone"] = bool(state.get("needs_timezone"))
+        out["format_hint"] = state.get("format_hint")
+        out["format_disagreement"] = state.get("format_disagreement")
+        out["cim_version"] = row.get("cim_version")
+        out["cim_definitions"] = row.get("cim_definitions")
         out["record"] = {
             k: v
             for k, v in record.items()

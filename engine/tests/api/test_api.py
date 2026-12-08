@@ -84,7 +84,8 @@ def _zip(data: bytes) -> bytes:
         (gzip.compress(_tar(SAMPLE)), "tar archives"),  # .tar.gz
         (_zip(SAMPLE), "zip archives"),
         (b"\x7fELF" + b"\x00\x01" * 5000, "binary"),
-        ("é".encode("latin-1") * 2000 + b"\n" * 60, "UTF-8"),
+        # Latin-1 is accepted since 17c; C1 control bytes are no declared encoding
+        (b"\x81\x8d\x9f" * 2000 + b"\n" * 60, "UTF-8"),
         (b"one line\n" * 10, "at least 50"),
     ],
     ids=["bomb", "multi-gz", "tar", "tar-gz", "zip", "binary", "latin1", "too-few"],

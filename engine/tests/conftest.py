@@ -214,6 +214,8 @@ def pg(pg_dsn):
         conn.execute("TRUNCATE ledger, ta_events, ta_artifacts, ta_versions, tas, jobs, usage")
         conn.execute("TRUNCATE llm_assignments, llm_providers")
         conn.execute("TRUNCATE credentials, nodes, environment_customers")
+        conn.execute("DELETE FROM env_cim_models")  # CIM state read from lab (Phase 17c)
+        conn.execute("DELETE FROM env_cim")
         conn.execute("DELETE FROM environments WHERE sandbox_id IS NOT NULL")
         conn.execute("DELETE FROM environments WHERE id <> 'lab'")
         conn.execute("DELETE FROM customers")

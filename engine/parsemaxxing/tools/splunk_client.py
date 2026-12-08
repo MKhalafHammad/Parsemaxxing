@@ -44,6 +44,9 @@ DATASETS = {
     ("Network_Traffic", "Blocked_Traffic"),
     ("Web", "Web"),
 }
+CIM_APP = "Splunk_SA_CIM"
+CIM_VERSION = re.compile(r"\d{1,3}\.\d{1,4}\.\d{1,4}")
+DM_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,99}")
 
 
 class SplunkError(RuntimeError):
@@ -197,13 +200,15 @@ class SplunkClient:
             if e.status != 404:
                 raise
 
-    def ingest(self, index: str, sourcetype: str, body: str, source: str) -> None:
-        """Post raw data through receivers/simple (Q8). Only pmx_ indexes are accepted (T5.1)."""
+    def ingest(self, index: str, sourcetype: str, body: str | bytes, source: str) -> None:
+        """Post raw data through receivers/simple (Q8). Only pmx_ indexes are accepted (T5.1).
+        Text is sent as UTF-8; bytes are sent unchanged, so a non-UTF-8 sample reaches Splunk
+        as uploaded and its CHARSET is what decodes it (design 7.17: never re-encoded)."""
         # Validate before touching the near-admin deploy token at all.
         index, sourcetype, source = require_pmx_index(index), spl_name(sourcetype), spl_name(source)
         self.deploy.post(
             "receivers/simple",
-            body=body.encode("utf-8"),
+            body=body if isinstance(body, bytes) else body.encode("utf-8"),
             index=index,
             sourcetype=sourcetype,
             source=source,
@@ -285,31 +290,111 @@ class SplunkClient:
         )
 
     def field_summary(
-        self, index: str, sourcetype: str, first: int, source: str | None = None
+        self,
+        index: str,
+        sourcetype: str,
+        first: int,
+        source: str | None = None,
+        maxvals: int = 5,
     ) -> list[dict]:
-        """fieldsummary over the first `first` events by time: the sample the agents saw."""
+        """fieldsummary over the first `first` events by time: the sample the agents saw.
+        Rows carry field, count, distinct_count and values (JSON list of value/count); the
+        fit score reads them with maxvals=20 (cim_spec.fit.profiles_from_fieldsummary)."""
         return self._rows(
             f"search index={require_pmx_index(index)} sourcetype={spl_name(sourcetype)}"
-            f"{_by_source(source)} | sort 0 _time | head {int(first)} | fieldsummary maxvals=5"
+            f"{_by_source(source)} | sort 0 _time | head {int(first)} "
+            f"| fieldsummary maxvals={max(1, min(int(maxvals), 50))}"
         )
 
     def datamodel_rows(
-        self, model: str, dataset: str, index: str, sourcetype: str, source: str | None = None
+        self,
+        model: str,
+        dataset: str,
+        index: str,
+        sourcetype: str,
+        source: str | None = None,
+        catalog=None,
     ) -> list[dict]:
         """Events of this attempt as the CIM data model sees them (fields as Root.field).
 
         Data model output has no `index` field, so filtering on it drops every event; the
         attempt's sourcetype is unique per job and attempt, and the CIM index macros already
-        limit the models to the test indexes.
+        limit the models to the test indexes. catalog: the run's CIM definitions; model and
+        dataset must be in it (never an agent's text). None means the v1 models.
         """
-        if (model, dataset) not in DATASETS:
-            raise ValueError(f"unknown data model dataset {model}.{dataset}")
+        if catalog is None:
+            if (model, dataset) not in DATASETS:
+                raise ValueError(f"unknown data model dataset {model}.{dataset}")
+            root = ROOTS[model]
+        else:
+            if model not in catalog.models() or dataset not in catalog.model(model).datasets:
+                raise ValueError(f"unknown data model dataset {model}.{dataset}")
+            root = catalog.root(model, dataset)
+            for name in (model, dataset, root):
+                if not DM_NAME.fullmatch(name):
+                    raise ValueError(f"refusing to put {name!r} into SPL")
         require_pmx_index(index)
-        root = ROOTS[model]
         return self._rows(
             f"| datamodel {model} {dataset} search | search sourcetype={spl_name(sourcetype)}"
             f"{_by_source(source)} | eval t=floor(_time) | table t {root}.*"
         )
+
+    # --- CIM add-on (design 7.16) ---------------------------------------------------------
+
+    def installed_cim_version(self) -> str | None:
+        """The installed Splunk_SA_CIM version (read account), or None if not installed or
+        unreadable."""
+        try:
+            body = self.search.get(f"apps/local/{CIM_APP}", output_mode="json").body.read()
+        except binding.HTTPError as e:
+            if e.status == 404:
+                return None
+            raise
+        try:
+            version = str(json.loads(body)["entry"][0]["content"].get("version", ""))
+        except (ValueError, KeyError, IndexError, TypeError):
+            return None
+        return version if CIM_VERSION.fullmatch(version) else None
+
+    def datamodels(self) -> dict[str, dict | None]:
+        """{model name: definition JSON} from datamodel/model (read account). A definition
+        that cannot be read is None: the local-changes check then says "unknown" (Q21)."""
+        from parsemaxxing.formats.safe import UnsafeInput, parse_json
+
+        body = self.search.get("datamodel/model", output_mode="json", count=0).body.read()
+        out: dict[str, dict | None] = {}
+        for entry in parse_json(body.decode("utf-8"), max_depth=96, max_bytes=32 * 1024 * 1024).get(
+            "entry", []
+        ):
+            name = entry.get("name")
+            if not isinstance(name, str) or not DM_NAME.fullmatch(name):
+                continue
+            content = entry.get("content") or {}
+            raw = content.get("description") or content.get("eai:data")
+            try:
+                parsed = parse_json(raw, max_depth=64) if isinstance(raw, str) else None
+            except UnsafeInput:
+                parsed = None
+            out[name] = parsed if isinstance(parsed, dict) else None
+        return out
+
+    def install_cim(self, path: Path, sha256_expected: str | None = None) -> str:
+        """Install or upgrade Splunk_SA_CIM on this sandbox from a library package (deploy
+        token). The file must be in the packages folder, read as an accepted CIM package and,
+        when given, have the library's SHA-256. Returns the installed package's version.
+        Only sandboxes get a SplunkClient; production is written only by deploy/."""
+        from parsemaxxing.cim_spec.library import read_package
+
+        root = packages_dir(self.packages).resolve()
+        path = path.resolve()
+        if path.parent != root:
+            raise ValueError(f"package {path} is outside PARSEMAXXING_PACKAGES_DIR")
+        data = path.read_bytes()
+        pkg = read_package(data)  # CimPackageRefused for anything but an accepted package
+        if sha256_expected is not None and pkg.sha256 != sha256_expected:
+            raise SplunkError("CIM package changed after upload; refusing to install")
+        self.deploy.post("apps/local", name=str(path), filename=True, update=True)
+        return pkg.version
 
     def reload_search_time(self) -> None:
         """Safety net if a reinstall's search-time settings are not visible yet."""

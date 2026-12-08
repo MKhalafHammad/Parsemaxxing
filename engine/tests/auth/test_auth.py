@@ -122,12 +122,20 @@ def _path(path: str) -> str:
         .replace("{app}", "TA-parsemaxxing-acme-firewall")
         .replace("{version}", "1.0.0")
         .replace("{path}", "default/app.conf")
+        .replace("{model}", "Authentication")
     )
 
 
 @pytest.mark.parametrize("who", ["anonymous", "viewer", "admin"])
-def test_every_route_as_anonymous_viewer_and_admin(app, pg, who):
+def test_every_route_as_anonymous_viewer_and_admin(app, pg, who, monkeypatch):
     """BFLA: each route answers each role as its policy says (a fresh session per call)."""
+    from parsemaxxing.api import cim_api
+
+    class NoSplunk:  # the CIM refresh reads the sandbox: never the network here
+        def installed_cim_version(self):
+            raise OSError("no Splunk in this test")
+
+    monkeypatch.setattr(cim_api, "lab_client", lambda request: NoSplunk())
     auth = Auth(pg.conn, AuthSettings())
     user = make_user(pg.conn, f"matrix-{who}", "viewer" if who == "viewer" else "admin")
     wrong = []

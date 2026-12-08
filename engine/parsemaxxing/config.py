@@ -216,6 +216,13 @@ def ta_store_dir() -> Path:
     return Path(os.environ.get("PARSEMAXXING_TA_STORE") or REPO / ".ta-store")
 
 
+def splunk_specs_dir() -> Path | None:
+    """The sandbox Splunk's `$SPLUNK_HOME/etc`, mounted read-only, from which a spec bundle is
+    collected (design 7.12); None when it is not mounted (then bundles are uploaded)."""
+    raw = os.environ.get("PARSEMAXXING_SPLUNK_SPECS_DIR")
+    return Path(raw) if raw else None
+
+
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 

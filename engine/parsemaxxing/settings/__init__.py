@@ -3,6 +3,7 @@
 from parsemaxxing.settings.groups import (
     AuthSettings,
     BackupSettings,
+    CimSettings,
     DataPolicySettings,
     IngestSettings,
     LdapSettings,
@@ -26,6 +27,7 @@ __all__ = [
     "AuthSettings",
     "BackupSettings",
     "Change",
+    "CimSettings",
     "ConflictError",
     "DataPolicySettings",
     "Effective",

@@ -121,6 +121,19 @@ class RunSettings(SettingsGroup):
     daily_cost_cap_usd: float = setting(50.0, ge=0.01, le=1_000_000)
 
 
+class CimSettings(SettingsGroup):
+    """CIM data model selection and the CIM library (design 7.16, Phase 17c)."""
+
+    GROUP = "cim"
+    VERSION = 1
+    # A model candidate below this fit is refused unless the mapper's reason cites fields the
+    # score could not see (then it is flagged in the report).
+    min_fit: float = setting(0.5, scopes=("platform", "environment"), ge=0, le=1)
+    # True: a job with no library package for its sandbox's CIM version blocks the CIM stage.
+    # False (for now): it falls back to the bundled test catalog and says so (residual risk).
+    library_required: bool = setting(False, scopes=("platform", "environment"))
+
+
 class DataPolicySettings(SettingsGroup):
     """Data egress policy (design 7.6). Retention and the other data-policy fields come later."""
 

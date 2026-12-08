@@ -89,3 +89,19 @@ def test_install_and_uninstall_refuse_non_test_apps(tmp_path, client, app):
     with pytest.raises(ValueError):
         client.install(fake)
     assert client.deploy.posts == []
+
+
+@pytest.mark.parametrize(
+    "raw", ["a\nb".encode("utf-16"), "a\nb".encode("utf-16-be"), "caf\xe9\n".encode("latin-1")]
+)
+def test_ingest_sends_bytes_unchanged(client, raw):
+    client.ingest("pmx_test", "acme:vpn__test_abcd1234_a1", raw, "acme_vpn_json")
+    path, kw = client.deploy.posts[0]
+    assert path == "receivers/simple" and kw["body"] is raw  # never decoded or re-encoded
+
+
+@pytest.mark.parametrize("index", ["main", "pw", "_internal", "pmx_x OR index=main"])
+def test_ingest_bytes_still_refuses_non_pmx_indexes(client, index):
+    with pytest.raises(ValueError):
+        client.ingest(index, "acme:vpn__test_abcd1234_a1", b"\xff\xfex\x00", "src")
+    assert client.deploy.posts == []

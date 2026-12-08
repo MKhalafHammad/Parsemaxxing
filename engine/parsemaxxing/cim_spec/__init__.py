@@ -1,4 +1,7 @@
-"""The pinned CIM spec (cim_spec.json, written by pin.py from the lab's Splunk_SA_CIM).
+"""CIM definitions. `library.py` reads uploaded Splunk_SA_CIM packages, `catalog.py` serves one
+CIM version to the gate and the Validator, `fit.py` scores and bounds model selection.
+
+The v1 functions below read the bundled test fixture cim_spec.json (`catalog.bundled()`).
 
 Required fields are each root dataset's "recommended" fields; allowed values are the model's
 "expected_values". The model never chooses either.
@@ -40,34 +43,39 @@ def spec() -> dict:
     return json.loads(SPEC.read_text(encoding="utf-8"))
 
 
+def bundled():
+    """The bundled catalog (cim_spec.json); the v1 functions below read it."""
+    from parsemaxxing.cim_spec.catalog import bundled as _bundled
+
+    return _bundled()
+
+
 def root_fields(model: str) -> dict[str, dict]:
-    return spec()["models"][model][ROOT[model]]["fields"]
-
-
-def required(model: str) -> list[str]:
-    return sorted(f for f, d in root_fields(model).items() if d["recommended"])
-
-
-def expected_values(model: str) -> dict[str, list[str]]:
-    # "0-254"-style ranges are documentation, not a value list.
     return {
-        f: d["expected_values"]
-        for f, d in root_fields(model).items()
-        if d["expected_values"]
-        and not any("-" in v and v[0].isdigit() for v in d["expected_values"])
+        f: {"recommended": d.recommended, "expected_values": d.expected_values}
+        for f, d in bundled().root_fields(model).items()
     }
 
 
+def required(model: str) -> list[str]:
+    return bundled().required(model)
+
+
+def expected_values(model: str) -> dict[str, list[str]]:
+    return bundled().expected_values(model)
+
+
 def known_fields(model: str) -> set[str]:
-    return set(root_fields(model))
+    return bundled().known_fields(model)
 
 
 def summary(model: str) -> str:
-    """Compact text for the CIM mapper's prompt."""
+    """Compact text for the CIM mapper's prompt (v1 wording: the v1 tags per model)."""
     vals = expected_values(model)
+    fields = root_fields(model)
     lines = [f"{model} (root dataset {ROOT[model]}, tags {', '.join(TAGS[model])}):"]
-    for f in sorted(known_fields(model)):
-        rec = " (required)" if root_fields(model)[f]["recommended"] else ""
+    for f in sorted(fields):
+        rec = " (required)" if fields[f]["recommended"] else ""
         allowed = f" allowed: {', '.join(vals[f])}" if f in vals and len(vals[f]) <= 12 else ""
         lines.append(f"  {f}{rec}{allowed}")
     return "\n".join(lines)

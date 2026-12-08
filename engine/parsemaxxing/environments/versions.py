@@ -10,6 +10,8 @@ SUPPORTED = ("10.2", "10.4", "10.6")
 MIN = (10, 2)
 # (from Splunk major.minor, minimum Splunk_SA_CIM), newest first.
 CIM_MINIMUM = (((10, 7), "8.5.0"), ((10, 2), "6.3.0"))
+# Splunk_SA_CIM versions the CIM library accepts: from (inclusive) .. to (exclusive).
+CIM_ACCEPTED = ((6, 3, 0), (9, 0, 0))
 
 
 def parse(v: str | None) -> tuple[int, ...]:
@@ -58,6 +60,19 @@ def cim_problem(splunk_v: str | None, cim_v: str | None) -> str | None:
         return (
             f"Splunk_SA_CIM {_label(cim_v)} is below the minimum {minimum} for Splunk Enterprise "
             f"{_label(splunk_v)}; the CIM stage is blocked until it is upgraded"
+        )
+    return None
+
+
+def cim_unaccepted(v: str | None) -> str | None:
+    """None if the CIM library accepts this Splunk_SA_CIM version (x.y.z), else why not."""
+    if not isinstance(v, str) or not re.fullmatch(r"\d{1,3}\.\d{1,4}\.\d{1,4}", v):
+        return "Splunk_SA_CIM version must be x.y.z"
+    low, high = CIM_ACCEPTED
+    if not low <= parse(v) < high:
+        return (
+            f"Splunk_SA_CIM {v} is outside the supported range "
+            f"{'.'.join(map(str, low))} to below {'.'.join(map(str, high))}"
         )
     return None
 

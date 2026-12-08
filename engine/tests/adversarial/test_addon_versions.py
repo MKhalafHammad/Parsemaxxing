@@ -276,6 +276,7 @@ FILE_REMOVALS = {
     ("orchestrator/update.py", "p.unlink(missing_ok=True)"),  # built test packages
     ("orchestrator/promote.py", "real.path.unlink(missing_ok=True)"),  # packages_dir build
     ("orchestrator/promote.py", "pkg.path.unlink(missing_ok=True)"),  # packages_dir rebuild
+    ("orchestrator/cim_library.py", "path.unlink(missing_ok=True)"),  # packages_dir CIM copy
     (  # runs-dir record files (_write_nofollow), never the store
         "orchestrator/promote.py",
         "os.replace(tmp, path)  # atomic: a crash leaves the old or the new file, never half",
