@@ -1,0 +1,246 @@
+{
+ "source": "acme_gw_leef_escaped.leef",
+ "synthetic": true,
+ "notes": "LEEF 1.0 with \\| in the product header field and an attribute value holding = signs (split on the first = only)",
+ "true_timezone": "UTC",
+ "format": "leef",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Authentication",
+ "product": "Access | Gateway",
+ "event_count": 12,
+ "epochs": [
+  1792483220,
+  1792483237,
+  1792483269,
+  1792483300,
+  1792483338,
+  1792483344,
+  1792483353,
+  1792483370,
+  1792483405,
+  1792483439,
+  1792483461,
+  1792483500
+ ],
+ "events": [
+  {
+   "epoch": 1792483220,
+   "category": "authentication",
+   "fields": {
+    "usrName": "erin",
+    "src": "192.0.2.21",
+    "user": "erin",
+    "src_ip": "192.0.2.21",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "erin",
+    "src": "192.0.2.21",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483237,
+   "category": "authentication",
+   "fields": {
+    "usrName": "dave",
+    "src": "192.0.2.130",
+    "user": "dave",
+    "src_ip": "192.0.2.130",
+    "result": "success",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.130",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483269,
+   "category": "authentication",
+   "fields": {
+    "usrName": "frank",
+    "src": "192.0.2.43",
+    "user": "frank",
+    "src_ip": "192.0.2.43",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "frank",
+    "src": "192.0.2.43",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483300,
+   "category": "authentication",
+   "fields": {
+    "usrName": "carol",
+    "src": "192.0.2.227",
+    "user": "carol",
+    "src_ip": "192.0.2.227",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "carol",
+    "src": "192.0.2.227",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483338,
+   "category": "authentication",
+   "fields": {
+    "usrName": "erin",
+    "src": "192.0.2.82",
+    "user": "erin",
+    "src_ip": "192.0.2.82",
+    "result": "success",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "success",
+    "user": "erin",
+    "src": "192.0.2.82",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483344,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.161",
+    "user": "bob",
+    "src_ip": "192.0.2.161",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.161",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483353,
+   "category": "authentication",
+   "fields": {
+    "usrName": "frank",
+    "src": "192.0.2.87",
+    "user": "frank",
+    "src_ip": "192.0.2.87",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "frank",
+    "src": "192.0.2.87",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483370,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.154",
+    "user": "bob",
+    "src_ip": "192.0.2.154",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.154",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483405,
+   "category": "authentication",
+   "fields": {
+    "usrName": "dave",
+    "src": "192.0.2.224",
+    "user": "dave",
+    "src_ip": "192.0.2.224",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "dave",
+    "src": "192.0.2.224",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483439,
+   "category": "authentication",
+   "fields": {
+    "usrName": "dave",
+    "src": "192.0.2.37",
+    "user": "dave",
+    "src_ip": "192.0.2.37",
+    "result": "success",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.37",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483461,
+   "category": "authentication",
+   "fields": {
+    "usrName": "bob",
+    "src": "192.0.2.48",
+    "user": "bob",
+    "src_ip": "192.0.2.48",
+    "result": "success",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.48",
+    "dest": "gw01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483500,
+   "category": "authentication",
+   "fields": {
+    "usrName": "alice",
+    "src": "192.0.2.102",
+    "user": "alice",
+    "src_ip": "192.0.2.102",
+    "result": "failure",
+    "url": "https://sso.example.com/start?next=/home&a=1"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "alice",
+    "src": "192.0.2.102",
+    "dest": "gw01.example.com"
+   }
+  }
+ ]
+}

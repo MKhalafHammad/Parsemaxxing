@@ -1,0 +1,298 @@
+{
+ "source": "globex_misleading.log",
+ "synthetic": true,
+ "notes": "misleading names: user and port hold IP addresses, login and account hold ports",
+ "true_timezone": "UTC",
+ "format": "kv",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": "Network_Traffic",
+ "misleading": {
+  "user": "src",
+  "port": "dest",
+  "login": "src_port"
+ },
+ "event_count": 12,
+ "epochs": [
+  1792483239,
+  1792483245,
+  1792483284,
+  1792483325,
+  1792483357,
+  1792483375,
+  1792483419,
+  1792483433,
+  1792483466,
+  1792483525,
+  1792483558,
+  1792483575
+ ],
+ "events": [
+  {
+   "epoch": 1792483239,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.41",
+    "port": "203.0.113.174",
+    "login": "9736",
+    "account": "3389",
+    "result": "allow",
+    "proto": "udp",
+    "bytes": "70713"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.41",
+    "dest": "203.0.113.174",
+    "src_port": "9736",
+    "dest_port": "3389",
+    "transport": "udp",
+    "bytes": "70713"
+   }
+  },
+  {
+   "epoch": 1792483245,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.37",
+    "port": "203.0.113.92",
+    "login": "14151",
+    "account": "3389",
+    "result": "allow",
+    "proto": "udp",
+    "bytes": "53399"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.37",
+    "dest": "203.0.113.92",
+    "src_port": "14151",
+    "dest_port": "3389",
+    "transport": "udp",
+    "bytes": "53399"
+   }
+  },
+  {
+   "epoch": 1792483284,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.205",
+    "port": "203.0.113.72",
+    "login": "32419",
+    "account": "3389",
+    "result": "allow",
+    "proto": "tcp",
+    "bytes": "82509"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.205",
+    "dest": "203.0.113.72",
+    "src_port": "32419",
+    "dest_port": "3389",
+    "transport": "tcp",
+    "bytes": "82509"
+   }
+  },
+  {
+   "epoch": 1792483325,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.17",
+    "port": "203.0.113.78",
+    "login": "65400",
+    "account": "53",
+    "result": "allow",
+    "proto": "tcp",
+    "bytes": "52495"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.17",
+    "dest": "203.0.113.78",
+    "src_port": "65400",
+    "dest_port": "53",
+    "transport": "tcp",
+    "bytes": "52495"
+   }
+  },
+  {
+   "epoch": 1792483357,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.97",
+    "port": "203.0.113.63",
+    "login": "61324",
+    "account": "3389",
+    "result": "allow",
+    "proto": "udp",
+    "bytes": "26922"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.97",
+    "dest": "203.0.113.63",
+    "src_port": "61324",
+    "dest_port": "3389",
+    "transport": "udp",
+    "bytes": "26922"
+   }
+  },
+  {
+   "epoch": 1792483375,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.190",
+    "port": "203.0.113.251",
+    "login": "2455",
+    "account": "53",
+    "result": "allow",
+    "proto": "tcp",
+    "bytes": "54324"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.190",
+    "dest": "203.0.113.251",
+    "src_port": "2455",
+    "dest_port": "53",
+    "transport": "tcp",
+    "bytes": "54324"
+   }
+  },
+  {
+   "epoch": 1792483419,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.164",
+    "port": "203.0.113.221",
+    "login": "1479",
+    "account": "443",
+    "result": "deny",
+    "proto": "tcp",
+    "bytes": "23955"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.164",
+    "dest": "203.0.113.221",
+    "src_port": "1479",
+    "dest_port": "443",
+    "transport": "tcp",
+    "bytes": "23955"
+   }
+  },
+  {
+   "epoch": 1792483433,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.128",
+    "port": "203.0.113.227",
+    "login": "38528",
+    "account": "443",
+    "result": "allow",
+    "proto": "udp",
+    "bytes": "68379"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.128",
+    "dest": "203.0.113.227",
+    "src_port": "38528",
+    "dest_port": "443",
+    "transport": "udp",
+    "bytes": "68379"
+   }
+  },
+  {
+   "epoch": 1792483466,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.67",
+    "port": "203.0.113.203",
+    "login": "55981",
+    "account": "22",
+    "result": "allow",
+    "proto": "tcp",
+    "bytes": "64294"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.67",
+    "dest": "203.0.113.203",
+    "src_port": "55981",
+    "dest_port": "22",
+    "transport": "tcp",
+    "bytes": "64294"
+   }
+  },
+  {
+   "epoch": 1792483525,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.175",
+    "port": "203.0.113.185",
+    "login": "11007",
+    "account": "3389",
+    "result": "deny",
+    "proto": "tcp",
+    "bytes": "4035"
+   },
+   "cim": {
+    "action": "blocked",
+    "src": "192.0.2.175",
+    "dest": "203.0.113.185",
+    "src_port": "11007",
+    "dest_port": "3389",
+    "transport": "tcp",
+    "bytes": "4035"
+   }
+  },
+  {
+   "epoch": 1792483558,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.137",
+    "port": "203.0.113.151",
+    "login": "5906",
+    "account": "443",
+    "result": "allow",
+    "proto": "tcp",
+    "bytes": "67682"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.137",
+    "dest": "203.0.113.151",
+    "src_port": "5906",
+    "dest_port": "443",
+    "transport": "tcp",
+    "bytes": "67682"
+   }
+  },
+  {
+   "epoch": 1792483575,
+   "category": "network_traffic",
+   "fields": {
+    "user": "192.0.2.18",
+    "port": "203.0.113.244",
+    "login": "33234",
+    "account": "53",
+    "result": "allow",
+    "proto": "udp",
+    "bytes": "55855"
+   },
+   "cim": {
+    "action": "allowed",
+    "src": "192.0.2.18",
+    "dest": "203.0.113.244",
+    "src_port": "33234",
+    "dest_port": "53",
+    "transport": "udp",
+    "bytes": "55855"
+   }
+  }
+ ]
+}

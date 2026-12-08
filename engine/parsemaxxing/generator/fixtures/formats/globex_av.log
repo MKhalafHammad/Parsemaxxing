@@ -1,0 +1,12 @@
+2026-10-20T08:00:08Z|ws03.example.com|EICAR-Test-File|C:\Users\carol\Downloads\toolbar.dll|quarantined|carol
+2026-10-20T08:00:24Z|ws07.example.com|Acme.Trojan.Gen|C:\Users\frank\Downloads\invoice.pdf.exe|quarantined|frank
+2026-10-20T08:01:04Z|ws06.example.com|EICAR-Test-File|C:\Users\dave\Downloads\setup.msi|allowed|dave
+2026-10-20T08:02:02Z|ws06.example.com|EICAR-Test-File|C:\Users\bob\Downloads\invoice.pdf.exe|quarantined|bob
+2026-10-20T08:02:30Z|ws04.example.com|Globex.Adware.Toolbar|C:\Users\carol\Downloads\toolbar.dll|quarantined|carol
+2026-10-20T08:03:13Z|ws03.example.com|EICAR-Test-File|C:\Users\dave\Downloads\toolbar.dll|quarantined|dave
+2026-10-20T08:03:27Z|ws01.example.com|Acme.Trojan.Gen|C:\Users\dave\Downloads\invoice.pdf.exe|quarantined|dave
+2026-10-20T08:04:09Z|ws06.example.com|Globex.Adware.Toolbar|C:\Users\carol\Downloads\toolbar.dll|allowed|carol
+2026-10-20T08:05:03Z|ws09.example.com|Globex.Adware.Toolbar|C:\Users\alice\Downloads\invoice.pdf.exe|quarantined|alice
+2026-10-20T08:05:39Z|ws07.example.com|Globex.Adware.Toolbar|C:\Users\carol\Downloads\toolbar.dll|quarantined|carol
+2026-10-20T08:05:53Z|ws04.example.com|EICAR-Test-File|C:\Users\bob\Downloads\toolbar.dll|quarantined|bob
+2026-10-20T08:06:17Z|ws07.example.com|Globex.Adware.Toolbar|C:\Users\bob\Downloads\invoice.pdf.exe|quarantined|bob

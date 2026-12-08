@@ -1,0 +1,221 @@
+{
+ "source": "globex_idp_syslog_json.log",
+ "synthetic": true,
+ "notes": "RFC 5424 syslog carrying a JSON object; time from the syslog header",
+ "true_timezone": "UTC",
+ "format": "syslog_payload",
+ "payload_format": "json",
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": "Authentication",
+ "event_count": 12,
+ "epochs": [
+  1792483240,
+  1792483297,
+  1792483312,
+  1792483349,
+  1792483374,
+  1792483406,
+  1792483412,
+  1792483457,
+  1792483492,
+  1792483508,
+  1792483549,
+  1792483566
+ ],
+ "events": [
+  {
+   "epoch": 1792483240,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.125",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "carol",
+    "src": "192.0.2.125",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483297,
+   "category": "authentication",
+   "fields": {
+    "user": "bob",
+    "src_ip": "192.0.2.85",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.85",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483312,
+   "category": "authentication",
+   "fields": {
+    "user": "alice",
+    "src_ip": "192.0.2.66",
+    "result": "success",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "success",
+    "user": "alice",
+    "src": "192.0.2.66",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483349,
+   "category": "authentication",
+   "fields": {
+    "user": "alice",
+    "src_ip": "192.0.2.114",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "alice",
+    "src": "192.0.2.114",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483374,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.50",
+    "result": "success",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.50",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483406,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.62",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "carol",
+    "src": "192.0.2.62",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483412,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.109",
+    "result": "success",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.109",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483457,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.120",
+    "result": "success",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.120",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483492,
+   "category": "authentication",
+   "fields": {
+    "user": "alice",
+    "src_ip": "192.0.2.167",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "alice",
+    "src": "192.0.2.167",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483508,
+   "category": "authentication",
+   "fields": {
+    "user": "frank",
+    "src_ip": "192.0.2.85",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "frank",
+    "src": "192.0.2.85",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483549,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.102",
+    "result": "failure",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "carol",
+    "src": "192.0.2.102",
+    "dest": "idp01.example.com"
+   }
+  },
+  {
+   "epoch": 1792483566,
+   "category": "authentication",
+   "fields": {
+    "user": "bob",
+    "src_ip": "192.0.2.109",
+    "result": "success",
+    "app": "sso"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.109",
+    "dest": "idp01.example.com"
+   }
+  }
+ ]
+}

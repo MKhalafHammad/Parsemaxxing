@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Event [
+  <!ENTITY lol0 "lol">
+  <!ENTITY lol1 "&lol0;&lol0;&lol0;&lol0;&lol0;&lol0;&lol0;&lol0;&lol0;&lol0;">
+  <!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;&lol1;">
+  <!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">
+  <!ENTITY lol4 "&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;&lol3;">
+  <!ENTITY lol5 "&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;&lol4;">
+  <!ENTITY lol6 "&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;&lol5;">
+  <!ENTITY lol7 "&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;&lol6;">
+  <!ENTITY lol8 "&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;&lol7;">
+  <!ENTITY lol9 "&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;&lol8;">
+]>
+<Event xmlns="http://schemas.example.com/events/event">
+  <System>
+    <EventID>4624</EventID>
+    <TimeCreated SystemTime="2026-10-20T08:00:33.000Z"/>
+    <Computer>dc01.example.com</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">bob</Data>
+    <Data Name="IpAddress">192.0.2.93</Data>
+    <Data Name="WorkstationName">&lol9;</Data>
+  </EventData>
+</Event>
+<Event xmlns="http://schemas.example.com/events/event">
+  <System>
+    <EventID>4624</EventID>
+    <TimeCreated SystemTime="2026-10-20T08:01:29.000Z"/>
+    <Computer>dc01.example.com</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">dave</Data>
+    <Data Name="IpAddress">192.0.2.7</Data>
+    <Data Name="WorkstationName">R&amp;D-WS01</Data>
+  </EventData>
+</Event>

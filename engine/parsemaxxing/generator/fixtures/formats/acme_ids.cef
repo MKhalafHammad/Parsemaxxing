@@ -1,0 +1,12 @@
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483204000 src=198.51.100.234 dst=203.0.113.43 spt=7900 dpt=80 act=blocked
+CEF:0|Acme|Edge IDS|4.2|1003|Directory traversal attempt|6|rt=1792483262000 src=198.51.100.193 dst=203.0.113.85 spt=25190 dpt=80 act=alert
+CEF:0|Acme|Edge IDS|4.2|1003|Directory traversal attempt|6|rt=1792483277000 src=198.51.100.66 dst=203.0.113.101 spt=22147 dpt=80 act=alert
+CEF:0|Acme|Edge IDS|4.2|1002|SQL injection attempt|9|rt=1792483326000 src=198.51.100.11 dst=203.0.113.120 spt=30213 dpt=80 act=blocked
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483378000 src=198.51.100.221 dst=203.0.113.146 spt=3584 dpt=80 act=blocked
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483395000 src=198.51.100.212 dst=203.0.113.42 spt=17556 dpt=443 act=blocked
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483423000 src=198.51.100.90 dst=203.0.113.160 spt=36513 dpt=80 act=alert
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483447000 src=198.51.100.11 dst=203.0.113.185 spt=44774 dpt=443 act=alert
+CEF:0|Acme|Edge IDS|4.2|1003|Directory traversal attempt|6|rt=1792483450000 src=198.51.100.123 dst=203.0.113.162 spt=9683 dpt=80 act=alert
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483498000 src=198.51.100.221 dst=203.0.113.134 spt=12991 dpt=80 act=alert
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483509000 src=198.51.100.38 dst=203.0.113.119 spt=11526 dpt=80 act=alert
+CEF:0|Acme|Edge IDS|4.2|1001|Port scan detected|7|rt=1792483563000 src=198.51.100.16 dst=203.0.113.40 spt=5728 dpt=80 act=blocked

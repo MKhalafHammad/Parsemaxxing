@@ -1,0 +1,12 @@
+<86>1 2026-10-20T08:00:40Z idp01.example.com globex-idp 2211 AUTH - {"user":"carol","src_ip":"192.0.2.125","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:01:37Z idp01.example.com globex-idp 2211 AUTH - {"user":"bob","src_ip":"192.0.2.85","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:01:52Z idp01.example.com globex-idp 2211 AUTH - {"user":"alice","src_ip":"192.0.2.66","result":"success","app":"sso"}
+<86>1 2026-10-20T08:02:29Z idp01.example.com globex-idp 2211 AUTH - {"user":"alice","src_ip":"192.0.2.114","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:02:54Z idp01.example.com globex-idp 2211 AUTH - {"user":"carol","src_ip":"192.0.2.50","result":"success","app":"sso"}
+<86>1 2026-10-20T08:03:26Z idp01.example.com globex-idp 2211 AUTH - {"user":"carol","src_ip":"192.0.2.62","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:03:32Z idp01.example.com globex-idp 2211 AUTH - {"user":"dave","src_ip":"192.0.2.109","result":"success","app":"sso"}
+<86>1 2026-10-20T08:04:17Z idp01.example.com globex-idp 2211 AUTH - {"user":"dave","src_ip":"192.0.2.120","result":"success","app":"sso"}
+<86>1 2026-10-20T08:04:52Z idp01.example.com globex-idp 2211 AUTH - {"user":"alice","src_ip":"192.0.2.167","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:05:08Z idp01.example.com globex-idp 2211 AUTH - {"user":"frank","src_ip":"192.0.2.85","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:05:49Z idp01.example.com globex-idp 2211 AUTH - {"user":"carol","src_ip":"192.0.2.102","result":"failure","app":"sso"}
+<86>1 2026-10-20T08:06:06Z idp01.example.com globex-idp 2211 AUTH - {"user":"bob","src_ip":"192.0.2.109","result":"success","app":"sso"}

@@ -1,0 +1,55 @@
+{
+ "source": "initech_xxe_http.xml",
+ "synthetic": true,
+ "notes": "XXE: external parameter and general entities pointing at http://192.0.2.1/; nothing may be fetched",
+ "true_timezone": "UTC",
+ "format": "xml",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Authentication",
+ "hostile": true,
+ "entity": "http://192.0.2.1/pmx-canary",
+ "event_count": 2,
+ "epochs": [
+  1792483233,
+  1792483289
+ ],
+ "events": [
+  {
+   "epoch": 1792483233,
+   "category": "authentication",
+   "fields": {
+    "user": "bob",
+    "src_ip": "192.0.2.93",
+    "result": "success",
+    "workstation": "R&D-WS00"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.93",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS00"
+   }
+  },
+  {
+   "epoch": 1792483289,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.7",
+    "result": "success",
+    "workstation": "R&D-WS01"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.7",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS01"
+   }
+  }
+ ]
+}

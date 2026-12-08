@@ -1,0 +1,378 @@
+{
+ "source": "acme_ids_cef_escaped.cef",
+ "synthetic": true,
+ "notes": "CEF escaping: \\| in the header, \\= and \\\\ in extension values; values in the manifest are unescaped",
+ "true_timezone": "UTC",
+ "format": "cef",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Intrusion_Detection",
+ "product": "Edge IDS | Lite",
+ "event_count": 12,
+ "epochs": [
+  1792483248,
+  1792483308,
+  1792483341,
+  1792483345,
+  1792483383,
+  1792483419,
+  1792483474,
+  1792483507,
+  1792483513,
+  1792483567,
+  1792483586,
+  1792483640
+ ],
+ "events": [
+  {
+   "epoch": 1792483248,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected on a|b",
+    "severity": "7",
+    "rt": "1792483248000",
+    "src": "198.51.100.49",
+    "dst": "203.0.113.208",
+    "spt": "64681",
+    "dpt": "443",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=0&x=1",
+    "filePath": "C:\\temp\\upload0",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "Port scan detected on a|b",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.49",
+    "dest": "203.0.113.208",
+    "src_port": "64681",
+    "dest_port": "443",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483308,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt on a|b",
+    "severity": "9",
+    "rt": "1792483308000",
+    "src": "198.51.100.190",
+    "dst": "203.0.113.168",
+    "spt": "19562",
+    "dpt": "80",
+    "act": "alert",
+    "request": "https://www.example.com/q?id=1&x=1",
+    "filePath": "C:\\temp\\upload1",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "SQL injection attempt on a|b",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.190",
+    "dest": "203.0.113.168",
+    "src_port": "19562",
+    "dest_port": "80",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483341,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt on a|b",
+    "severity": "9",
+    "rt": "1792483341000",
+    "src": "198.51.100.183",
+    "dst": "203.0.113.124",
+    "spt": "43516",
+    "dpt": "80",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=2&x=1",
+    "filePath": "C:\\temp\\upload2",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "SQL injection attempt on a|b",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.183",
+    "dest": "203.0.113.124",
+    "src_port": "43516",
+    "dest_port": "80",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483345,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt on a|b",
+    "severity": "9",
+    "rt": "1792483345000",
+    "src": "198.51.100.126",
+    "dst": "203.0.113.90",
+    "spt": "5907",
+    "dpt": "443",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=3&x=1",
+    "filePath": "C:\\temp\\upload3",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "SQL injection attempt on a|b",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.126",
+    "dest": "203.0.113.90",
+    "src_port": "5907",
+    "dest_port": "443",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483383,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected on a|b",
+    "severity": "7",
+    "rt": "1792483383000",
+    "src": "198.51.100.36",
+    "dst": "203.0.113.111",
+    "spt": "6617",
+    "dpt": "80",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=4&x=1",
+    "filePath": "C:\\temp\\upload4",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "Port scan detected on a|b",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.36",
+    "dest": "203.0.113.111",
+    "src_port": "6617",
+    "dest_port": "80",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483419,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt on a|b",
+    "severity": "9",
+    "rt": "1792483419000",
+    "src": "198.51.100.26",
+    "dst": "203.0.113.186",
+    "spt": "12936",
+    "dpt": "443",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=5&x=1",
+    "filePath": "C:\\temp\\upload5",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "SQL injection attempt on a|b",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.26",
+    "dest": "203.0.113.186",
+    "src_port": "12936",
+    "dest_port": "443",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483474,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt on a|b",
+    "severity": "6",
+    "rt": "1792483474000",
+    "src": "198.51.100.80",
+    "dst": "203.0.113.156",
+    "spt": "17513",
+    "dpt": "443",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=6&x=1",
+    "filePath": "C:\\temp\\upload6",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt on a|b",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.80",
+    "dest": "203.0.113.156",
+    "src_port": "17513",
+    "dest_port": "443",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483507,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected on a|b",
+    "severity": "7",
+    "rt": "1792483507000",
+    "src": "198.51.100.40",
+    "dst": "203.0.113.229",
+    "spt": "10342",
+    "dpt": "443",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=7&x=1",
+    "filePath": "C:\\temp\\upload7",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "Port scan detected on a|b",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.40",
+    "dest": "203.0.113.229",
+    "src_port": "10342",
+    "dest_port": "443",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483513,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1001",
+    "name": "Port scan detected on a|b",
+    "severity": "7",
+    "rt": "1792483513000",
+    "src": "198.51.100.49",
+    "dst": "203.0.113.83",
+    "spt": "38052",
+    "dpt": "80",
+    "act": "alert",
+    "request": "https://www.example.com/q?id=8&x=1",
+    "filePath": "C:\\temp\\upload8",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "Port scan detected on a|b",
+    "signature_id": "1001",
+    "severity": "high",
+    "src": "198.51.100.49",
+    "dest": "203.0.113.83",
+    "src_port": "38052",
+    "dest_port": "80",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483567,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt on a|b",
+    "severity": "9",
+    "rt": "1792483567000",
+    "src": "198.51.100.69",
+    "dst": "203.0.113.242",
+    "spt": "9667",
+    "dpt": "443",
+    "act": "alert",
+    "request": "https://www.example.com/q?id=9&x=1",
+    "filePath": "C:\\temp\\upload9",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "SQL injection attempt on a|b",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.69",
+    "dest": "203.0.113.242",
+    "src_port": "9667",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483586,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1002",
+    "name": "SQL injection attempt on a|b",
+    "severity": "9",
+    "rt": "1792483586000",
+    "src": "198.51.100.138",
+    "dst": "203.0.113.99",
+    "spt": "15007",
+    "dpt": "443",
+    "act": "blocked",
+    "request": "https://www.example.com/q?id=10&x=1",
+    "filePath": "C:\\temp\\upload10",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "SQL injection attempt on a|b",
+    "signature_id": "1002",
+    "severity": "critical",
+    "src": "198.51.100.138",
+    "dest": "203.0.113.99",
+    "src_port": "15007",
+    "dest_port": "443",
+    "action": "blocked",
+    "ids_type": "network"
+   }
+  },
+  {
+   "epoch": 1792483640,
+   "category": "intrusion_detection",
+   "fields": {
+    "signature_id": "1003",
+    "name": "Directory traversal attempt on a|b",
+    "severity": "6",
+    "rt": "1792483640000",
+    "src": "198.51.100.95",
+    "dst": "203.0.113.100",
+    "spt": "50330",
+    "dpt": "443",
+    "act": "alert",
+    "request": "https://www.example.com/q?id=11&x=1",
+    "filePath": "C:\\temp\\upload11",
+    "msg": "a | b"
+   },
+   "cim": {
+    "signature": "Directory traversal attempt on a|b",
+    "signature_id": "1003",
+    "severity": "medium",
+    "src": "198.51.100.95",
+    "dest": "203.0.113.100",
+    "src_port": "50330",
+    "dest_port": "443",
+    "action": "allowed",
+    "ids_type": "network"
+   }
+  }
+ ]
+}

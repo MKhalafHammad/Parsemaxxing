@@ -12,7 +12,7 @@ import unicodedata
 from parsemaxxing import cim_spec
 from parsemaxxing.guardrails import search_time
 from parsemaxxing.guardrails.index_time import ALLOWED as INDEX_TIME
-from parsemaxxing.guardrails.index_time import GuardrailBlock
+from parsemaxxing.guardrails.index_time import GuardrailBlock, linemerge_rule
 from parsemaxxing.ta_builder.naming import require_sourcetype, stanza_prefix
 
 CONF_FILES = {"props", "transforms", "eventtypes", "tags"}
@@ -20,6 +20,9 @@ CONF_FILES = {"props", "transforms", "eventtypes", "tags"}
 PROPS_EXACT = {k.upper() for k in INDEX_TIME} | {"KV_MODE"}
 PROPS_PREFIXES = ("EXTRACT-", "REPORT-", "FIELDALIAS-", "EVAL-")
 TRANSFORM_KEYS = {"DELIMS", "FIELDS"}  # the only transform keys any stage generates
+# Exactly what search_time.extraction writes: one quoted delimiter, quoted field names.
+DELIMS_VALUES = {f'"{d}"' for d in search_time.DELIMS}
+QUOTED_FIELD = re.compile(r'"([A-Za-z][A-Za-z0-9_]{0,63})"')
 # Named only for clearer block reasons; the allowlists above already refuse them.
 FORBIDDEN = re.compile(
     r"^(TRANSFORMS-|SEDCMD-|LOOKUP-|INGEST_EVAL|DEST_KEY|WRITE_META|_TCP_ROUTING|_SYSLOG_ROUTING"
@@ -43,13 +46,29 @@ def _key(key: str, where: str) -> str:
     return k.upper()
 
 
+def _fields_value(value: str, where: str) -> None:
+    items = [i.strip() for i in value.split(",")]
+    if not 1 <= len(items) <= 60:
+        raise GuardrailBlock(f"{where} FIELDS must list 1 to 60 fields")
+    for item in items:
+        m = QUOTED_FIELD.fullmatch(item)
+        name = m.group(1) if m else None
+        if not name or name.lower() in CORE_TARGETS or name in search_time.RESERVED:
+            raise GuardrailBlock(f"{where} FIELDS entry {item[:80]!r} is not allowed")
+
+
 def check(
-    confs: dict[str, dict[str, dict[str, str]]], job: str, sourcetype: str, app: str | None = None
+    confs: dict[str, dict[str, dict[str, str]]],
+    job: str,
+    sourcetype: str,
+    app: str | None = None,
+    catalog=None,
 ) -> None:
     """Raise GuardrailBlock unless every file, stanza, key and value is allowed.
 
     app: the registered TA a promoted package belongs to, so a legacy add-on keeps its own
-    stanza prefix; None (every test deploy) means the current prefix."""
+    stanza prefix; None (every test deploy) means the current prefix.
+    catalog: the CIM definitions in use (tags allowed = the catalog's tags); default bundled."""
     try:
         require_sourcetype(sourcetype)  # never [default], [source::], [host::] (appsec H1)
     except ValueError as e:
@@ -67,6 +86,15 @@ def check(
         # Only the job's own test sourcetype: no [default], [source::...], [host::...], [rule::].
         if stanza != sourcetype:
             raise GuardrailBlock(f"props stanza [{stanza}] is not this job's sourcetype")
+        # Splunk keys are case-sensitive and the checks below fold case: two spellings of one
+        # key, or an exact key in another case (which Splunk would ignore), fail closed.
+        folded = [norm(k).upper() for k in settings]
+        if len(set(folded)) != len(folded):
+            raise GuardrailBlock(f"props [{stanza}] sets a key twice in different cases")
+        for key in settings:
+            if norm(key).upper() in PROPS_EXACT and key != norm(key).upper():
+                raise GuardrailBlock(f"props key {key} must be written {norm(key).upper()}")
+        linemerge_rule(settings)
         for key, value in settings.items():
             k = _key(key, f"props [{stanza}]")
             if FORBIDDEN.match(k):
@@ -106,8 +134,12 @@ def check(
             raise GuardrailBlock(f"transform [{stanza}] must start with {prefix}")
         for key, value in settings.items():
             k = _key(key, f"transforms [{stanza}]")
-            if k not in TRANSFORM_KEYS:
+            if k not in TRANSFORM_KEYS or key != k:  # case-sensitive in Splunk
                 raise GuardrailBlock(f"transforms key {key} is not on the allowlist")
+            if k == "DELIMS" and value not in DELIMS_VALUES:
+                raise GuardrailBlock(f"transform [{stanza}] DELIMS {value[:40]!r} is not allowed")
+            if k == "FIELDS":
+                _fields_value(value, f"transform [{stanza}]")
             if k == "FORMAT" and FORMAT_BLOCK.search(value):
                 raise GuardrailBlock(
                     f"transform [{stanza}] FORMAT may not write metadata or queues"
@@ -130,7 +162,7 @@ def check(
             ):
                 raise GuardrailBlock(f"eventtype [{stanza}] is not anchored on {anchor}")
 
-    allowed_tags = {t for tags in cim_spec.TAGS.values() for t in tags}
+    allowed_tags = (catalog or cim_spec.bundled()).allowed_tags()
     for stanza, settings in confs.get("tags", {}).items():
         name = stanza.removeprefix("eventtype=")
         if stanza == name or name not in confs.get("eventtypes", {}):

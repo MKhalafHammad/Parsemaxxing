@@ -1,0 +1,36 @@
+2026-10-20 08:00:04,123 INFO [worker-1] com.example.billing.Scheduler - batch 0 queued
+2026-10-20 08:00:48,123 ERROR [worker-1] com.example.billing.InvoiceJob - Invoice run failed for globex
+java.lang.IllegalStateException: ledger closed
+	at com.example.billing.Ledger.post(Ledger.java:88)
+	at com.example.billing.InvoiceJob.run(InvoiceJob.java:41)
+Caused by: java.io.IOException: connection reset by 192.0.2.44
+	at com.example.db.Pool.get(Pool.java:12)
+	... 3 more
+2026-10-20 08:01:46,123 INFO [worker-3] com.example.billing.Scheduler - batch 2 queued
+2026-10-20 08:02:40,123 INFO [worker-2] com.example.billing.Scheduler - batch 3 queued
+2026-10-20 08:03:29,123 ERROR [worker-3] com.example.billing.InvoiceJob - Invoice run failed for globex
+java.lang.IllegalStateException: ledger closed
+	at com.example.billing.Ledger.post(Ledger.java:88)
+	at com.example.billing.InvoiceJob.run(InvoiceJob.java:41)
+Caused by: java.io.IOException: connection reset by 192.0.2.44
+	at com.example.db.Pool.get(Pool.java:12)
+	... 3 more
+2026-10-20 08:03:49,123 INFO [worker-4] com.example.billing.Scheduler - batch 5 queued
+2026-10-20 08:03:53,123 INFO [worker-3] com.example.billing.Scheduler - batch 6 queued
+2026-10-20 08:04:26,123 ERROR [worker-3] com.example.billing.InvoiceJob - Invoice run failed for globex
+java.lang.IllegalStateException: ledger closed
+	at com.example.billing.Ledger.post(Ledger.java:88)
+	at com.example.billing.InvoiceJob.run(InvoiceJob.java:41)
+Caused by: java.io.IOException: connection reset by 192.0.2.44
+	at com.example.db.Pool.get(Pool.java:12)
+	... 3 more
+2026-10-20 08:05:04,123 INFO [worker-4] com.example.billing.Scheduler - batch 8 queued
+2026-10-20 08:05:29,123 INFO [worker-3] com.example.billing.Scheduler - batch 9 queued
+2026-10-20 08:05:47,123 ERROR [worker-4] com.example.billing.InvoiceJob - Invoice run failed for globex
+java.lang.IllegalStateException: ledger closed
+	at com.example.billing.Ledger.post(Ledger.java:88)
+	at com.example.billing.InvoiceJob.run(InvoiceJob.java:41)
+Caused by: java.io.IOException: connection reset by 192.0.2.44
+	at com.example.db.Pool.get(Pool.java:12)
+	... 3 more
+2026-10-20 08:06:17,123 INFO [worker-2] com.example.billing.Scheduler - batch 11 queued

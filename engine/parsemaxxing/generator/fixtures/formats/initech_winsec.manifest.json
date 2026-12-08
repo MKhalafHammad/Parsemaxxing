@@ -1,0 +1,233 @@
+{
+ "source": "initech_winsec.xml",
+ "synthetic": true,
+ "notes": "Windows-event-like XML, one multi-line <Event> per event, no declaration; WorkstationName holds &amp; (decoded value in the manifest)",
+ "true_timezone": "UTC",
+ "format": "xml",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Authentication",
+ "event_count": 12,
+ "epochs": [
+  1792483227,
+  1792483280,
+  1792483335,
+  1792483376,
+  1792483394,
+  1792483423,
+  1792483456,
+  1792483504,
+  1792483524,
+  1792483567,
+  1792483604,
+  1792483651
+ ],
+ "events": [
+  {
+   "epoch": 1792483227,
+   "category": "authentication",
+   "fields": {
+    "user": "alice",
+    "src_ip": "192.0.2.140",
+    "result": "success",
+    "workstation": "R&D-WS00"
+   },
+   "cim": {
+    "action": "success",
+    "user": "alice",
+    "src": "192.0.2.140",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS00"
+   }
+  },
+  {
+   "epoch": 1792483280,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.191",
+    "result": "success",
+    "workstation": "R&D-WS01"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.191",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS01"
+   }
+  },
+  {
+   "epoch": 1792483335,
+   "category": "authentication",
+   "fields": {
+    "user": "erin",
+    "src_ip": "192.0.2.234",
+    "result": "success",
+    "workstation": "R&D-WS02"
+   },
+   "cim": {
+    "action": "success",
+    "user": "erin",
+    "src": "192.0.2.234",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS02"
+   }
+  },
+  {
+   "epoch": 1792483376,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.162",
+    "result": "success",
+    "workstation": "R&D-WS03"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.162",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS03"
+   }
+  },
+  {
+   "epoch": 1792483394,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.244",
+    "result": "success",
+    "workstation": "R&D-WS04"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.244",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS04"
+   }
+  },
+  {
+   "epoch": 1792483423,
+   "category": "authentication",
+   "fields": {
+    "user": "frank",
+    "src_ip": "192.0.2.60",
+    "result": "success",
+    "workstation": "R&D-WS05"
+   },
+   "cim": {
+    "action": "success",
+    "user": "frank",
+    "src": "192.0.2.60",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS05"
+   }
+  },
+  {
+   "epoch": 1792483456,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.94",
+    "result": "success",
+    "workstation": "R&D-WS06"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.94",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS06"
+   }
+  },
+  {
+   "epoch": 1792483504,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.239",
+    "result": "success",
+    "workstation": "R&D-WS07"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.239",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS07"
+   }
+  },
+  {
+   "epoch": 1792483524,
+   "category": "authentication",
+   "fields": {
+    "user": "dave",
+    "src_ip": "192.0.2.71",
+    "result": "failure",
+    "workstation": "R&D-WS08"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "dave",
+    "src": "192.0.2.71",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS08"
+   }
+  },
+  {
+   "epoch": 1792483567,
+   "category": "authentication",
+   "fields": {
+    "user": "frank",
+    "src_ip": "192.0.2.227",
+    "result": "success",
+    "workstation": "R&D-WS09"
+   },
+   "cim": {
+    "action": "success",
+    "user": "frank",
+    "src": "192.0.2.227",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS09"
+   }
+  },
+  {
+   "epoch": 1792483604,
+   "category": "authentication",
+   "fields": {
+    "user": "carol",
+    "src_ip": "192.0.2.106",
+    "result": "success",
+    "workstation": "R&D-WS10"
+   },
+   "cim": {
+    "action": "success",
+    "user": "carol",
+    "src": "192.0.2.106",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS10"
+   }
+  },
+  {
+   "epoch": 1792483651,
+   "category": "authentication",
+   "fields": {
+    "user": "bob",
+    "src_ip": "192.0.2.116",
+    "result": "success",
+    "workstation": "R&D-WS11"
+   },
+   "cim": {
+    "action": "success",
+    "user": "bob",
+    "src": "192.0.2.116",
+    "dest": "dc01.example.com",
+    "src_nt_host": "R&D-WS11"
+   }
+  }
+ ]
+}

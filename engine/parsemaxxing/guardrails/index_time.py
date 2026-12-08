@@ -55,7 +55,9 @@ def backtracking_safe(value: str, samples: list[str]) -> None:
     """Run the regex over the samples and stress inputs with a timeout; slow means blocked."""
     compiled = regex.compile(value)
     deadline = time.monotonic() + 4 * REGEX_TIMEOUT_S  # total budget across all inputs
-    for text in [*samples, "\n".join(samples), *STRESS]:
+    # Also each literal character of the pattern repeated: (x+x+)+y needs "xxx...", not "aaa...".
+    own = [c * 3000 + "!" for c in sorted({c for c in value if c.isalnum()})[:10]]
+    for text in [*samples, "\n".join(samples), *STRESS, *own]:
         left = min(REGEX_TIMEOUT_S, deadline - time.monotonic())
         try:
             if left <= 0:
@@ -89,6 +91,16 @@ def _tz(value: str) -> str:
     return value
 
 
+# Fixed CHARSET list (design 7.17); AUTO lets Splunk detect it. Raw bytes are never re-encoded.
+CHARSETS = {"UTF-8", "UTF-16LE", "UTF-16BE", "ISO-8859-1", "latin-1", "windows-1252", "AUTO"}
+
+
+def _charset(value: str) -> str:
+    if value not in CHARSETS:
+        raise GuardrailBlock(f"must be one of {sorted(CHARSETS)}")
+    return value
+
+
 ALLOWED: dict[str, Callable[[str], str]] = {
     "SHOULD_LINEMERGE": _bool,
     "LINE_BREAKER": _regex(need_group=True),
@@ -98,7 +110,22 @@ ALLOWED: dict[str, Callable[[str], str]] = {
     "TZ": _tz,
     "TRUNCATE": _int(256, 100_000),  # 0 (unlimited) is refused: giant events (design bounds)
     "MAX_EVENTS": _int(1, 2000),  # lines per multi-line event; 0 (unlimited) is refused
+    "CHARSET": _charset,
+    # Line merging rules: only with SHOULD_LINEMERGE = true (LINEMERGE_ONLY below).
+    "BREAK_ONLY_BEFORE": _regex(need_group=False),
+    "MUST_BREAK_AFTER": _regex(need_group=False),
 }
+LINEMERGE_ONLY = ("BREAK_ONLY_BEFORE", "MUST_BREAK_AFTER")
+REGEX_KEYS = ("LINE_BREAKER", "TIME_PREFIX", *LINEMERGE_ONLY)
+
+
+def linemerge_rule(settings: dict[str, str]) -> None:
+    """BREAK_ONLY_BEFORE and MUST_BREAK_AFTER do nothing unless lines are merged."""
+    for key in LINEMERGE_ONLY:
+        if key in settings and settings.get("SHOULD_LINEMERGE") != "true":
+            raise GuardrailBlock(f"{key} is allowed only with SHOULD_LINEMERGE = true")
+
+
 REQUIRED = ("SHOULD_LINEMERGE", "LINE_BREAKER")
 # Without TIME_FORMAT Splunk recognises the timestamp itself (the way to accept two formats in
 # one sourcetype, e.g. before and after a firmware upgrade; lab-findings Q11). It must then be
@@ -118,10 +145,11 @@ def gate(settings: dict[str, str], samples: list[str] | None = None) -> dict[str
         for key in UNPINNED_NEEDS:
             if key not in settings:
                 raise GuardrailBlock(f"{key} is required when TIME_FORMAT is not set")
+    linemerge_rule(settings)
     for key, value in settings.items():
         try:
             ALLOWED[key](value)
-            if key in ("LINE_BREAKER", "TIME_PREFIX"):
+            if key in REGEX_KEYS:
                 backtracking_safe(value, samples or [])
         except GuardrailBlock as e:
             raise GuardrailBlock(f"{key} {e}") from None

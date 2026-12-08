@@ -1,0 +1,12 @@
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483220000	usrName=erin	src=192.0.2.21	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483237000	usrName=dave	src=192.0.2.130	result=success	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483269000	usrName=frank	src=192.0.2.43	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483300000	usrName=carol	src=192.0.2.227	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483338000	usrName=erin	src=192.0.2.82	result=success	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483344000	usrName=bob	src=192.0.2.161	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483353000	usrName=frank	src=192.0.2.87	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483370000	usrName=bob	src=192.0.2.154	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483405000	usrName=dave	src=192.0.2.224	result=failure	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483439000	usrName=dave	src=192.0.2.37	result=success	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483461000	usrName=bob	src=192.0.2.48	result=success	url=https://sso.example.com/start?next=/home&a=1
+LEEF:1.0|Acme|Access \| Gateway|3.1|LOGON|devTime=1792483500000	usrName=alice	src=192.0.2.102	result=failure	url=https://sso.example.com/start?next=/home&a=1

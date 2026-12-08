@@ -1,0 +1,173 @@
+{
+ "source": "initech_boiler.log",
+ "synthetic": true,
+ "notes": "boiler sensor telemetry: no CIM model fits; built without CIM mapping",
+ "true_timezone": "UTC",
+ "format": "kv",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": null,
+ "event_count": 12,
+ "epochs": [
+  1792483260,
+  1792483278,
+  1792483295,
+  1792483351,
+  1792483405,
+  1792483446,
+  1792483468,
+  1792483507,
+  1792483557,
+  1792483571,
+  1792483596,
+  1792483608
+ ],
+ "events": [
+  {
+   "epoch": 1792483260,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-3",
+    "temp_c": "72.3",
+    "pressure_kpa": "180.3",
+    "humidity": "52",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483278,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-2",
+    "temp_c": "69.4",
+    "pressure_kpa": "220.1",
+    "humidity": "43",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483295,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-1",
+    "temp_c": "75.0",
+    "pressure_kpa": "197.6",
+    "humidity": "45",
+    "state": "nominal"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483351,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-4",
+    "temp_c": "78.7",
+    "pressure_kpa": "234.2",
+    "humidity": "31",
+    "state": "nominal"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483405,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-4",
+    "temp_c": "60.6",
+    "pressure_kpa": "215.4",
+    "humidity": "52",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483446,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-2",
+    "temp_c": "77.1",
+    "pressure_kpa": "183.8",
+    "humidity": "43",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483468,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-1",
+    "temp_c": "67.5",
+    "pressure_kpa": "218.1",
+    "humidity": "31",
+    "state": "nominal"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483507,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-2",
+    "temp_c": "72.5",
+    "pressure_kpa": "238.3",
+    "humidity": "41",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483557,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-4",
+    "temp_c": "75.3",
+    "pressure_kpa": "230.0",
+    "humidity": "43",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483571,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-2",
+    "temp_c": "74.7",
+    "pressure_kpa": "219.3",
+    "humidity": "54",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483596,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-2",
+    "temp_c": "68.1",
+    "pressure_kpa": "220.6",
+    "humidity": "38",
+    "state": "warm"
+   },
+   "cim": {}
+  },
+  {
+   "epoch": 1792483608,
+   "category": "telemetry",
+   "fields": {
+    "sensor": "boiler-4",
+    "temp_c": "70.6",
+    "pressure_kpa": "230.5",
+    "humidity": "51",
+    "state": "nominal"
+   },
+   "cim": {}
+  }
+ ]
+}

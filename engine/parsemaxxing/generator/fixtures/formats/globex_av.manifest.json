@@ -1,0 +1,270 @@
+{
+ "source": "globex_av.log",
+ "synthetic": true,
+ "notes": "pipe-delimited antivirus log, Windows paths with backslashes",
+ "true_timezone": "UTC",
+ "format": "delimited",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 0,
+ "time_source": "payload",
+ "expected_model": "Malware",
+ "delimiter": "|",
+ "event_count": 12,
+ "epochs": [
+  1792483208,
+  1792483224,
+  1792483264,
+  1792483322,
+  1792483350,
+  1792483393,
+  1792483407,
+  1792483449,
+  1792483503,
+  1792483539,
+  1792483553,
+  1792483577
+ ],
+ "events": [
+  {
+   "epoch": 1792483208,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:00:08Z",
+    "host": "ws03.example.com",
+    "signature": "EICAR-Test-File",
+    "path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "verdict": "quarantined",
+    "user": "carol"
+   },
+   "cim": {
+    "dest": "ws03.example.com",
+    "signature": "EICAR-Test-File",
+    "file_name": "toolbar.dll",
+    "file_path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "action": "blocked",
+    "user": "carol"
+   }
+  },
+  {
+   "epoch": 1792483224,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:00:24Z",
+    "host": "ws07.example.com",
+    "signature": "Acme.Trojan.Gen",
+    "path": "C:\\Users\\frank\\Downloads\\invoice.pdf.exe",
+    "verdict": "quarantined",
+    "user": "frank"
+   },
+   "cim": {
+    "dest": "ws07.example.com",
+    "signature": "Acme.Trojan.Gen",
+    "file_name": "invoice.pdf.exe",
+    "file_path": "C:\\Users\\frank\\Downloads\\invoice.pdf.exe",
+    "action": "blocked",
+    "user": "frank"
+   }
+  },
+  {
+   "epoch": 1792483264,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:01:04Z",
+    "host": "ws06.example.com",
+    "signature": "EICAR-Test-File",
+    "path": "C:\\Users\\dave\\Downloads\\setup.msi",
+    "verdict": "allowed",
+    "user": "dave"
+   },
+   "cim": {
+    "dest": "ws06.example.com",
+    "signature": "EICAR-Test-File",
+    "file_name": "setup.msi",
+    "file_path": "C:\\Users\\dave\\Downloads\\setup.msi",
+    "action": "allowed",
+    "user": "dave"
+   }
+  },
+  {
+   "epoch": 1792483322,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:02:02Z",
+    "host": "ws06.example.com",
+    "signature": "EICAR-Test-File",
+    "path": "C:\\Users\\bob\\Downloads\\invoice.pdf.exe",
+    "verdict": "quarantined",
+    "user": "bob"
+   },
+   "cim": {
+    "dest": "ws06.example.com",
+    "signature": "EICAR-Test-File",
+    "file_name": "invoice.pdf.exe",
+    "file_path": "C:\\Users\\bob\\Downloads\\invoice.pdf.exe",
+    "action": "blocked",
+    "user": "bob"
+   }
+  },
+  {
+   "epoch": 1792483350,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:02:30Z",
+    "host": "ws04.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "verdict": "quarantined",
+    "user": "carol"
+   },
+   "cim": {
+    "dest": "ws04.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "file_name": "toolbar.dll",
+    "file_path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "action": "blocked",
+    "user": "carol"
+   }
+  },
+  {
+   "epoch": 1792483393,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:03:13Z",
+    "host": "ws03.example.com",
+    "signature": "EICAR-Test-File",
+    "path": "C:\\Users\\dave\\Downloads\\toolbar.dll",
+    "verdict": "quarantined",
+    "user": "dave"
+   },
+   "cim": {
+    "dest": "ws03.example.com",
+    "signature": "EICAR-Test-File",
+    "file_name": "toolbar.dll",
+    "file_path": "C:\\Users\\dave\\Downloads\\toolbar.dll",
+    "action": "blocked",
+    "user": "dave"
+   }
+  },
+  {
+   "epoch": 1792483407,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:03:27Z",
+    "host": "ws01.example.com",
+    "signature": "Acme.Trojan.Gen",
+    "path": "C:\\Users\\dave\\Downloads\\invoice.pdf.exe",
+    "verdict": "quarantined",
+    "user": "dave"
+   },
+   "cim": {
+    "dest": "ws01.example.com",
+    "signature": "Acme.Trojan.Gen",
+    "file_name": "invoice.pdf.exe",
+    "file_path": "C:\\Users\\dave\\Downloads\\invoice.pdf.exe",
+    "action": "blocked",
+    "user": "dave"
+   }
+  },
+  {
+   "epoch": 1792483449,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:04:09Z",
+    "host": "ws06.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "verdict": "allowed",
+    "user": "carol"
+   },
+   "cim": {
+    "dest": "ws06.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "file_name": "toolbar.dll",
+    "file_path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "action": "allowed",
+    "user": "carol"
+   }
+  },
+  {
+   "epoch": 1792483503,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:05:03Z",
+    "host": "ws09.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "path": "C:\\Users\\alice\\Downloads\\invoice.pdf.exe",
+    "verdict": "quarantined",
+    "user": "alice"
+   },
+   "cim": {
+    "dest": "ws09.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "file_name": "invoice.pdf.exe",
+    "file_path": "C:\\Users\\alice\\Downloads\\invoice.pdf.exe",
+    "action": "blocked",
+    "user": "alice"
+   }
+  },
+  {
+   "epoch": 1792483539,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:05:39Z",
+    "host": "ws07.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "verdict": "quarantined",
+    "user": "carol"
+   },
+   "cim": {
+    "dest": "ws07.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "file_name": "toolbar.dll",
+    "file_path": "C:\\Users\\carol\\Downloads\\toolbar.dll",
+    "action": "blocked",
+    "user": "carol"
+   }
+  },
+  {
+   "epoch": 1792483553,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:05:53Z",
+    "host": "ws04.example.com",
+    "signature": "EICAR-Test-File",
+    "path": "C:\\Users\\bob\\Downloads\\toolbar.dll",
+    "verdict": "quarantined",
+    "user": "bob"
+   },
+   "cim": {
+    "dest": "ws04.example.com",
+    "signature": "EICAR-Test-File",
+    "file_name": "toolbar.dll",
+    "file_path": "C:\\Users\\bob\\Downloads\\toolbar.dll",
+    "action": "blocked",
+    "user": "bob"
+   }
+  },
+  {
+   "epoch": 1792483577,
+   "category": "malware",
+   "fields": {
+    "ts": "2026-10-20T08:06:17Z",
+    "host": "ws07.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "path": "C:\\Users\\bob\\Downloads\\invoice.pdf.exe",
+    "verdict": "quarantined",
+    "user": "bob"
+   },
+   "cim": {
+    "dest": "ws07.example.com",
+    "signature": "Globex.Adware.Toolbar",
+    "file_name": "invoice.pdf.exe",
+    "file_path": "C:\\Users\\bob\\Downloads\\invoice.pdf.exe",
+    "action": "blocked",
+    "user": "bob"
+   }
+  }
+ ]
+}

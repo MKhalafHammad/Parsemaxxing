@@ -1,0 +1,210 @@
+{
+ "source": "acme_vpn_utf16.log",
+ "synthetic": true,
+ "notes": "key=value in UTF-16 little endian with a BOM; non-ASCII user names; raw bytes kept, CHARSET = UTF-16LE",
+ "true_timezone": "UTC",
+ "format": "kv",
+ "payload_format": null,
+ "encoding": "utf-16-le",
+ "header_lines": 0,
+ "time_source": "header",
+ "expected_model": "Authentication",
+ "bom": true,
+ "event_count": 12,
+ "epochs": [
+  1792483206,
+  1792483226,
+  1792483234,
+  1792483286,
+  1792483315,
+  1792483335,
+  1792483344,
+  1792483400,
+  1792483460,
+  1792483518,
+  1792483523,
+  1792483550
+ ],
+ "events": [
+  {
+   "epoch": 1792483206,
+   "category": "authentication",
+   "fields": {
+    "user": "zoë",
+    "src_ip": "192.0.2.144",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "zoë",
+    "src": "192.0.2.144",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483226,
+   "category": "authentication",
+   "fields": {
+    "user": "jürgen",
+    "src_ip": "192.0.2.41",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "jürgen",
+    "src": "192.0.2.41",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483234,
+   "category": "authentication",
+   "fields": {
+    "user": "ångström",
+    "src_ip": "192.0.2.86",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "ångström",
+    "src": "192.0.2.86",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483286,
+   "category": "authentication",
+   "fields": {
+    "user": "renée",
+    "src_ip": "192.0.2.1",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "renée",
+    "src": "192.0.2.1",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483315,
+   "category": "authentication",
+   "fields": {
+    "user": "zoë",
+    "src_ip": "192.0.2.225",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "zoë",
+    "src": "192.0.2.225",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483335,
+   "category": "authentication",
+   "fields": {
+    "user": "jürgen",
+    "src_ip": "192.0.2.2",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "jürgen",
+    "src": "192.0.2.2",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483344,
+   "category": "authentication",
+   "fields": {
+    "user": "ångström",
+    "src_ip": "192.0.2.27",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "ångström",
+    "src": "192.0.2.27",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483400,
+   "category": "authentication",
+   "fields": {
+    "user": "renée",
+    "src_ip": "192.0.2.171",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "renée",
+    "src": "192.0.2.171",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483460,
+   "category": "authentication",
+   "fields": {
+    "user": "zoë",
+    "src_ip": "192.0.2.75",
+    "result": "failure"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "zoë",
+    "src": "192.0.2.75",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483518,
+   "category": "authentication",
+   "fields": {
+    "user": "jürgen",
+    "src_ip": "192.0.2.123",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "jürgen",
+    "src": "192.0.2.123",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483523,
+   "category": "authentication",
+   "fields": {
+    "user": "ångström",
+    "src_ip": "192.0.2.197",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "ångström",
+    "src": "192.0.2.197",
+    "dest": "vpn03.example.com"
+   }
+  },
+  {
+   "epoch": 1792483550,
+   "category": "authentication",
+   "fields": {
+    "user": "renée",
+    "src_ip": "192.0.2.206",
+    "result": "success"
+   },
+   "cim": {
+    "action": "success",
+    "user": "renée",
+    "src": "192.0.2.206",
+    "dest": "vpn03.example.com"
+   }
+  }
+ ]
+}

@@ -1,0 +1,245 @@
+{
+ "source": "initech_vpn_sessions.csv",
+ "synthetic": true,
+ "notes": "CSV with a header row and a quoted value holding a comma",
+ "true_timezone": "UTC",
+ "format": "csv",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 1,
+ "time_source": "payload",
+ "expected_model": "Authentication",
+ "event_count": 12,
+ "epochs": [
+  1792483248,
+  1792483291,
+  1792483305,
+  1792483327,
+  1792483336,
+  1792483383,
+  1792483409,
+  1792483430,
+  1792483482,
+  1792483486,
+  1792483508,
+  1792483532
+ ],
+ "events": [
+  {
+   "epoch": 1792483248,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:00:48Z",
+    "user": "alice",
+    "src_ip": "192.0.2.156",
+    "assigned_ip": "198.51.100.62",
+    "result": "success",
+    "reason": "ok"
+   },
+   "cim": {
+    "action": "success",
+    "user": "alice",
+    "src": "192.0.2.156",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483291,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:01:31Z",
+    "user": "erin",
+    "src_ip": "192.0.2.88",
+    "assigned_ip": "198.51.100.47",
+    "result": "success",
+    "reason": "ok"
+   },
+   "cim": {
+    "action": "success",
+    "user": "erin",
+    "src": "192.0.2.88",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483305,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:01:45Z",
+    "user": "erin",
+    "src_ip": "192.0.2.38",
+    "assigned_ip": "198.51.100.43",
+    "result": "failure",
+    "reason": "bad password, account locked"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "erin",
+    "src": "192.0.2.38",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483327,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:02:07Z",
+    "user": "frank",
+    "src_ip": "192.0.2.185",
+    "assigned_ip": "198.51.100.54",
+    "result": "success",
+    "reason": "ok"
+   },
+   "cim": {
+    "action": "success",
+    "user": "frank",
+    "src": "192.0.2.185",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483336,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:02:16Z",
+    "user": "alice",
+    "src_ip": "192.0.2.234",
+    "assigned_ip": "198.51.100.103",
+    "result": "success",
+    "reason": "ok"
+   },
+   "cim": {
+    "action": "success",
+    "user": "alice",
+    "src": "192.0.2.234",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483383,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:03:03Z",
+    "user": "bob",
+    "src_ip": "192.0.2.207",
+    "assigned_ip": "198.51.100.216",
+    "result": "failure",
+    "reason": "bad password, account locked"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "bob",
+    "src": "192.0.2.207",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483409,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:03:29Z",
+    "user": "dave",
+    "src_ip": "192.0.2.73",
+    "assigned_ip": "198.51.100.41",
+    "result": "failure",
+    "reason": "bad password, account locked"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "dave",
+    "src": "192.0.2.73",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483430,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:03:50Z",
+    "user": "alice",
+    "src_ip": "192.0.2.160",
+    "assigned_ip": "198.51.100.143",
+    "result": "failure",
+    "reason": "bad password, account locked"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "alice",
+    "src": "192.0.2.160",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483482,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:04:42Z",
+    "user": "alice",
+    "src_ip": "192.0.2.143",
+    "assigned_ip": "198.51.100.105",
+    "result": "failure",
+    "reason": "bad password, account locked"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "alice",
+    "src": "192.0.2.143",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483486,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:04:46Z",
+    "user": "frank",
+    "src_ip": "192.0.2.93",
+    "assigned_ip": "198.51.100.180",
+    "result": "failure",
+    "reason": "bad password, account locked"
+   },
+   "cim": {
+    "action": "failure",
+    "user": "frank",
+    "src": "192.0.2.93",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483508,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:05:08Z",
+    "user": "erin",
+    "src_ip": "192.0.2.117",
+    "assigned_ip": "198.51.100.31",
+    "result": "success",
+    "reason": "ok"
+   },
+   "cim": {
+    "action": "success",
+    "user": "erin",
+    "src": "192.0.2.117",
+    "dest": "vpn02.example.com"
+   }
+  },
+  {
+   "epoch": 1792483532,
+   "category": "authentication",
+   "fields": {
+    "timestamp": "2026-10-20T08:05:32Z",
+    "user": "dave",
+    "src_ip": "192.0.2.49",
+    "assigned_ip": "198.51.100.184",
+    "result": "success",
+    "reason": "ok"
+   },
+   "cim": {
+    "action": "success",
+    "user": "dave",
+    "src": "192.0.2.49",
+    "dest": "vpn02.example.com"
+   }
+  }
+ ]
+}

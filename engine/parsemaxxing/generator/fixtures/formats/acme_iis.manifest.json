@@ -1,0 +1,337 @@
+{
+ "source": "acme_iis.log",
+ "synthetic": true,
+ "notes": "W3C extended log (IIS-like) with #Software, #Version, #Date and #Fields directives",
+ "true_timezone": "UTC",
+ "format": "w3c",
+ "payload_format": null,
+ "encoding": "utf-8",
+ "header_lines": 4,
+ "time_source": "header",
+ "expected_model": "Web",
+ "event_count": 12,
+ "epochs": [
+  1792483260,
+  1792483281,
+  1792483296,
+  1792483348,
+  1792483358,
+  1792483395,
+  1792483405,
+  1792483429,
+  1792483480,
+  1792483538,
+  1792483595,
+  1792483633
+ ],
+ "events": [
+  {
+   "epoch": 1792483260,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/",
+    "port": "443",
+    "username": "dave",
+    "c_ip": "192.0.2.254",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "304",
+    "bytes": "44608"
+   },
+   "cim": {
+    "src": "192.0.2.254",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/",
+    "status": "304",
+    "bytes": "44608",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "dave"
+   }
+  },
+  {
+   "epoch": 1792483281,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/api/v1/items",
+    "port": "443",
+    "username": "alice",
+    "c_ip": "192.0.2.141",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "20310"
+   },
+   "cim": {
+    "src": "192.0.2.141",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/api/v1/items",
+    "status": "200",
+    "bytes": "20310",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "alice"
+   }
+  },
+  {
+   "epoch": 1792483296,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/login",
+    "port": "443",
+    "username": "bob",
+    "c_ip": "192.0.2.223",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "77093"
+   },
+   "cim": {
+    "src": "192.0.2.223",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/login",
+    "status": "403",
+    "bytes": "77093",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "bob"
+   }
+  },
+  {
+   "epoch": 1792483348,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/login",
+    "port": "443",
+    "username": "-",
+    "c_ip": "192.0.2.47",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "404",
+    "bytes": "28661"
+   },
+   "cim": {
+    "src": "192.0.2.47",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/login",
+    "status": "404",
+    "bytes": "28661",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed"
+   }
+  },
+  {
+   "epoch": 1792483358,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/login",
+    "port": "443",
+    "username": "frank",
+    "c_ip": "192.0.2.202",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "2088"
+   },
+   "cim": {
+    "src": "192.0.2.202",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/login",
+    "status": "403",
+    "bytes": "2088",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "frank"
+   }
+  },
+  {
+   "epoch": 1792483395,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/api/v1/items",
+    "port": "443",
+    "username": "-",
+    "c_ip": "192.0.2.135",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "404",
+    "bytes": "32519"
+   },
+   "cim": {
+    "src": "192.0.2.135",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/api/v1/items",
+    "status": "404",
+    "bytes": "32519",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed"
+   }
+  },
+  {
+   "epoch": 1792483405,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/api/v1/items",
+    "port": "443",
+    "username": "-",
+    "c_ip": "192.0.2.154",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "304",
+    "bytes": "53926"
+   },
+   "cim": {
+    "src": "192.0.2.154",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/api/v1/items",
+    "status": "304",
+    "bytes": "53926",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed"
+   }
+  },
+  {
+   "epoch": 1792483429,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/api/v1/items",
+    "port": "443",
+    "username": "frank",
+    "c_ip": "192.0.2.141",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "403",
+    "bytes": "88302"
+   },
+   "cim": {
+    "src": "192.0.2.141",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/api/v1/items",
+    "status": "403",
+    "bytes": "88302",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "blocked",
+    "user": "frank"
+   }
+  },
+  {
+   "epoch": 1792483480,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/search",
+    "port": "443",
+    "username": "-",
+    "c_ip": "192.0.2.48",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "404",
+    "bytes": "52884"
+   },
+   "cim": {
+    "src": "192.0.2.48",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/search",
+    "status": "404",
+    "bytes": "52884",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed"
+   }
+  },
+  {
+   "epoch": 1792483538,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "GET",
+    "uri_stem": "/login",
+    "port": "443",
+    "username": "frank",
+    "c_ip": "192.0.2.243",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "68804"
+   },
+   "cim": {
+    "src": "192.0.2.243",
+    "dest": "203.0.113.5",
+    "http_method": "GET",
+    "uri_path": "/login",
+    "status": "200",
+    "bytes": "68804",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "frank"
+   }
+  },
+  {
+   "epoch": 1792483595,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/login",
+    "port": "443",
+    "username": "carol",
+    "c_ip": "192.0.2.237",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "304",
+    "bytes": "66866"
+   },
+   "cim": {
+    "src": "192.0.2.237",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/login",
+    "status": "304",
+    "bytes": "66866",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "carol"
+   }
+  },
+  {
+   "epoch": 1792483633,
+   "category": "web",
+   "fields": {
+    "s_ip": "203.0.113.5",
+    "method": "POST",
+    "uri_stem": "/api/v1/items",
+    "port": "443",
+    "username": "erin",
+    "c_ip": "192.0.2.15",
+    "user_agent": "Mozilla/5.0+(X11;+Linux+x86_64)",
+    "status": "200",
+    "bytes": "54948"
+   },
+   "cim": {
+    "src": "192.0.2.15",
+    "dest": "203.0.113.5",
+    "http_method": "POST",
+    "uri_path": "/api/v1/items",
+    "status": "200",
+    "bytes": "54948",
+    "http_user_agent": "Mozilla/5.0 (X11; Linux x86_64)",
+    "action": "allowed",
+    "user": "erin"
+   }
+  }
+ ]
+}

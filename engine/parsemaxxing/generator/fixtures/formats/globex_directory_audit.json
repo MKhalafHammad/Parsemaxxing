@@ -1,0 +1,228 @@
+{
+  "timestamp": "2026-10-20T08:00:18Z",
+  "actor": {
+    "name": "erin",
+    "ip": "198.51.100.17"
+  },
+  "operation": "delete",
+  "resource": {
+    "type": "user",
+    "id": "u-1000"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "erin@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:00:57Z",
+  "actor": {
+    "name": "carol",
+    "ip": "198.51.100.28"
+  },
+  "operation": "delete",
+  "resource": {
+    "type": "user",
+    "id": "u-1001"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "carol@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:01:06Z",
+  "actor": {
+    "name": "dave",
+    "ip": "198.51.100.154"
+  },
+  "operation": "create",
+  "resource": {
+    "type": "user",
+    "id": "u-1002"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "dave@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:01:30Z",
+  "actor": {
+    "name": "carol",
+    "ip": "198.51.100.135"
+  },
+  "operation": "delete",
+  "resource": {
+    "type": "user",
+    "id": "u-1003"
+  },
+  "status": "failed",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "carol@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:02:15Z",
+  "actor": {
+    "name": "frank",
+    "ip": "198.51.100.160"
+  },
+  "operation": "delete",
+  "resource": {
+    "type": "user",
+    "id": "u-1004"
+  },
+  "status": "failed",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "frank@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:02:33Z",
+  "actor": {
+    "name": "bob",
+    "ip": "198.51.100.162"
+  },
+  "operation": "update",
+  "resource": {
+    "type": "user",
+    "id": "u-1005"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "bob@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:03:16Z",
+  "actor": {
+    "name": "carol",
+    "ip": "198.51.100.240"
+  },
+  "operation": "create",
+  "resource": {
+    "type": "user",
+    "id": "u-1006"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "carol@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:03:58Z",
+  "actor": {
+    "name": "alice",
+    "ip": "198.51.100.223"
+  },
+  "operation": "delete",
+  "resource": {
+    "type": "user",
+    "id": "u-1007"
+  },
+  "status": "failed",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "alice@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:04:04Z",
+  "actor": {
+    "name": "erin",
+    "ip": "198.51.100.65"
+  },
+  "operation": "create",
+  "resource": {
+    "type": "user",
+    "id": "u-1008"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "erin@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:04:16Z",
+  "actor": {
+    "name": "bob",
+    "ip": "198.51.100.202"
+  },
+  "operation": "update",
+  "resource": {
+    "type": "user",
+    "id": "u-1009"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "bob@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:04:52Z",
+  "actor": {
+    "name": "dave",
+    "ip": "198.51.100.136"
+  },
+  "operation": "create",
+  "resource": {
+    "type": "user",
+    "id": "u-1010"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "dave@example.com"
+    }
+  ]
+}
+{
+  "timestamp": "2026-10-20T08:05:28Z",
+  "actor": {
+    "name": "alice",
+    "ip": "198.51.100.86"
+  },
+  "operation": "create",
+  "resource": {
+    "type": "user",
+    "id": "u-1011"
+  },
+  "status": "succeeded",
+  "changes": [
+    {
+      "attr": "mail",
+      "new": "alice@example.com"
+    }
+  ]
+}
