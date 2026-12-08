@@ -1,6 +1,6 @@
 # User flows
 
-Status: **planned**. Each flow names the phase that builds it. Words follow [copy.md](copy.md); screens are specified in [screens.md](screens.md), [screens-environments.md](screens-environments.md) and [screens-settings.md](screens-settings.md).
+Status: **planned**. Each flow names the phase that builds it. Words follow [copy.md](copy.md); screens are specified in [screens.md](screens.md), [screens-environments.md](screens-environments.md), [screens-addons.md](screens-addons.md), [screens-cim.md](screens-cim.md) and [screens-settings.md](screens-settings.md).
 
 Example data used throughout: vendor Acme (add-on `TA-parsemaxxing-acme-fw`), customers Globex and Initech, environments `globex-prod` (dedicated, SHC plus two HFs, one of them an HF-DS), `msp-shared-1` (shared, Globex and Initech), sandbox `sbx-10-6`, hosts under `example.com`, addresses from 192.0.2.0/24.
 
@@ -68,27 +68,30 @@ Draft: every step saves on Continue; the environment is listed as "Draft" and th
 4. The run workspace shows the phase rail, the Now banner, attempts, gate verdicts, checks and the activity feed live (kept from v1).
 5. If profile review is on: F5. Then stages run. Then approval: F6.
 
-What can go wrong: data policy blocks the run (egress error from [copy.md](copy.md#error-pattern), shown before Start run is enabled); CIM version missing for the target (start allowed, the CIM stage is marked "Blocked: upload Splunk_SA_CIM 8.5.1" and the run ends as a parsing-only add-on, said before start); sandbox failing (start disabled with the environment link); budget or kill switch (the run pauses with a banner naming the cap and who can raise it).
+What can go wrong: data policy blocks the run (egress error from [copy.md](copy.md#error-pattern), shown before Start run is enabled); CIM version missing for the target (start allowed, the summary says "CIM checks blocked: upload Splunk_SA_CIM 8.6.0. This run will build a parsing-only add-on.", the CIM stage is marked blocked with the same words; while `cim.library_required` is off the run uses the bundled test catalog instead and says so in warning tone); no spec bundle for the target's Splunk version (start allowed, "Settings key check: skipped" in the summary, the gate verdicts and the report, never shown as passed); sandbox failing (start disabled with the environment link); budget or kill switch (the run pauses with a banner naming the cap and who can raise it).
 
 ## F5. Profile review with the format check (v1, extended in Phase 17c)
+
+Screen: [screens-cim.md](screens-cim.md#profile-review-format-check-run-workspace).
 
 1. "Needs you" → Review profile. The workspace opens on the Profile review phase.
 2. The Profiler's findings with field coverage meters (kept). New in 17c, at the top: **Format check**: "Code detected: syslog with an embedded CEF payload. Profiler says: syslog with CEF payload. They agree." When they disagree: a warning card, "Code detected CEF; the Profiler says key=value. Pick the format Splunk should use:" with both options as radio buttons, each with the evidence (signature lines matched, 3 example lines as escaped text).
 3. Time source (syslog with payload): "Event time comes from: the syslog header / the payload's own time", Profiler's choice preselected with its reason.
-4. Encoding, header lines (CSV, W3C), payload format, time zone when the raw timestamp has no offset (kept).
-5. Corrections are marked "You changed this" (kept). Confirm profile.
+4. Encoding, header lines (CSV, TSV, W3C), payload format, time zone when the raw timestamp has no offset (kept). The "CIM targets" row is removed: profile review no longer shows or asks about data models (7.16).
+5. Corrections are marked "You changed this" (kept). Confirm profile sends the chosen format and time source.
 
 What can go wrong: disagreement left unresolved (Confirm disabled, the card says why); header lines that look like events (shown with a "Header line, never counted" tag).
 
 ## F6. Approval, including the data model decision (v1, extended in 17c and 18)
 
 1. "Needs you" → Review and decide. The approval report opens (kept: summary, CIM meters, attempts per phase, holdout, how it was validated, raw vs parsed, configuration view, update row diff and `local/` overrides).
-2. **Decisions the agents made → Data model** (17c), in this order:
+2. **Decisions the agents made → Data model selection** (17c, [screens-cim.md](screens-cim.md#approval-report-data-model-selection)), in this order:
+   - Definitions used: "Judged with Splunk_SA_CIM 8.5.1 (package definitions, from the library)", or the environment's modified definitions, or "Bundled test catalog" (warning).
    - Plain summary: "The CIM mapper mapped `action=allow|deny` events to Network_Traffic (All_Traffic) and `type=ips` events to Intrusion_Detection. It rejected Web and Network_Sessions."
    - Per event category: chosen model and dataset, fit score bar with the number ("9 of 10 required fields filled"), the Splunk CIM check result next to it.
    - Field-level plan (table, expandable): CIM field, source field, values that prove it (`dest_port` ← `dstport`: 443, 53, 22), coverage; "Not in the source" rows; enum mappings (`deny`, `drop` → `blocked`) with counts and any unmapped value ("`reset` (12 events) is not mapped").
    - Rejected alternatives: each with its fit score and the reason in one line.
-   - Flags from code bounds: "The choice cites fields the fit score could not see", "Selection was re-run once after the CIM checks".
+   - Flags from code bounds, shown before the categories: "The choice for ips cites fields the fit score could not see" (fit below the minimum, allowed and flagged), "Selection was re-run once after the CIM checks", unmapped values with counts.
    - "No CIM model fits" shows the reason and "This add-on is built without CIM mapping."
 3. References used (Phase 20): chunk title, tier, version, page; tier 7 marked "example from <add-on>, not verified".
 4. Production preview (Phase 18, optional, second option): shown next to the sandbox result, labelled "Preview on production (read-only, extra)". Never replaces the sandbox result.
@@ -174,7 +177,7 @@ What can go wrong: expiry above 90 days (inline rule); closing the dialog before
 ## F13. Bring an offline environment in (Phase 17 environment, 17c specs and CIM, 20 knowledge pack)
 
 1. Add environment → "Handoff only (no network path)". The wizard asks for topology by hand: nodes with roles, Splunk version per node, installed CIM version. It says: "Connection tests, impact searches and post-deploy verification are skipped for this environment."
-2. **Spec bundle**: CIM and versions tab → "Upload spec bundle". Shows the exact command to run on any node: `tar czf specs.tgz -C $SPLUNK_HOME/etc system/README system/default/props.conf splunk.version` with Copy. After upload: version read from `splunk.version` and checked against the environment's version; mismatch shown before saving.
+2. **Spec bundle**: Environments → Spec bundles (or the environment's CIM and versions tab, "Upload spec bundle for 10.4.2…") → "Upload spec bundle". Shows the exact command to run on any node: `tar czf specs.tgz -C $SPLUNK_HOME/etc system/README system/default/props.conf splunk.version` with Copy. After upload: version read from `splunk.version` and checked against the environment's version; mismatch shown before saving.
 3. **CIM definitions**: Environments → CIM library → upload `Splunk_SA_CIM` of the same version (downloaded from Splunkbase by the team); or, if the environment has local data model changes, upload its definitions on the CIM and versions tab.
 4. **Knowledge pack** (Phase 20): Knowledge → Import → "Import a signed pack": signature checked against a registered public key, every file hash checked, then quarantine; an admin approves.
 5. Deploy works in handoff mode only; verification becomes a manual checklist.
@@ -184,3 +187,19 @@ What can go wrong: unsigned or tampered pack (refused, names the first bad file)
 ## F14. Second environment, isolated (Phase 17)
 
 The walkthrough that proves the isolation requirement lives in [screens-environments.md](screens-environments.md#isolation-walkthrough).
+
+## F15. Keep CIM definitions and spec bundles current (Phase 17c)
+
+Screens: [screens-cim.md](screens-cim.md). Example: initech-prod runs Splunk 10.4.2 and Splunk_SA_CIM 8.6.0; the library has 6.3.0 and 8.5.1; lab runs 10.6.1 and 8.5.1.
+
+| # | Step | Admin sees and does |
+| --- | --- | --- |
+| 1 | Notice | "Needs you": "Upload Splunk_SA_CIM 8.6.0, the version installed in initech-prod". initech-prod's card and its CIM and versions tab say the same with "CIM work blocked". |
+| 2 | Get the package | Downloads Splunk_SA_CIM 8.6.0 from Splunkbase under the team's account (outside Parsemaxxing; the dialog links the Splunkbase page and says Parsemaxxing never fetches it). |
+| 3 | Upload | Upload Splunk_SA_CIM 8.6.0… (from "Needs you", the Missing row or the tab). Progress, then "Splunk_SA_CIM 8.6.0 added. 26 data models read." and "initech-prod can run CIM work again." |
+| 4 | Sandbox | initech-prod's Sandbox tab: "lab runs Splunk_SA_CIM 8.5.1. [Install CIM 8.6.0 on lab…]". The dialog names lab as the sandbox, the linked environments affected and the SHA-256. Runs for initech-prod wait until lab runs the same version. |
+| 5 | Local changes | initech-prod's CIM and versions tab → Refresh from initech-prod. Per model: Same as package, Modified in this environment (with differences), Unknown (never treated as the same, pending Q21). If a model is modified, the admin chooses "package definitions" or "initech-prod's definitions" (confirmed, audited). |
+| 6 | Spec bundle | The tab's Splunk versions table says "Missing: key check skipped" for 10.4.2. The admin copies the `tar` command, runs it on any initech-prod node and uploads the archive (Upload spec bundle for 10.4.2…). For lab: "Collect from lab". |
+
+Decision points: package or modified definitions (step 5); installing a different CIM version on a sandbox shared with other environments (step 4, the dialog lists them).
+What can go wrong: package refused (traversal, links, oversized, version outside 6.3.0 to below 9.0.0, no version: [refusal messages](screens-cim.md#refusal-messages)); same version uploaded again with different bytes (refused, write-once); the read token can't read `apps/local` or `datamodel/model` (error with "Enter it by hand" for the version; local changes stay Unknown); lab busy with a run (install refused until it finishes); spec bundle for another Splunk version than expected (shown before saving).

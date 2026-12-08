@@ -53,12 +53,14 @@ Engine banners (above the page header, full width, `role="status"` or `role="ale
 | 4 | Add-ons | `/addons`, `/addons/[app]`, `/addons/[app]/versions/[v]`, `/addons/[app]/compare`, `/addons/[app]/compare-installed` | List, where each version runs, timeline and lineage, files, compare, download | Read, compare, download | Plus revert on `lab`, deprecate (17b); deploy and revert per environment (18) | 17b (replaces v1 `/tas`); `compare-installed` 18. Spec: [screens-addons.md](screens-addons.md) |
 | 5 | Deployments | `/deployments`, `/deployments/[id]`, `/deployments/new` | Deployment list, plan, impact, approval, delivery (console), verify, rollback | Read, watch console | Plan, approve, mark delivered, cancel, roll back | 18 |
 | 6 | Drift | `/drift`, `/drift/[id]` | Drift signals per environment and add-on, the update run, the proposed deployment | Read | Dismiss, start update, open proposed deployment | 22 |
-| 7 | Environments | `/environments`, `/environments/new`, `/environments/[env]/[tab]`, `/environments/customers`, `/environments/customers/[customer]`, `/environments/cim-library` | Environments list, add-environment wizard, per-environment tabs, customers, CIM library | Read (secrets never shown) | Full | 17 (CIM library 17c) |
-| 8 | Knowledge | `/knowledge`, `/knowledge/sources`, `/knowledge/import`, `/knowledge/retrieval` | Manual checklist, sources and tiers, quarantine, import, test retrieval | Read | Import, approve, reject, re-index | 20 (spec bundle upload 17c) |
+| 7 | Environments | `/environments`, `/environments/new`, `/environments/[env]/[tab]`, `/environments/customers`, `/environments/customers/[customer]`, `/environments/cim-library`, `/environments/cim-library/[version]`, `/environments/cim-library/[version]/models/[model]`, `/environments/spec-bundles` | Environments list, add-environment wizard, per-environment tabs (CIM and versions in 17c), customers, CIM library, spec bundles | Read (secrets never shown) | Full | 17 (CIM library, spec bundles, CIM and versions tab 17c). Spec: [screens-cim.md](screens-cim.md) |
+| 8 | Knowledge | `/knowledge`, `/knowledge/sources`, `/knowledge/import`, `/knowledge/retrieval` | Manual checklist, sources and tiers, quarantine, import, test retrieval; spec bundles listed as tier 1 with a link to Environments → Spec bundles | Read | Import, approve, reject, re-index | 20 (spec bundles themselves live under Environments from 17c) |
 | 9 | Analytics | `/analytics/[area]` with areas `runs`, `addons`, `cost`, `environments`, `knowledge` | Charts with data-table toggle, drill-down | Read | Read | 19 |
 | 10 | Settings | `/settings/[page]` | Sub-pages below | Read (secrets show "Set"), own account actions | Full | 15 (shell, Users, API tokens, Audit log, Security health, About, General); 13 (login, MFA, tokens back end); 14 (LDAP); 16 (LLM, Budgets); 21 (Data policies retention) |
 
 Settings sub-pages, in this order: General · LLM providers and agents · Budgets · Authentication and LDAP · Users · API tokens · Data policies · Security health · Audit log · About. Routes: `/settings/general`, `/settings/llm`, `/settings/budgets`, `/settings/authentication`, `/settings/users`, `/settings/api-tokens`, `/settings/data-policies`, `/settings/security-health`, `/settings/audit-log`, `/settings/about`. Settings holds **platform** settings only. Environment and per-customer settings live on the environment's page, never here, so platform and environment scopes cannot be confused (see [screens-environments.md](screens-environments.md)).
+
+The Environments section has four tabs: Environments · Customers · CIM library · Spec bundles. CIM packages and spec bundles sit here, not in Knowledge or Settings, because each is needed for a version some environment runs, and the admin who adds an environment is the one who uploads them (decision in [screens-cim.md](screens-cim.md); owner to confirm, O1).
 
 Customers sit under Environments (a tab on the Environments list page) because a customer is defined by the environments and indexes it owns. The context switcher is the everyday way to pick one.
 
@@ -145,7 +147,7 @@ The bell in the top bar and the first section of Overview show the same list.
 | Connection failing | A node test failed twice in a row | Open environment Connection tab | Next test passes |
 | Token or key expiring | Splunk token or API token within 14 days (warning) or 3 days (urgent) | Open Credentials or API tokens | Replaced |
 | Integrity failed | A stored package or the ledger fails its hash check | Open add-on version or Security health | Cleared by an admin after investigation |
-| CIM version missing | An environment's installed CIM version has no matching library upload | Open CIM library | Matching upload |
+| CIM version missing | An environment's installed CIM version has no matching library upload ("Upload Splunk_SA_CIM 8.6.0, the version installed in initech-prod") | Upload Splunk_SA_CIM 8.6.0… (opens the CIM library upload with the expected version) | Matching upload |
 | Knowledge import waiting | An imported source is quarantined | Review source | Approved or rejected |
 | Real data expiring | A run waiting on a human will expire within 3 days (7.19) | Open run | Human acts or data deleted |
 
@@ -158,7 +160,7 @@ Rules:
 
 ## URL and deep links
 
-Every view that someone may share is a URL: run phase and attempt (`/runs/<id>?phase=extraction&attempt=2`, kept from v1), approval report section anchors, version file (`/addons/<app>/versions/1.3.0?file=default/props.conf`), compare (`/addons/<app>/compare?from=1.2.0&to=1.4.0&file=default/props.conf`, from 7.15), deployment step, environment tab (`/environments/globex-prod/credentials`), analytics filters. The context query is appended to all of them.
+Every view that someone may share is a URL: run phase and attempt (`/runs/<id>?phase=extraction&attempt=2`, kept from v1), approval report section anchors, version file (`/addons/<app>/versions/1.3.0?file=default/props.conf`), compare (`/addons/<app>/compare?from=1.2.0&to=1.4.0&file=default/props.conf`, from 7.15), deployment step, environment tab (`/environments/globex-prod/credentials`), CIM data model and dataset (`/environments/cim-library/8.5.1/models/Authentication?dataset=Failed_Authentication`), the approval report's data model decision (`#data-model-selection`), analytics filters. The context query is appended to all of them.
 
 ## What changes from v1
 

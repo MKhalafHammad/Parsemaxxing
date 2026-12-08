@@ -1,6 +1,6 @@
 # Environment screens
 
-Status: **built in part, Phase 17** (branch `phase-17-environments`, reviewed in [reviews/17.md](reviews/17.md): 3 blocking items open). CIM library and spec bundle in 17c, Deployment tab targets and relay in 18, Discovery and drift tab in 21 and 22, retention in 21. What Phase 17 built and deferred is listed in [Phase 17 status](#phase-17-status). Source: master prompt 7.1, 7.2, 7.5, 7.13, 7.16, D1 to D3, D10, D11.
+Status: **built in part, Phase 17**. The Phase 17c parts (CIM library, spec bundles, CIM and versions tab, install CIM on the sandbox) are specified in [screens-cim.md](screens-cim.md), which wins where it differs from the sketches below. (branch `phase-17-environments`, reviewed in [reviews/17.md](reviews/17.md): 3 blocking items open). CIM library and spec bundle in 17c, Deployment tab targets and relay in 18, Discovery and drift tab in 21 and 22, retention in 21. What Phase 17 built and deferred is listed in [Phase 17 status](#phase-17-status). Source: master prompt 7.1, 7.2, 7.5, 7.13, 7.16, D1 to D3, D10, D11.
 
 ## Phase 17 status
 
@@ -37,7 +37,7 @@ Owner requirement: **configuring each Splunk environment is easy and clearly iso
 
 ## Environments section layout
 
-`/environments` has three tabs: **Environments** · **Customers** · **CIM library**.
+`/environments` has four tabs: **Environments** · **Customers** · **CIM library** · **Spec bundles** (the last two from Phase 17c, [screens-cim.md](screens-cim.md)).
 
 ### Environments list
 
@@ -69,6 +69,8 @@ Owner requirement: **configuring each Splunk environment is easy and clearly iso
 - Customer page `/environments/customers/<customer>`: overview of their environments, indexes per shared environment, HFs and HF-DS, data policy (editable by admin, effective value and source shown), add-ons and versions they run, recent runs and deployments.
 
 ### CIM library tab (Phase 17c)
+
+Superseded by [screens-cim.md](screens-cim.md#cim-library-environmentscim-library); kept as the original sketch.
 
 - **Purpose:** hold the uploaded `Splunk_SA_CIM` packages, one per version, that CIM work uses.
 - **Primary action:** Upload Splunk_SA_CIM (admin).
@@ -153,6 +155,8 @@ Tabs are a `tablist` with each tab a link (own URL), so a tab can be bookmarked 
 - **Acceptance:** the diagram has a text alternative listing every node and how it receives the package.
 
 ### CIM and versions tab (Phase 17c)
+
+Superseded by [screens-cim.md](screens-cim.md#cim-and-versions-tab-environmentsenvcim). Spec bundles are uploaded on Environments → Spec bundles; this tab shows each Splunk version's bundle and links there.
 
 - Installed CIM (read or entered), matching library upload (or "Upload Splunk_SA_CIM 8.5.1"), Splunkbase page link; Splunk version per node; spec bundle per version (upload for production versions, with the `tar` command and Copy; automatic for the sandbox); **local changes check**: per data model, "Same as package" or "Modified in this environment" with a diff, and the choice "Runs use: package definitions / this environment's definitions" (admin).
 
